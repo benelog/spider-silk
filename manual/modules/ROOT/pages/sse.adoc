@@ -1,7 +1,7 @@
 = Server-Sent Events
 :navtitle: Server-Sent Events
 
-`WebResponse.sse(...)` answers with a `text/event-stream` instead of a body, one flushed event per call:
+`WebResponse.sse(...)` answers with a `text/event-stream` instead of a body, one flushed event per `send` call:
 
 [source,java]
 ----
@@ -64,7 +64,7 @@ Because SSE needs nothing beyond `AppServlet`, a deployment on a plain servlet c
 
 The request holds its thread for as long as the stream lasts.
 Holding a thread is the cost of staying on the servlet's synchronous request handling.
-The xref:server.adoc#virtual-threads[virtual-thread executor] makes many concurrent streams cheap.
+On the xref:server.adoc#virtual-threads[virtual-thread executor], each stream holds a virtual thread instead of a platform thread, which makes many concurrent streams cheap.
 
 A stream ends in one of three ways, and none of them is an error:
 
@@ -74,7 +74,7 @@ A stream ends in one of three ways, and none of them is an error:
   A JVM shutdown on Ctrl-C or SIGTERM closes them as well, beside the server's own shutdown hook.
   A stream whose client has stopped reading is blocked in a write, which nothing can close from outside; it is marked closed without waiting for that write, and the server's stop timeout ends it.
 
-A stream quieter than Jetty's 30-second connector idle timeout is closed by the server.
+A stream that sends nothing for longer than Jetty's 30-second connector idle timeout is closed by the server.
 Sending `stream.comment("ping")` on a timer keeps the stream alive, and a proxy in front of the server usually needs the same heartbeat.
 
 The whole lifetime is one request, from the handler returning `WebResponse.sse(...)` to the stream closing:

@@ -2,7 +2,7 @@
 :navtitle: WebSocket
 
 `spider-silk-jetty-websocket` maps WebSocket endpoints alongside an app's HTTP routes.
-It is Jetty-only by construction, which is why it is a module with a name rather than a method on `App`.
+It is Jetty-only by construction, which is why it is a module named after Jetty rather than a method on `App`.
 A WebSocket is a protocol upgrade, and an upgrade leaves servlet dispatch; see xref:sse.adoc#why-websocket-is-not-in-core[why SSE is in core and WebSocket is not].
 The module needs no change to core, because it plugs into ``JettyServer``'s existing `customizeServer` hook.
 
@@ -63,14 +63,14 @@ final class EchoSocket implements WebSocketHandler {
 }
 ----
 
-Every method has a do-nothing default (`onOpen`, `onText`, `onBinary`, `onClose`, and `onError`), so an implementation overrides only what it answers.
+Every method has a do-nothing default (`onOpen`, `onText`, `onBinary`, `onClose`, and `onError`), so an implementation overrides only the callbacks it handles.
 The `Session` is passed to each one rather than handed out once, so nothing has to be remembered in a field to reply.
 
 `Session` is Jetty's own and is not wrapped.
 The module is tied to Jetty by name, so wrapping Jetty in a facade would not make it portable to another server.
 `sendText` and `sendBinary` are asynchronous and take a `Callback`.
-`Callback.NOOP` is the fire-and-forget form, and passing a real callback is how a handler notices a send failure.
-A handler never calls `session.demand()`, because the module's endpoint is auto-demanding: the next message is asked for as soon as the callback returns.
+`Callback.NOOP` ignores the outcome of a send, and passing a real callback is how a handler notices a send failure.
+A handler never calls `session.demand()`, because the module's endpoint is auto-demanding: the next message is asked for as soon as the handler's callback method returns.
 
 The buffer passed to `onBinary` is Jetty's, and it goes back to the pool as soon as the method returns.
 Copy anything that has to outlive the call.
@@ -99,7 +99,7 @@ new WebSockets().at("/chat", (request, response) -> {
 
 Returning null refuses the upgrade with 403, or with the status the factory set on the response if that is an error status.
 Jetty's own contract leaves a refused upgrade unanswered.
-The creator is expected to write the response and complete the callback itself, and a creator that forgets leaves the client waiting on a handshake that never comes.
+Jetty expects its `WebSocketCreator` to write the response and complete the callback itself, and a creator that forgets leaves the client waiting on a handshake that never comes.
 The module writes that error response itself, which is one of the few things it does beyond mapping a path.
 
 == Paths
@@ -147,7 +147,7 @@ The module's own tests run into the same limit.
 They start a real Jetty on a free port and talk to it with the JDK's own `java.net.http.WebSocket` client, because there is no harness that could stand in.
 
 `app.stop()` closes the sockets still open.
-It does not hold the graceful drain open waiting for them, the way an SSE stream in flight would be waited on.
+It does not hold the graceful drain open waiting for them, the way an SSE stream left open would hold it.
 
 == Reflection
 

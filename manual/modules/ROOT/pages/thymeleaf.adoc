@@ -3,7 +3,7 @@
 
 `spider-silk-thymeleaf` renders with https://www.thymeleaf.org[Thymeleaf] instead of the jte bundled with core.
 It is a separate module for the same reason xref:tomcat.adoc[Tomcat] is.
-A dependency on one engine goes in an artifact named after that engine, and core stays a web tier with one template dependency rather than three.
+A dependency on one engine goes in an artifact named after that engine, and core stays a web tier with one template dependency rather than four.
 
 == Installation
 
@@ -38,9 +38,9 @@ The model's keys are the variables a template reads, so `${deck.title}` reads th
 
 == What a model is, and what it is not
 
-The module uses only the part of Thymeleaf that does not depend on the servlet API: a template name, a model, and the writer to render into.
+The module calls only `TemplateEngine.process` with a template name, a `Context` holding the model, and the writer to render into, which is the part of Thymeleaf that does not depend on the servlet API.
 There is no `WebContext`, so the expressions a Spring Web MVC page uses, such as `#request`, `#session`, and `@bean`, are not available.
-Whatever the handler puts in the `Map` is what the page can read, and nothing else.
+Whatever the handler puts in the `Model` is what the page can read, and nothing else.
 
 == A root or a suffix of your own
 
@@ -51,9 +51,9 @@ app.templates(new ThymeleafTemplates("thymeleaf") // classpath:/thymeleaf
 ----
 
 The suffix is appended, never checked for, so a name that still carries its extension is looked up with the suffix twice over.
-The resolver's own suffix is left empty, so `suffix` is the only one in play.
+The resolver's own suffix is left empty, so the suffix is the only extension added to a name.
 
-`locale(Locale)` sets what `#{...}` messages and `#numbers` format against.
+`locale(Locale)` sets the locale that `#{...}` messages and `#numbers` format with.
 The default is the JVM's, since a `TemplateRenderer` is handed a model and not a request.
 
 == Dialects and resolvers

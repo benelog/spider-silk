@@ -1,17 +1,17 @@
 = 대용량 JSON과 NDJSON
 :navtitle: 대용량 JSON과 NDJSON
 
-``WebResponse.jsonArray(...)``와 ``WebResponse.ndjson(...)``은 한 번에 담기에 너무 큰 응답을 위해 요소를 만들어지는 대로 쓴다.
+``WebResponse.jsonArray(...)``와 ``WebResponse.ndjson(...)``은 메모리에 한 번에 담기에 너무 큰 응답을 위해 요소를 만들어지는 대로 쓴다.
 
 ``WebResponse.json(list, JsonWriter.list(CARD))``는 모든 요소를 버퍼 하나에 쓰고, 그런 뒤에야 바이트를 보낸다.
 따라서 클라이언트가 첫 카드를 보기 전에 십만 장의 카드가 문서 하나로 메모리에 올라간다.
-담을 수 있는 크기의 응답에는 이 방식이 알맞다: 한 줄이면 되고, 길이를 알 수 있으므로 응답에 ``Content-Length``가 붙는다.
-담을 수 없는 응답에는 알맞지 않다.
+메모리에 담을 수 있는 크기의 응답에는 이 방식이 알맞다: 호출 한 줄이면 되고, 길이를 알 수 있으므로 응답에 ``Content-Length``가 붙는다.
+메모리에 담을 수 없는 응답에는 알맞지 않다.
 
 == 스트리밍되는 배열
 
 ``WebResponse.jsonArray(sink -> ...)``는 평범한 JSON 배열로 응답하되, 값을 하나씩 쓴다.
-미디어 타입은 ``application/json``이고, 문서는 통째로 담은 응답이 만들었을 것과 같다:
+미디어 타입은 ``application/json``이고, 문서는 같은 요소로 ``WebResponse.json``이 만들었을 것과 같다:
 
 [source,java]
 ----
@@ -22,7 +22,7 @@ app.get("/api/decks/{deckId}/cards", req -> {
 });
 ----
 
-대괄호와 쉼표는 응답이 쓰므로 라이터는 다음 요소만 내놓으면 되고, 출력의 버퍼는 차는 대로 컨테이너로 넘어가므로 어떤 요소도 혼자 문서가 되는 일이 없다.
+대괄호와 쉼표는 응답이 쓰므로 라이터는 다음 요소만 내놓으면 되고, 출력의 버퍼는 차는 대로 컨테이너로 넘어가므로 어떤 요소도 자신만의 바이트 배열에 먼저 쓰이는 일이 없다.
 아무것도 쓰지 않은 배열도 여전히 배열이다: `[]`.
 
 ``sink.write(value, writer)``는 손으로 작성했든 생성했든 다른 모든 곳과 같은 ``JsonWriter<T>``를 받는다.
@@ -49,7 +49,7 @@ app.get("/api/decks/{deckId}/cards.ndjson", req -> {
 
 대량 데이터에는 배열보다 NDJSON을 택하는데, 클라이언트가 응답의 일부만으로도 쓸 수 있기 때문이다.
 각 줄이 독립적이므로 소비자는 십만 번째 레코드를 기다리지 않고 첫 번째 레코드를 처리하고, 중간에 끊긴 전송은 닫는 대괄호가 빠진 문서가 아니라 완전한 레코드들을 남긴다.
-값 안에는 개행이 들어갈 수 없다: ``Json``은 문자열 안의 개행을 ``\n``으로 이스케이프하고 멤버 사이에 공백을 두지 않는다.
+값 안에는 개행이 들어갈 수 없다: ``JsonOutput``은 문자열 안의 개행을 ``\n``으로 이스케이프하고 멤버 사이에 공백을 두지 않는다.
 
 여기서 NDJSON은 대량 전송이지 실시간 이벤트가 아니다.
 응답은 데이터가 끝나면 끝나고, 컨테이너의 버퍼가 정하는 것 외에는 줄 사이에 아무것도 플러시하지 않는다.
@@ -57,8 +57,8 @@ app.get("/api/decks/{deckId}/cards.ndjson", req -> {
 
 == NDJSON 읽기
 
-``req.bodyNdjson(reader)``는 NDJSON을 읽되, 지연 방식으로 읽는다.
-본문은 스트림이 소비되는 대로 파싱되므로, 십만 개 레코드의 업로드가 리스트가 되는 일은 없다.
+``req.bodyNdjson(reader)``는 NDJSON을 지연 방식으로 읽어, 리더가 만든 값의 ``Stream``으로 돌려준다.
+본문은 스트림이 소비되는 대로 파싱되므로, 십만 개 레코드의 업로드가 리스트로 메모리에 올라가는 일은 없다.
 
 [source,java]
 ----
@@ -85,7 +85,7 @@ app.post("/api/decks/{deckId}/cards.ndjson", req -> {
 
 == 스트리밍 종류가 물려받는 것
 
-둘 다 그 아래는 `WebResponse.stream(...)` 본문이다.
+``jsonArray``와 ``ndjson``은 둘 다 그 아래는 `WebResponse.stream(...)` 본문이다.
 새로운 본문 종류가 없으므로, 서버, 필터, 압축 어느 것도 이들을 위해 바뀔 필요가 없었다.
 주의 사항은 모두 `stream` 본문의 주의 사항이다:
 
@@ -95,7 +95,7 @@ app.post("/api/decks/{deckId}/cards.ndjson", req -> {
   클라이언트는 완전해 보이는 부분 응답이 아니라 불완전한 응답을 받는다.
   ``RequestCompletion.writeFailure()``는 상태와 무관하게 쓰기 실패를 보고한다.
   없는 덱이나 권한 없는 호출자처럼 클라이언트에 상태 코드로 알려야 하는 실패가 날 수 있는 일은 모두 응답을 반환하기 전에 둔다.
-  예제가 덱을 먼저 조회하는 것은 바로 이 이유 때문이다.
+  xref:example-flashcard.adoc[예제 애플리케이션]이 `ndjson` 응답을 반환하기 전에 덱을 먼저 조회하는 것은 바로 이 이유 때문이다.
 * **HEAD는 라이터를 실행한다.**
   본문을 만들어 봐야만 길이를 알 수 있고, 라이터가 연 것도 라이터를 실행해야 닫힌다.
 * **gzip이 이들을 포함한다.**
@@ -105,5 +105,5 @@ app.post("/api/decks/{deckId}/cards.ndjson", req -> {
 
 ``req.bodyJson(reader)``는 본문을 1MB 본문 한도 안에서 바이트로 담으므로, 더 큰 문서는 xref:request.adoc#body-limits[`bodyLimits`]로 한도를 올리지 않는 한 413으로 응답한다.
 ``JsonInput``을 상대로 작성하거나 타입에서 생성한 리더는 그 바이트를 한 번에 값 하나씩 읽으며 트리를 만들지 않고, ``req.bodyJson()``과 ``JsonReader.object``는 손으로 작성한 리더가 읽는 트리를 만든다.
-담기에 너무 큰 단일 JSON 문서에는 NDJSON을 쓴다: 한 줄에 값 하나씩인 본문은 아무리 커도 스트리밍 파서가 필요 없다.
+메모리에 담기에 너무 큰 단일 JSON 문서에는 NDJSON을 쓴다: 한 줄에 값 하나씩인 본문은 아무리 커도 스트리밍 파서가 필요 없다.
 포맷을 고를 수 없는 곳에서는 xref:json-interop.adoc[외부 JSON 바인딩]에서 설명하듯 ``req.bodyStream()``이 읽지 않은 바이트를 다른 라이브러리의 스트리밍 파서에 넘겨준다.

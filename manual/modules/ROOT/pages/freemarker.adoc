@@ -49,12 +49,12 @@ app.templates(new FreeMarkerTemplates("freemarker") // classpath:/freemarker
 ----
 
 The suffix is appended, never checked for, so a name that still carries its extension is looked up with the suffix twice over.
-The classpath loader appends no extension of its own, so `suffix` is the only one in play.
+The classpath loader appends no extension of its own, so the suffix is the only extension added to a name.
 
 == A configuration of your own
 
 The other constructor takes a `Configuration`, which is where an object wrapper, shared variables, or a file-system loader go.
-It is handed over whole, so the escaping, the exception handling, and the encoding are yours to set again.
+The module uses that `Configuration` as it is and applies none of its own settings, so the escaping, the exception handling, and the encoding are yours to set again.
 
 [source,java]
 ----

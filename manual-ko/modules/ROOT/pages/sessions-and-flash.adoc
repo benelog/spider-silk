@@ -29,7 +29,7 @@ req.session().remove("user"); // creates no session to remove from
 
 쓰기는 ``set``이라는 이름이고, 모든 읽기는 ``get``이라는 이름이다.
 어떤 인자도 한쪽을 다른 쪽으로 바꾸지 않으므로, ``Class``는 다른 값과 똑같이 저장된다.
-``get(key, type)``에 타입으로 리터럴 ``null``을 넘기면 ``NullPointerException``을 던지며, 메시지는 ``remove(key)``를 알려준다.
+``get(key, type)``에 타입으로 리터럴 ``null``을 넘기면 ``NullPointerException``을 던지며, 메시지는 ``get(key, type)``이 읽기이고 속성 제거는 ``remove(key)``라고 알려준다.
 
 null 값을 쓰면 속성이 제거되는데, 이는 ``HttpSession.setAttribute``에 대한 컨테이너의 규칙이다.
 따라서 ``set(key, null)``과 ``remove(key)``는 같은 일을 하며, 이름으로 그 일을 드러내는 것은 두 번째뿐이다.
@@ -51,7 +51,7 @@ app.post("/logout", req -> {
 무효화한 뒤에는 바로 반환한다: 호출 뒤에 읽은 세션 속성은 null로 답하고, 호출 뒤에 쓴 세션 속성은 새 세션을 시작한다.
 
 세션은 서블릿 컨테이너가 제공하며, 기본으로 켜져 있다.
-``JettyServer``는 ``sessions(false)``로 이를 끈다.
+``JettyServer``는 ``sessions(false)``로 세션을 끈다.
 xref:tomcat.adoc[Tomcat]과 xref:undertow.adoc[Undertow]는 각 페이지에서 설명하듯이 항상 세션 매니저를 설치한다.
 
 == 플래시
@@ -76,7 +76,7 @@ app.get("/decks/{deckId}", req -> WebResponse.template("deck",
 그 뒤의 어떤 요청도 아무것도 찾지 못한다.
 ``flashed``는 아무도 플래시하지 않은 키에 대해 null로 답하므로, 템플릿은 메시지를 조건부로 렌더링할 수 있다.
 xref:templates.adoc#model[템플릿]에서 설명하듯이 ``Model.of``는 그 null을 항목으로 받는다.
-플래시는 세션 위에서 동작하므로 세션이 켜져 있어야 하며, 기본으로 켜져 있다.
+플래시는 세션에 저장되므로 세션이 켜져 있어야 하며, 기본으로 켜져 있다.
 
 ``flash(key, null)``은 키를 제거하며, null 세션 속성과 같은 규칙이다.
 핸들러는 같은 요청 안에서 앞서 설정한 플래시를 이렇게 철회한다:

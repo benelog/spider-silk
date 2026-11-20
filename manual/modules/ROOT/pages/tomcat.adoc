@@ -69,14 +69,15 @@ A paused connector closes a keep-alive connection that sends a new request witho
 
 The shutdown hook is hand-rolled too.
 Jetty's `setStopAtShutdown` deregisters itself.
-This module's hook is registered on start and removed again on stop, so a suite that starts a server per test accumulates none.
+This module's hook does the same by hand: it is registered on start and removed again on stop, so a suite that starts a server per test accumulates no hooks.
 
 Tomcat requires a `catalina.base` directory on disk.
-The default is a temporary directory created on start and deleted on stop, so nothing lands next to the build.
+The default is a temporary directory created on start and deleted on stop, so Tomcat writes nothing into the directory the process runs in.
 `baseDir(...)` replaces that default with a directory of your own, which is left alone on stop.
 
 There is no `sessions(boolean)`: Tomcat's `StandardContext` installs a session manager on start and offers no way to turn it off.
 A method that silently did nothing would be worse than no method.
+
 Logging goes through JULI, so routing it into an application's own logging means `jul-to-slf4j` and a bridge handler.
 xref:logging.adoc#tomcat[Logging] has the dependency and the two lines that install the bridge.
 

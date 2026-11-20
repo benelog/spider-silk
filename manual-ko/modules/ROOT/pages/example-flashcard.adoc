@@ -33,7 +33,7 @@ ch07-jdbc-plus의 기능에 더해, 프레임워크의 REST 지원을 보여 주
 
 모든 응답::
 ``FlashcardContext.createApp``은 실제 애플리케이션처럼 xref:cors-compression-and-security-headers.adoc[응답 전반의 관심사] 세 가지를 모두 설정한다.
-``securityHeaders(...)``는 기본값에 이 앱이 돌아갈 수 있는 정책을 더해 받는다: ``default-src 'self'``가 앱이 로드하는 모든 것을 포괄하고, ``style-src``는 인라인도 허용하는데 ``stats.jte``가 차트 막대의 크기를 style 속성으로 정하기 때문이며, 이는 스타일시트로는 할 수 없는 일이다.
+``securityHeaders(...)``는 기본값에 이 앱이 동작할 수 있는 정책을 더해 받는다: ``default-src 'self'``가 앱이 로드하는 모든 것을 포괄하고, ``style-src``는 인라인도 허용하는데 ``stats.jte``가 차트 막대의 크기를 style 속성으로 정하기 때문이며, 이는 스타일시트로는 할 수 없는 일이다.
 HSTS는 의도적으로 뺐는데, ``main``이 앱을 ``http://localhost``로 제공하기 때문이다.
 ``gzip()``은 페이지, 스타일시트, JSON, CSV 익스포트를 똑같이 포괄한다.
 ``cors(...)``는 ``/openapi.json``에만 한정되고, 덱을 생성하는 ``/api/decks``에는 적용되지 않는다.
@@ -43,7 +43,7 @@ HSTS는 의도적으로 뺐는데, ``main``이 앱을 ``http://localhost``로 �
 애플리케이션은 slf4j API로 로깅하며, 백엔드는 Logback이고 설정은 ``src/main/resources/logback.xml``이다.
 ``FlashcardContext.createApp``은 요청마다 한 줄을 `flashcard.access` 로거에 기록하는 xref:request-logging.adoc[요청 로거]를 등록한다.
 Jetty의 로그와 프레임워크의 xref:logging.adoc#servlet-log[서블릿 로그]는 같은 설정을 따르고, spring-jdbc의 로그도 그러한데, spring-jdbc의 commons-logging이 클래스패스에서 slf4j를 찾기 때문이다.
-테스트는 ``logback-test.xml``로 돌며, 이 파일은 콘솔에 경고와 에러만 남긴다.
+테스트는 ``logback-test.xml``로 실행되며, 이 파일은 콘솔에 경고와 에러만 남긴다.
 xref:logging.adoc[로깅]이 같은 설정을 Log4j와 JDK 로깅으로 보여 준다.
 
 라우팅::

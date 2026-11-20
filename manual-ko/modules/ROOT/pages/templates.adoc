@@ -59,7 +59,7 @@ app.templates(new JteTemplates("templates") // classpath:/templates
 == 다른 엔진
 
 ``TemplateRenderer``는 템플릿 이름, ``Model``, 렌더링 결과를 쓸 라이터를 받는 메서드 하나다.
-jte가 아닌 엔진은 이 인터페이스를 구현하고, ``templates(renderer)``에 전달해 기본값을 대체한다.
+jte가 아닌 엔진을 쓰려면 이 인터페이스를 구현해 ``templates(renderer)``에 전달하며, 그 구현이 기본 렌더러를 대체한다.
 맵을 받는 엔진에는 ``model.asMap()``을 넘긴다.
 
 [source,java]
@@ -77,11 +77,11 @@ app.templates(new ThymeleafTemplates("thymeleaf")); // classpath:/thymeleaf/deck
 ----
 
 그 밖의 엔진은 위의 Mustache 예처럼 한 줄로 연결한다.
-모듈은 `compile(name).render(model)` 외에 정해 둘 것이 있을 때만 만들 가치가 있다.
+모듈은 `compile(name).render(model)` 외에 정해 둘 것이 있는 엔진에만 만들며, 위의 세 모듈에서는 루트, 접미사, 이스케이프가 그것이다.
 
-렌더링은 핸들러의 예외 처리가 아직 적용되는 동안 일어난다.
+핸들러는 템플릿의 이름과 모델을 반환하고, ``AppServlet``은 응답을 쓰기 전에, 핸들러의 예외 처리가 아직 적용되는 동안 이를 버퍼에 렌더링한다.
 따라서 예외를 던지는 템플릿은 다른 실패와 마찬가지로 ``app.exception(...)``에 도달하고, 렌더링된 페이지에 대한 ``HEAD``는 ``GET``이 보냈을 길이를 보고한다.
-핸들러는 템플릿의 이름과 모델을 반환하고, ``AppServlet``이 응답을 쓰기 전에 이를 렌더링한다:
+``AppServlet``이 ``TemplateRenderer``를 호출하고, 렌더링된 텍스트가 응답의 본문이 된다:
 
 .템플릿 렌더링
 image::template-rendering.svg[핸들러가 WebResponse.template을 반환한다; AppServlet이 TemplateRenderer를 호출하고, 렌더러는 접미사를 덧붙여 이름을 jte에 넘기며, jte는 사전 컴파일된 클래스를 렌더링하거나, 클래스패스에서, 또는 개발 중에는 소스 디렉터리에서 템플릿을 컴파일한다; 렌더링된 텍스트가 본문이 된다,link=self]
@@ -139,7 +139,7 @@ jte 확장 https://jte.gg/jte-models/[jte-models]는 템플릿마다 Java 메서
 ``Model``은 페이지를 렌더링할 때에야 이름으로 템플릿의 파라미터에 맞춰지므로, 철자가 틀린 키나 타입이 틀린 값은 빌드가 아니라 요청을 실패시킨다.
 생성된 메서드는 대신 템플릿의 `@param` 선언을 파라미터로 받는다.
 
-이 확장은 ``spiderSilk { jte() }`` 곁에 두 줄을 더하는 것으로 충분하며, ``spiderSilk { jte() }``가 이미 jte 플러그인을 적용하고 ``generate()``를 호출한다:
+이 확장은 ``spiderSilk { jte() }`` 곁에 `jteExtension` 한 줄과 의존성 둘을 더하는 것으로 충분하며, ``spiderSilk { jte() }``가 이미 jte 플러그인을 적용하고 ``generate()``를 호출한다:
 
 [source,groovy,subs="attributes+"]
 ----
@@ -167,7 +167,7 @@ app.get("/decks/{deckId}", req -> WebResponse.html(
         templates.deck(service.deck(req.pathParamLong("deckId")), req.flashed("message")).render()));
 ----
 
-``html``이 이미 렌더링된 문자열을 보내므로, core에는 jte-models를 위한 API가 따로 없다.
+``html``이 이미 렌더링된 문자열을 보내므로, 코어에는 jte-models를 위한 API가 따로 없다.
 이 호출은 ``template()``과 세 가지가 다르다:
 
 * 페이지가 핸들러 안에서 렌더링되므로, 예외를 던지는 템플릿은 핸들러의 다른 예외와 마찬가지로 ``app.exception(...)``에 도달한다.

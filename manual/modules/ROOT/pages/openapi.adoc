@@ -6,8 +6,8 @@ It only reads that list.
 Core hands the routes out as plain data and needs no change for this module: ``PathPattern``'s `\{deckId}` already _is_ OpenAPI's path template, so there is nothing to translate and nothing to reflect over.
 A path is written the way the router reads it, with a leading `/` and no trailing one, so `get("decks", ...)` and `post("/decks/", ...)` share the one item `/decks`.
 
-The export is a module rather than a method on `App` for a second reason.
-A spec format is not the web tier, and a version this framework does not own should not be pinned inside the one artifact every application depends on.
+That it needs nothing more from core is one reason the export is a module rather than a method on `App`.
+The other is that a spec format is not the web tier, and a version of a specification this framework does not own should not be pinned inside the one artifact every application depends on.
 The same reasoning keeps the `WebTest` harness in xref:testing.adoc[`spider-silk-test`].
 
 == Installation
@@ -95,7 +95,7 @@ A route registered without one gets no `summary` at all, rather than an empty st
 The document contains nothing more, and it is still a valid OpenAPI document.
 What is missing is missing on purpose: a request or response schema, a server list, and a security scheme.
 None of those is derivable from a route, so each would have to be declared somewhere.
-This module sidesteps the question of where by declaring none of them.
+This module declares none of them, so it does not decide where they are declared.
 The automatic HEAD and OPTIONS answers are not listed either, for the reason `routes()` does not list them.
 
 == Testing it

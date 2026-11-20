@@ -1,7 +1,7 @@
 = CORS, Compression, and Security Headers
 :navtitle: CORS, Compression, and Security
 
-CORS, compression, and security headers are each named on `App` rather than registered as a filter.
+CORS, compression, and security headers are each turned on by a method of `App` named for it, `cors`, `gzip`, and `securityHeaders`, rather than registered as a filter.
 Almost every deployed application turns all three on:
 
 [source,java]
@@ -20,16 +20,16 @@ A `beforeRoute` or `afterRoute` filter runs only once a route has matched, and t
 A CORS preflight is an `OPTIONS` nobody registered a handler for.
 A cross-origin 404 has to carry the CORS headers, or the browser reports a CORS failure instead of the 404 that actually happened.
 Security headers belong on an error page as much as on any other page.
-The largest response most applications send is the stylesheet, and that is a static file, answered without passing through a route filter.
+Compression matters most for the largest response most applications send, the stylesheet, and that is a static file, answered without passing through a route filter.
 
 They therefore run in `AppServlet`, after the answer is worked out and before it goes on the wire, which is the point where the paths of routes, static files, and errors all meet.
 A xref:filters-and-errors.adoc#response-filters[response filter] runs on those answers too, and it runs before these three.
-They stay named on `App` because a filter that runs before them cannot undo them, and because a CORS preflight is answered while the `Allow` header is worked out, after request filters and before response filters.
+They are methods of `App` rather than response filters for two reasons: they run after every response filter, so no filter can undo them, and a CORS preflight is answered while the `Allow` header is worked out, after request filters and before response filters.
 Each is one named method taking one value that only holds settings, the same shape as `staticFiles(StaticFiles)` and `requestLogger(...)`.
 That is deliberately not a plugin registry: a registry of plugins that register and configure themselves is the first step toward a DI container.
 
-Nothing is on until it is named.
-An `App` that says none of the three behaves exactly as it did before they existed.
+Nothing is on until its method is called.
+An `App` that calls none of the three behaves exactly as it did before they existed.
 
 == CORS
 
@@ -45,16 +45,16 @@ app.cors(Cors.allowOrigin("https://app.example.com", "https://admin.example.com"
 ----
 
 Two things then happen.
-Every response to a request carrying an `Origin` the `Cors` value allows gains `Access-Control-Allow-Origin`.
+First, every response to a request carrying an `Origin` the `Cors` value allows gains `Access-Control-Allow-Origin`.
 With named origins, every response on a covered path also gains `Vary: Origin`, whether the request carried an allowed `Origin`, another one, or none, so a shared cache does not hand one origin's answer to another.
-A preflight, an `OPTIONS` carrying `Access-Control-Request-Method`, is answered on the spot.
+Second, a preflight, an `OPTIONS` carrying `Access-Control-Request-Method`, is answered on the spot.
 `Access-Control-Allow-Methods` comes from the `Allow` header the router already works out for the path.
 Name the methods yourself with `allowMethods(...)` when the answer should not follow the routing table.
 
-`Cors.anyOrigin()` answers `*`, which is right for a public read-only API.
+`Cors.anyOrigin()` answers `Access-Control-Allow-Origin: *`, which is right for a public read-only API.
 It puts `*` on every response on a covered path, whether the request carried an `Origin` or not, and adds no `Vary: Origin`, since the answer is the same for every caller.
 It cannot be combined with `allowCredentials()`.
-The specification forbids a wildcard plus cookies outright, so the combination throws where it is written rather than failing silently in a browser.
+The specification forbids a wildcard plus cookies outright, so the combination throws `IllegalStateException` where it is written rather than failing silently in a browser.
 
 Registering an `OPTIONS` route of your own takes the preflight over from CORS.
 A path with an `OPTIONS` handler is answered by that handler, headers and all.
@@ -80,7 +80,7 @@ Compression is a transform over the `WebResponse`, not a wrapper around the serv
 A body already in memory (`text`, `html`, `json`, `bytes`, or a rendered template) is compressed there and then, so the length it announces is the length it sends.
 A `stream` body is compressed as it is written, so a large file or a `stream(...)` download never sits in memory whole.
 A `flush()` from the writer reaches the client compressed and decodable, at a few bytes a flush, so a progressive body does not wait for the writer to return.
-Its size is not known beforehand, so `minBytes` does not apply to one and its `Content-Length` is dropped.
+A `stream` body's size is not known beforehand, so `minBytes` does not apply to it and its `Content-Length` is dropped.
 The gzip trailer is written only when the writer returns, so a writer that fails before anything is sent still gets a 500.
 A writer that fails after the response is committed aborts the transfer, as any other stream does (see xref:request-logging.adoc[Request Logging]).
 

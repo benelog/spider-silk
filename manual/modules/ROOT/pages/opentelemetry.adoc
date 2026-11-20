@@ -6,7 +6,7 @@ A span reads `GET /api/decks/\{deckId}` instead of `++GET /*++`, and its `http.r
 
 == Why the agent needs it
 
-A Spider Silk application is one servlet mapped at `++/*++`, with Spider Silk's router above it.
+A Spider Silk application is one servlet mapped at `++/*++`, and Spider Silk's router runs inside that servlet.
 The agent's servlet instrumentation reports that mapping as the `http.route` of every request, so every request becomes the one span `++GET /*++`.
 The agent instruments the router of Spring Web MVC and reports a handler's pattern instead, but it has no instrumentation for Spider Silk's router.
 This module is that instrumentation.
@@ -23,7 +23,7 @@ java -javaagent:opentelemetry-javaagent.jar \
 ----
 
 The jar is published to Maven Central as `{project-group}:spider-silk-opentelemetry-agent:{project-version}`.
-It ships none of the classes it names: the agent supplies the OpenTelemetry ones, and the application supplies Spider Silk's.
+It ships none of the classes it refers to: the agent supplies the OpenTelemetry ones, and the application supplies Spider Silk's.
 The application's code does not change.
 
 == What it reports
@@ -32,7 +32,7 @@ The route reported is the one xref:route-introspection.adoc#matched-route[`req.r
 That form is already the path-template syntax of `http.route`, so the module passes it on with only the context path put in front.
 `http.route` includes the application root, so under the context path `/shop` the route `/decks/\{deckId}` reports `/shop/decks/\{deckId}`.
 The route is reported once the router has matched it, before any filter or handler of the route runs.
-It goes in with the controller as its source, which outranks the servlet mapping, as a Spring Web MVC handler's pattern does.
+It is reported with the source `HttpServerRouteSource.CONTROLLER`, which outranks the servlet mapping, as a Spring Web MVC handler's pattern does.
 
 A request no route matched keeps `++/*++`: a static file, a 404, a 405, and the automatic OPTIONS answer.
 A HEAD answered by a GET route reports that GET route.

@@ -15,17 +15,17 @@ Startup is a cost paid again at every main point of development and operation: a
 
 === An intuitive execution flow
 The code the server runs between receiving an HTTP request and delivering the response must be easy to read and follow.
-This lowers the cost for an AI coding agent of predicting how the code will run.
+Code that is easy to follow lowers the cost for an AI coding agent of predicting how it will run.
 
 === Harmony with the open-source ecosystem
 Spider Silk uses proven open-source technology instead of reinventing it.
-Where several technologies play the same role, it leaves an extension point open for the user to choose one.
+Where several technologies play the same role, as with web servers, template engines, and JSON libraries, it leaves an extension point open for the user to choose one.
 
 == Design and technology choices
 This section describes the design and the technology the framework chose to realize the three values above.
 
 === A simple, intuitive API
-Spider Silk keeps its core API intuitive and simple, for traceability.
+Spider Silk keeps its core API intuitive and simple, so that the execution flow is easy to follow.
 A handler, the core interface, receives the HTTP request as a method parameter of type `WebRequest` and returns the response as a `WebResponse`.
 
 [source,java]
@@ -77,13 +77,13 @@ app.start(8080);
 === No reflection
 The Spider Silk framework's own code uses no reflection.
 There is no annotation scanning and no proxy generation at application startup, so startup is faster.
-The framework's call stack is easy to follow, so the code is more traceable as well.
-An application also compiles to a GraalVM native image more easily.
+The framework puts no reflective call and no proxy into the call stack, so the execution flow is easier to follow as well.
+The framework's code also needs no reflection config when an application compiles to a GraalVM native image.
 
 === A minimal call stack
 On its main call path, the handler, the framework adds only two stack frames above `HttpServlet.service`.
 The other places the framework calls application code, such as filters, exception handlers, and streamed bodies, stay within four frames.
-The fewer frames a stack trace holds, the easier the code at fault is to reach, so the code is more traceable.
+The fewer frames a stack trace holds, the easier it is to follow the execution flow and to find the code at fault.
 This is a stack trace taken inside a handler.
 
 [source,text]
@@ -97,13 +97,13 @@ java.lang.Throwable: where a handler stands
 ----
 
 === A default stack with a minimal footprint
-Spider Silk chose its default stack for fast startup and traceable code.
+Spider Silk chose its default stack for fast startup and an intuitive execution flow.
 `spider-silk-core` includes Jetty as its web server and jte as its template engine by default.
 With one dependency, an application starts with a server and a template engine in place.
 
 ==== Jetty
 The default web server is embedded Jetty.
-Of the three servers, Jetty provides server lifecycle management as its own features most completely.
+Of the three servers Spider Silk supports, Jetty, Tomcat, and Undertow, only Jetty provides graceful shutdown, the shutdown hook, and keeping the JVM alive all as its own features.
 With Jetty, therefore, less of this framework's code stands between the application and the server than with Tomcat or Undertow.
 Jetty provides these features on its own:
 
@@ -116,12 +116,12 @@ The default template engine is https://jte.gg[jte].
 jte compiles templates to Java source.
 An expression such as `${deck.name()}` therefore runs as a compiled method call.
 jte does not read model values by reflection, so it fits the no-reflection principle.
-A precompiled template needs no compiler at runtime, so it works well in a xref:native-image.adoc[GraalVM native image] too.
+A precompiled template needs no compiler at runtime, so it runs in a xref:native-image.adoc[GraalVM native image], which carries no compiler.
 In development, a `DirectoryCodeResolver` reading the source directory shows an edited template without a rebuild (xref:templates.adoc#production[Development and production]).
 
 === An extensible module structure
 Spider Silk provides optional modules so that widely used technologies beyond the default stack can be used as well.
-Every module but silk-json's own depends on `spider-silk-core`, and core depends on none of them but xref:json.adoc#silk-json[`silk-json`], the JSON library it is built on.
+Every module except those whose names begin with `silk-json` depends on `spider-silk-core`, and core depends on none of them but xref:json.adoc#silk-json[`silk-json`], the JSON library it is built on.
 
 [cols="1,2,4,2",options="header"]
 |===
@@ -225,7 +225,7 @@ Without it the agent sees one servlet mapped at `++/*++` and names every span `+
 * xref:maven-parent.adoc[`spider-silk-maven-parent`] provides the same packaging conventions as a Maven parent POM.
 
 .AI coding agents
-* The xref:agent-skill.adoc[agent skill] lives in `skills/spider-silk/` in the https://agentskills.io[Agent Skills] format, and guides an agent to use the framework as intended rather than by guessing.
+* The xref:agent-skill.adoc[agent skill] lives in `skills/spider-silk/` in the https://agentskills.io[Agent Skills] format, and guides an agent to use the framework as intended rather than by guessing its API.
 Agent Skills is an open standard and the skill uses no feature particular to one tool, so Claude Code, Codex, Cursor, GitHub Copilot, and other AI agents read the same directory as it is.
 The repository doubles as a plugin marketplace, so Claude Code installs it with two commands:
 

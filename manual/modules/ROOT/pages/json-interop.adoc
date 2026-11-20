@@ -1,7 +1,7 @@
 = External JSON Binding
 :navtitle: External JSON Binding
 
-An application can bind JSON with a library of its own, through a seam of two methods that core already has.
+An application can bind JSON with a library of its own choosing, through a seam of three methods that core already has.
 Core's JSON is hand-written or generated from the type on purpose, but that decision is about core's own JSON handling and is not imposed on the application.
 An application with three hundred DTOs, or one whose wire format is generated from a schema it does not own, has a reason to bind objects with a library.
 Jackson has a module of its own, <<jackson,`spider-silk-jackson`>>, which binds through the `JsonWriter` and `JsonReader` that core already takes.
@@ -18,7 +18,7 @@ public InputStream bodyStream() // the bytes, unparsed
 public BufferedReader bodyReader() // the characters, unparsed
 ----
 
-These two are all the integration takes.
+These three methods are all the integration takes.
 Do not route another library's output through `JsonWriter<T>`: a `JsonWriter` writes values, not text, so the document the library had just finished writing would be parsed only to be written again.
 The library serializes, and `rawJson(String)` sends what it produced.
 
@@ -88,7 +88,7 @@ Input that Jackson rejects answers 400, as a hand-written reader's rejection doe
 A body that is JSON null answers 400 as well, so a handler never receives null in place of a value.
 A mapping that Jackson cannot build is the program's mistake, not the client's, and answers 500.
 
-Both work wherever core takes a writer or a reader.
+A writer and a reader from `JacksonCodecs` work wherever core takes a writer or a reader.
 `req.bodyNdjson(NEW_DECK)` reads each line with Jackson, and `sink.write(deck, DECK)` writes each element of a `jsonArray` or `ndjson` response.
 Inside `JsonWriter.list` and `JsonReader.list`, they write and read one element at a time.
 A list reads faster handed to Jackson whole, through `JACKSON.reader(new TypeReference<List<NewDeck>>() { })`.
@@ -139,6 +139,8 @@ Move the two `try` blocks into an `exception(JsonProcessingException.class, ...)
 
 == Gson
 
+Gson reads characters, so it reads the incoming body through `bodyReader()`.
+
 [source,java]
 ----
 static final Gson GSON = new Gson();
@@ -155,7 +157,6 @@ app.post("/api/decks", req -> {
 });
 ----
 
-Gson reads characters, so it reads the incoming body through `bodyReader()`.
 `fromJson` returns null for an empty body and throws `JsonSyntaxException` for a malformed one.
 The application has to handle both itself, since core does not treat this body as JSON.
 
@@ -165,7 +166,7 @@ xref:reflection-scope.adoc[The framework's no-reflection rule] is about core, an
 Jackson and Gson both read and write fields reflectively, which is a real cost under a xref:native-image.adoc[native image]: every bound type needs a reflection entry.
 
 For a type that should bind without a hand-written mapping, core provides xref:json-codegen.adoc[a generated codec]: `@JsonBound` on the type, and the build writes a `JsonCodec` that a handler names like any other.
-A library that generates its code takes the same trade from outside the framework.
+A library that generates its code at compile time binds without reflection too, from outside the framework.
 
 https://avaje.io/jsonb/[avaje-jsonb] is such a binder, and keeps the runtime free of reflection:
 
@@ -188,13 +189,13 @@ app.get("/api/decks/{deckId}", req -> {
 
 Its annotation processor generates a Java source adapter per type at compile time and registers it through `ServiceLoader`.
 There is no reflective fallback.
-The runtime therefore stays reflection-free, and the native image needs no entry for a bound type, which is the same trade jte makes for templates.
+The runtime therefore stays reflection-free, and the native image needs no reflection entry for a bound type, since the adapters are code generated at build time, as jte's templates are.
 
 What it does *not* keep is the stronger property a hand-written mapping also guarantees: the wire format changes only when someone edits the mapping.
 A generated adapter derives its field names from the record's components, so renaming a component renames a JSON field.
 The change happens at compile time, and the build succeeds with no warning.
 Pinning each name with `@Json.Property("...")` restores the guarantee, and costs about as much typing as the hand-written writer it replaced.
-That is the trade, and silk-json's generated codec makes it on the same terms, with xref:json-codegen.adoc#names[an option that turns a missing name into a compile error].
+The trade is a mapping nobody writes for a wire format that follows the Java names, and silk-json's generated codec makes it on the same terms, with xref:json-codegen.adoc#names[an option that turns a missing name into a compile error].
 The application decides which side of that trade it takes.
 
 DSL-JSON's `@CompiledJson` works the same way, with one difference worth knowing.
@@ -202,7 +203,7 @@ It keeps a runtime reflection fallback for types the processor did not see, so "
 
 == What core still does
 
-Routing, parameter extraction, and the request and response envelope are unchanged by a JSON library.
+Routing, parameter extraction, and everything of the request and the response but the JSON body are unchanged by a JSON library.
 An application can bind one endpoint with a library and hand-write the next.
 `WebResponse.rawJson` takes a `String` from whichever library produced it.
 

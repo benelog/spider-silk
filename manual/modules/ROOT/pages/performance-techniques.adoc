@@ -35,7 +35,7 @@ The snapshot is therefore ready before the first request arrives.
 === Routes indexed by method and first segment
 
 The router keeps one table per HTTP method, and each table buckets its routes by their first literal segment.
-A route whose first segment is a variable goes into every bucket, so the merge happens at registration rather than per request.
+A route whose first segment is a variable goes into every bucket, so the routes that start with a literal and the routes that start with a variable are merged into one list at registration rather than per request.
 A lookup is two map lookups and a walk over one bucket, which is already in registration order.
 The tie-break of a full scan therefore holds: `/study/today` registered before `+/study/{mode}+` still wins, as xref:routing.adoc[Routing] states.
 
@@ -106,7 +106,7 @@ The next document neither grows nor zeroes it.
 The buffer never leaves the servlet.
 A `WebResponse` is a public immutable value that a constant or a filter can hold, and a body that carried the buffer would read another request's document once the buffer went back to the thread.
 
-The copy this removed was 16% of a write profile.
+The copy this removed was 16% of a profile of the generated codec writing the benchmark's list of 100 records.
 In the benchmark's `json-list` case, the allocation per request fell from 14.4 KB to 3.8 KB on Jetty and from 13.2 KB to 2.6 KB on Tomcat.
 
 [#gzip]
@@ -131,7 +131,7 @@ A static file is answered from its metadata until its bytes are needed, as xref:
 * The file is opened only when its body is written.
 A `HEAD`, a `304`, or an answer a filter replaced opens nothing.
 * The body is copied as a stream with `transferTo`, never loaded whole.
-* A file whose modification time a build stamped gets a CRC-32 tag of its content, worked out once per path, time, and length and then kept.
+* A file with a modification time before 2000, the stamp of a reproducible build, gets a CRC-32 tag of its content, worked out once per path, time, and length and then kept.
 A jar entry's CRC comes from the jar's central directory, so the entry is not read for it.
 * `precompressed()` serves a `.br` or `.gz` sibling, so an asset is not deflated per request.
 It is off by default, since it costs every static request up to two lookups for siblings that are usually absent.
@@ -140,9 +140,9 @@ It is off by default, since it costs every static request up to two lookups for 
 [#json]
 == The JSON engine
 
-silk-json writes and reads JSON at the speed of fastjson2 with neither `sun.misc.Unsafe` nor reflection.
-xref:benchmark.adoc#json-microbenchmark[The serializer and the parser alone] measures a generated codec writing a list of 100 records in 40% of Jackson's time and reading it in 24%.
-The techniques below produce that figure.
+silk-json's generated codecs write and read JSON in 0.62 to 1.21 times fastjson2's time, depending on the document, with neither `sun.misc.Unsafe` nor reflection.
+xref:benchmark.adoc#json-microbenchmark[The serializer and the parser alone] reports those ratios case by case, and measures a generated codec writing a list of 100 records in 40% of Jackson's time and reading it in 24%.
+The techniques below produce those figures.
 
 [#bytes]
 === Bytes in, bytes out
@@ -161,7 +161,7 @@ Written straight into the output and read straight off the input, it takes 5.2 �
 `silk-json-processor` runs inside javac and generates a `JsonCodec` for each `@JsonBound` type, as xref:json-codegen.adoc[Generated JSON Codecs] describes.
 The generated code calls the type's accessors and constructor, so it is straight-line code with no lookup at run time.
 
-* `JsonKey.of(name)` holds a member's name as written, with and without the comma before it.
+* `JsonKey.of(name)` holds the encoded bytes of a member's name, with and without the comma before it.
 A codec writes a key with two eight-byte stores and never escapes it per record.
 * `put(JsonKey, value)` checks the writer's state once and writes the key and the value in one call.
 * A generated read tries the key declared next with `nextKeyIs`, which compares comma, quotes, name, and colon in place.
@@ -183,7 +183,7 @@ It looks up no class and no member, and it holds no memory offset, so a native i
 
 * A string is scanned a word at a time for a quote, a backslash, a control character, or a byte past ASCII.
 * An integer of up to seven digits is counted a word at a time and converted with three multiplications.
-* An integer of 8 to 16 digits is read two words at a time, which took 100 ids of 18 digits from 6.5 µs to 5.9 µs.
+* An integer of eight digits or more has its first 16 digits read two words at a time, which took 100 ids of 18 digits from 6.5 µs to 5.9 µs.
 
 Reading the list went from 13.0 µs to 6.0 µs this way, and writing it from 7.0 µs to 5.2 µs.
 
@@ -204,7 +204,7 @@ These took 100 records with a 200-character description from 15.0 µs to 6.9 µs
 
 fastjson2 still writes the records whose short strings need no escape 1.17 times as fast.
 It reads the ``String``'s own Latin-1 bytes through `sun.misc.Unsafe`, which the JDK is removing.
-Copying a string's bytes with no check at all writes the plain list in 2.7 µs against fastjson2's 3.7 µs, so the gap is the string's representation, all of it.
+Copying a string's bytes with no check at all writes the plain list in 2.7 µs against fastjson2's 3.7 µs, so all of fastjson2's lead comes from reading the string's internal bytes directly.
 
 [#reading-strings]
 === Reading strings
@@ -213,7 +213,7 @@ Copying a string's bytes with no check at all writes the plain list in 2.7 µs a
 This took reading the list in Korean from 11.0 µs to 5.6 µs, against fastjson2's 7.9 µs.
 * An empty or one-character string comes from a table with no allocation.
 This took records of such strings from 3.4 µs and 13.9 KB to 2.8 µs and 5.5 KB.
-* A key repeated across the records of one document is one string on the way in.
+* A key repeated across the records of one document is read as one shared `String`, not one per record.
 
 [#numbers]
 === Numbers with a fraction
@@ -264,8 +264,8 @@ An SSE stream holds one thread, and the pattern that splits an event's lines is 
 [#rejected]
 == Measured and rejected
 
-The candidates below were measured and did not pay.
-`notes/decisions.md` records the rest.
+The candidates below were rejected: the first and the last for what each would give up, stated in its entry, and the others because they measured no faster.
+`notes/decisions.md` records the rejected candidates not listed here.
 
 * An output that writes a generated codec's bytes unchecked wrote the list 5% faster, and would let a codec write a document that is not JSON.
 * A pass over the whole string that only flags what needs an escape took the list from 5.3 µs to between 7.4 µs and 9.2 µs.

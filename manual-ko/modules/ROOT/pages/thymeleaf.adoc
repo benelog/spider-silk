@@ -3,7 +3,7 @@
 
 ``spider-silk-thymeleaf``는 코어에 번들된 jte 대신 https://www.thymeleaf.org[Thymeleaf]로 렌더링한다.
 xref:tomcat.adoc[Tomcat]이 별도 모듈인 것과 같은 이유로 별도 모듈이다.
-한 엔진에 대한 의존은 그 엔진의 이름을 단 아티팩트에 두고, 코어는 템플릿 의존성이 셋이 아니라 하나인 웹 계층으로 유지된다.
+한 엔진에 대한 의존은 그 엔진의 이름을 단 아티팩트에 두고, 코어는 템플릿 의존성이 넷이 아니라 하나인 웹 계층으로 유지된다.
 
 == 설치
 
@@ -38,9 +38,9 @@ new App()
 
 == 모델인 것과 모델이 아닌 것
 
-이 모듈은 Thymeleaf에서 서블릿에 의존하지 않는 부분만 쓴다: 템플릿 이름, 모델, 렌더링 결과를 쓸 라이터다.
+이 모듈은 템플릿 이름, 모델을 담은 ``Context``, 렌더링 결과를 쓸 라이터로 ``TemplateEngine.process``만 호출하며, 이는 Thymeleaf에서 서블릿 API에 의존하지 않는 부분이다.
 ``WebContext``가 없으므로, `#request`, `#session`, ``@bean``처럼 Spring Web MVC 페이지가 쓰는 표현식은 쓸 수 없다.
-핸들러가 ``Map``에 넣은 것이 페이지가 읽을 수 있는 것이며, 그 밖에는 없다.
+핸들러가 ``Model``에 넣은 것이 페이지가 읽을 수 있는 것이며, 그 밖에는 없다.
 
 == 직접 정하는 루트나 접미사
 
@@ -51,7 +51,7 @@ app.templates(new ThymeleafTemplates("thymeleaf") // classpath:/thymeleaf
 ----
 
 접미사는 덧붙일 뿐 검사하지 않으므로, 확장자를 아직 달고 있는 이름은 접미사가 두 번 붙은 채로 조회된다.
-리졸버 자체의 접미사는 비워 두므로, 작동하는 것은 `suffix` 하나뿐이다.
+리졸버 자체의 접미사는 비워 두므로, 이름에 붙는 확장자는 접미사 하나뿐이다.
 
 ``locale(Locale)``은 `#{...}` 메시지와 ``#numbers``가 어떤 로케일을 기준으로 형식을 만들지 설정한다.
 기본값은 JVM의 것인데, ``TemplateRenderer``는 요청이 아니라 모델을 건네받기 때문이다.
@@ -78,6 +78,6 @@ app.templates(new ThymeleafTemplates(engine));
 
 == 리플렉션
 
-Thymeleaf는 ``${deck.title}``을 OGNL로 평가하는데, 이는 리플렉션을 쓴다.
+Thymeleaf는 ``${deck.title}``을 리플렉션을 쓰는 OGNL로 평가한다.
 이는 코어가 아니라 모듈의 리플렉션이다.
 규칙이 적용되는 범위는 xref:reflection-scope.adoc["리플렉션 없음"의 범위]를 참고한다.

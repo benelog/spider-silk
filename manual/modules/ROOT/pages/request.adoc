@@ -2,11 +2,11 @@
 :navtitle: The Request
 
 `WebRequest` is the object a handler reads the client's request through.
-The plain reads are listed first, followed by the parts that need more than a getter: cookies, repeated parameters, the query-string and form-body split, content negotiation, file uploads, and body size limits.
+The plain reads are listed first, followed by the parts that need more than a getter: cookies, absent values, repeated parameters, parsers for other types, the query-string and form-body split, content negotiation, file uploads, and body size limits.
 
 == What the request is
 
-Everything commonly read from a request has a method, so none of it needs `raw()`.
+Everything commonly read from a request has a method, so none of it needs `raw()`, the `HttpServletRequest` underneath.
 
 [source,java]
 ----
@@ -23,19 +23,20 @@ req.host(); // "shop.example.com", with the port when it is not the default
 req.remoteAddress(); // "203.0.113.7", the proxy's address when one is in front
 ----
 
-`req.scheme() + "://" + req.host() + req.path()` is the absolute URL of the request.
-`host()` therefore carries the port whenever it is not the default for the scheme, since a development server on 8080 is the case where building the URL by hand goes wrong.
+`req.scheme() + "://" + req.host() + req.path()` is the absolute URL of the request, because `host()` carries the port whenever it is not the default for the scheme.
+Without the port, a URL built this way would be wrong on a development server on 8080.
 
 `isSecure()`, `scheme()`, and `host()` report what the container has determined.
-Behind a TLS-terminating proxy that means the container has to be told to trust `X-Forwarded-Proto`, or a request that reached the browser over HTTPS still reads as plain HTTP here.
+Behind a TLS-terminating proxy that means the container has to be told to trust `X-Forwarded-Proto`, or a request the browser sent over HTTPS still reads as plain HTTP here.
 
 `raw()` remains for what these do not cover: an async context, a client certificate, a container-specific attribute.
 It is for cases no other method covers, not a shortcut, and the framework does not track what is read through it.
+An `Accept` header read through it adds no `Vary: Accept` to the response, and `body()` neither holds nor detects a body consumed through it.
 
 == Cookies
 
 The request reads the cookies the client sent, and the response sets the ones the server sends.
-Cookies split along the same line as the rest of the API.
+The rest of the API splits the same way: `WebRequest` reads what arrived, and `WebResponse` states what is sent.
 
 [source,java]
 ----
@@ -67,7 +68,7 @@ The values come back in request order, and an absent parameter gives an empty li
 `param(name)` still returns the first value and still answers 400 when there is none.
 `paramOrNull(name)` returns the first value, or null when there is none.
 `param(name, default)` returns the default instead.
-A null default is spelled `paramOrNull(name)`, because `param(name, null)` matches the parser form as well and does not compile.
+A null default is spelled `paramOrNull(name)`, because `param(name, null)` matches `param(name, parser)` as well and does not compile.
 `paramLong("page", 1)` and `paramEnum("direction", Direction.class, Direction.FRONT)` supply a default for an optional typed parameter.
 The default covers absence only.
 A parameter that is present but unparseable is still a 400.
@@ -76,7 +77,7 @@ A checkbox therefore carries `value="true"`, or is read through `params(name)` w
 
 == Any other type: a parser
 
-`param(name, parser)` reads a type that has no named form, where the parser is a `Function<String, T>` written at the call site.
+`param(name, parser)` reads a type that has no named form such as `paramLong` or `paramEnum`, where the parser is a `Function<String, T>` written at the call site.
 
 [source,java]
 ----
@@ -96,7 +97,7 @@ The query string and the form body read every other type through a parser, so th
 
 == Query string vs. form body
 
-The servlet API merges the two, so `param("id")` answers an `id` in the URL and an `id` in the form alike.
+The servlet API merges the query string and the form body, so `param("id")` answers an `id` in the URL and an `id` in the form alike.
 Name the source when the difference matters:
 
 [source,java]
@@ -125,12 +126,12 @@ A name the other source carries does not count, so `formParam("page", parser)` a
 There is no `(name, defaultString)` form, since `queryParamOrNull(name)` already covers the optional string without overlapping the parser overload.
 
 A query string that will not decode, such as `?q=%zz` or `?q=%FF`, whose byte is not UTF-8, answers 400 through `param`, `queryParam`, and `formParam` in every form, whichever name is read.
-A request with no form body, neither form-encoded nor multipart or on another method, answers `param` and `params` from the query string alone, so the container's parser never sees it.
+A request with no form body, one that is neither form-encoded nor multipart or whose method is not POST, PUT, or PATCH, answers `param` and `params` from the query string alone, so the container's parser never sees it.
 A form body the container will not parse answers 400 through `param`, `params`, and `formParam` in every form, with the container's reason as the message.
 That covers an escape that will not decode and a body over the container's own form limit.
 A multipart form answers as `file(name)` does: 413 for a part or a body over the multipart limits, and 400 for one that will not parse.
 A form whose `Content-Type` names a charset this JVM cannot decode answers 415 through those reads and through `file`, `fileOrNull`, and `files`, as `body()` does.
-Undertow drops a field whose escape will not decode, and refuses a form over its own limit with 413 before the application runs.
+Undertow is the exception to both: it drops a field whose escape will not decode, and refuses a form over its own limit with 413 before the application runs.
 
 == Content negotiation
 
@@ -146,13 +147,13 @@ app.get("/decks", req -> switch (req.accepts("text/html", "application/json")) {
 
 The answer is one of the strings passed in, so it reads back as a `case` label and no media type is spelled twice.
 Quality values and specificity are applied the way the specification asks: `text/html` is matched before `text/*`, which is matched before a bare wildcard, and a type the caller weighted `q=0` is refused even when a wildcard would otherwise cover it.
+An `Accept` sent on several lines is read as the lines joined with commas, as RFC 9110 reads a list field, and so is the `Accept-Encoding` that `app.gzip()` and pre-compressed static files read.
 
 Two edges are worth stating, because they are the ones every hand-written parser gets wrong:
 
 * A request with no `Accept` at all means the caller has no preference, not that it will take nothing.
   The first candidate wins, so the list is written in the order the handler prefers.
 * A caller that will take none of them is answered `406 Not Acceptable`, the same way `param(name)` answers 400 rather than returning null.
-* An `Accept` sent on several lines is read as the lines joined with commas, as RFC 9110 reads a list field, and so is the `Accept-Encoding` that `app.gzip()` and pre-compressed static files read.
 
 A handler therefore never has a null branch to write.
 
@@ -163,8 +164,8 @@ That is the same handling `app.gzip()` does for `Accept-Encoding`, for the same 
 `req.acceptedTypes()` is the parsed view behind `accepts`, for the rare decision `accepts` cannot phrase.
 It reports the media types asked for, best first, with the refused ones dropped, and is empty when the request sent no `Accept`.
 
-`Accept-Language` and `Accept-Encoding` are not negotiated for you.
-Encoding is handled by the compression layer, and language negotiation would need locale support that core does not have.
+No method of `WebRequest` negotiates `Accept-Language` or `Accept-Encoding`.
+Encoding is handled by `app.gzip()` and by pre-compressed static files, and language negotiation would need locale support that core does not have.
 
 == File uploads
 
@@ -195,7 +196,7 @@ app.post("/scans", req -> {
 ----
 
 The caller closes the stream.
-`inputStream()` and `bytes()` read the same content, and what has been read is read, so a handler that wants the bytes as well buffers them itself rather than asking twice.
+`inputStream()` and `bytes()` read the same content, and that content is read once, so a handler that wants the bytes as well buffers them itself rather than asking twice.
 `writeTo` takes an absolute path, or a relative one resolved against the working directory.
 Call it once, after any other read of the content, because a container that had already buffered the upload to disk may move that file rather than copy it.
 
@@ -207,7 +208,7 @@ Null covers every way the file can be absent: no part of that name, a file input
 The list is empty when the field carried none, the way `req.params(name)` is empty for a repeated parameter that was not sent.
 Only the parts that carry a file are counted, so the text fields of the same multipart form are still read with `req.param(name)`.
 
-The limits are the servlet container's multipart configuration, set on the server: the maximum sizes, and where a large upload is buffered.
+The upload limits are the servlet container's multipart configuration, set on the server: the maximum sizes, and where a large upload is buffered.
 `multipart(new MultipartConfigElement(...))` sets them on `JettyServer`, xref:tomcat.adoc[TomcatServer], and xref:undertow.adoc[UndertowServer] alike.
 The default buffers to the system temp directory with no size cap and a 1MB in-memory threshold.
 `multipart(null)` turns multipart handling off, and a parameter read of a multipart request then answers from the query string alone, on every server.
@@ -222,7 +223,7 @@ The `Content-Type` decides whether a request is multipart at all: only `multipar
 == Body size limits
 
 `body()` and `bodyNdjson(reader)` hold at most 1MB of a request body in memory, and answer 413 for more.
-`body()`, and `bodyJson()` over it, hold the whole body, so their limit bounds the body.
+`body()` holds the whole body, and `bodyJson()` parses the bytes `body()` holds, so their limit bounds the body.
 `bodyNdjson(reader)` holds one line at a time, so its limit bounds a line and leaves the number of lines free.
 `app.bodyLimits(BodyLimits)` changes either limit:
 
@@ -241,7 +242,7 @@ A line's count leaves out its line break, including the `\r` of a `\r\n` break.
 The limit does not trust `Content-Length`.
 A declared length over the limit is refused before a byte is read.
 A body that declares no length, such as a chunked one, is refused at the first byte past the limit, and so is one that declares less than it sends.
-An NDJSON line is refused as soon as it outgrows the limit, so a line that never ends costs the limit and one 8KB chunk rather than the whole line.
+An NDJSON line is refused as soon as it outgrows the limit, so a line that never ends takes the limit and one 8KB chunk of memory rather than the whole line.
 
 The 413 is an `HttpException` with the status `CONTENT_TOO_LARGE`, and takes the ordinary error path through `exception(...)` and `statusPage(...)`.
 A body refused once stays refused.
@@ -263,7 +264,7 @@ app.put("/backups", req -> {
 });
 ----
 
-The body goes out once, one way, so this handler never calls `body()` on the same request.
+The body is read once, one way, so this handler never calls `body()` on the same request.
 A second reader of any kind after `bodyStream()`, `bodyReader()`, or `bodyNdjson(reader)` throws `IllegalStateException`, except that asking for the same stream or reader again answers it where the first caller left it.
 A 413 that `body()` already answered is not undone by a later `bodyStream()`, so the endpoint chooses the stream up front.
 Nothing bounds this copy but the handler itself and whatever proxy stands in front of the application, so a handler that must cap an upload counts the bytes it copies.
@@ -276,5 +277,5 @@ A form's size is the container's own setting, and an upload's is the multipart c
 `AppServlet` enforces the limits, so they hold the same way under Jetty, Tomcat, Undertow, and an external container.
 A limit the container or a proxy in front of it sets applies in addition, and the lower of the two answers first.
 
-The defaults change what an existing application accepts.
-A body over 1MB read through `body()` or `bodyJson()`, or an NDJSON line over 1MB, now answers 413 until `bodyLimits` raises the limit.
+The defaults change what an application written for 1.1.0 or earlier accepts.
+A body over 1MB read through `body()` or `bodyJson()`, or an NDJSON line over 1MB, answers 413 until `bodyLimits` raises the limit.

@@ -71,7 +71,7 @@ Nine servers were measured, each in a process of its own.
 
 Spring Boot runs with its defaults: no property is set, and Tomcat, Jackson, and Thymeleaf are what the starters bring.
 Spider Silk runs with its defaults too, apart from the server and the template engine its arguments pick.
-Both servers have a pool of at most 200 platform threads, and neither uses virtual threads.
+Jetty and Tomcat each have a pool of at most 200 platform threads, and neither uses virtual threads.
 
 The native images of Spider Silk were built for Jetty only.
 
@@ -125,7 +125,7 @@ The `json-post` case sends that document as the body of a `POST /items`, and bot
 The `/fortunes` page is a table of the 12 fortunes from the TechEmpower benchmark, one of which needs HTML escaping and one of which is Japanese.
 The two Thymeleaf pages are the same template file and render to the same bytes.
 The jte page differs in its blank lines, and in leaving `"` and `'` unescaped in text, which HTML allows.
-Every value a handler answers with is built once at startup, so a request measures the framework, the serializer, and the renderer, and not the data.
+Every value a handler answers with is built once at startup, so a request measures the framework, the serializer, and the renderer, and not the building of the data.
 
 === Method
 
@@ -142,7 +142,7 @@ It times the start from before the process launches to the first `200` from `/te
 . A round runs every case once, case by case, each across every target, and three rounds run in turn.
 A machine that slows down as it heats up therefore spreads the drift over every target instead of the last one.
 
-Startup is timed apart from the load cases because a process started right after the previous one stopped under full load starts up to half again as slow.
+Startup is timed apart from the load cases because a process started right after the previous one stopped under full load takes up to 1.5 times as long to start.
 
 The load is https://github.com/wg/wrk[wrk] 4.1.0 with 4 threads and 64 keep-alive connections over loopback.
 The server is pinned to CPUs 0 to 3, the four performance cores, and wrk to CPUs 4 to 7, the four low-power efficiency cores.
@@ -335,7 +335,7 @@ The PGO images hold less memory at startup: 28 MB and 51 MB against 37 MB and 73
 Spring Boot's own log reports `Started SpringBootBenchmark in 0.72 seconds` on the JVM and `in 0.024 seconds` as a GraalVM CE native image.
 The difference from the table is the JVM's own startup and the time to the first answer.
 
-Under load, a JVM process held 770 to 870 MB, most of it the 1 GiB heap that `-Xms1g` reserves.
+Under load, a JVM process held 770 to 870 MB, most of it within the 1 GiB heap that `-Xms1g` reserves.
 The native images held 55 to 351 MB, the most under `json-post` on `spring-boot-native`.
 
 === Native image builds
@@ -364,7 +364,7 @@ The Spider Silk modules the application depends on were already compiled and are
 `native-image` used all eight CPUs, at a load of 6.5 to 7.1, in every build.
 The PGO build takes about a third less time than Oracle GraalVM's default build, and its binary is about a quarter smaller than GraalVM CE's.
 A PGO image needs the instrumented build and the profiling run first, and the instrumented image is 2.6 times the size of the GraalVM CE image.
-The JVM applications' dependencies come to 9.6 MB for Spider Silk and 21 MB for Spring Boot.
+The jars a JVM application runs from, its own and its dependencies', come to 9.6 MB for Spider Silk and 21 MB for Spring Boot.
 
 [#json-microbenchmark]
 === The serializer and the parser alone
@@ -374,7 +374,7 @@ It also measures 100 places with three numbers each that have a fraction, and 10
 The same 100 records come in more forms: with nothing to escape, with Korean strings, with their keys in reverse order, with a description of 200 characters in English and in Korean, spaced out as Python's `json.dumps` and a pretty printer write them, with ids of 13 and 18 digits, and with strings of no character or one.
 The reversed and spaced keys stand for a document that another program wrote, and the long description for prose such as a product page.
 It ran on 2026-10-11 on the same machine, on AC power with the `performance` platform profile.
-It measured silk-json with the changes on top of commit `11b9a13`, compiled for Java 25, under JMH 1.37 with two forks of five warm-up and five measured iterations of a second each, pinned to CPUs 0 to 3, with `-Xms1g -Xmx1g`, on Temurin 25.
+It measured silk-json at commit `11b9a13` with the changes that write and read an enum as a collection element or a map value through a `JsonKey` on top, compiled for Java 25, under JMH 1.37 with two forks of five warm-up and five measured iterations of a second each, pinned to CPUs 0 to 3, with `-Xms1g -Xmx1g`, on Temurin 25.
 Each cell is the average time per operation and the bytes allocated per operation, the latter from JMH's `gc` profiler.
 
 [cols="2,3,>1,>1",options="header"]
@@ -477,17 +477,17 @@ The hand-written writer lands between the tree and the codec: it finds each key 
 The codec reads the 10 KB document in 92% of fastjson2's time, and writes the small object in 92% of it.
 fastjson2 stays ahead writing the 10 KB document, by 3%.
 Its lead is in writing the strings, and it is wider where no string needs an escape: 1.17 times on the plain records and 1.11 times on the Korean ones.
-fastjson2 reads a ``String``'s own bytes through `sun.misc.Unsafe`, which the JDK is removing and core does not use.
+fastjson2 reads a ``String``'s own bytes through `sun.misc.Unsafe`, which the JDK is removing and silk-json does not use.
 The codec copies a string's characters out with `getChars` and checks them one at a time.
 Copying a string's bytes with no check at all writes the plain records in 2.7 µs, ahead of fastjson2's 3.7 µs, and is a lower bound no correct writer can reach, since a correct writer has to check.
 Checking that copy eight bytes at a time takes it to 4.0 µs, so all of fastjson2's lead comes from reading the string's internal bytes directly.
 The codec escapes a quote or a backslash in the same loop that writes the plain characters, and compares each character instead of looking it up in a table.
-Before it did, the first quote sent the rest of the string to a slower loop, and the same write took 5.3 µs.
+Before it did, the first quote sent the rest of the string to a slower loop, and writing the 10 KB list took 5.3 µs.
 The JIT compiler of JDK 25 does not vectorize a loop that narrows a `char` to a `byte`, so a pass that checks the whole string before writing it measured slower, not faster.
 The codec writes a member's key and value with one call, `put(JsonKey, ...)`, which checks the writer's state once.
 It writes a number below 1000 with one store, and a three-byte character, such as a Korean syllable, with one four-byte store.
 Measured back to back with the build before them, these took the plain records from 4.4 µs to 4.2 µs and the Korean ones from 4.4 µs to 4.0 µs.
-On Temurin 21, which the release targeted before it required Java 25, the ratios were the same: fastjson2 writes the plain records 1.15 times as fast and the Korean ones 1.13 times, and the codec reads the list in 88% of fastjson2's time.
+On Temurin 21, which the release targeted before it required Java 25, the ratios were nearly the same: fastjson2 writes the plain records 1.15 times as fast and the Korean ones 1.13 times, and the codec reads the list in 88% of fastjson2's time.
 
 A string of 64 characters or more takes another path.
 The JDK's `US_ASCII` encoder narrows it into the buffer through an intrinsic of the JIT compiler.
@@ -499,9 +499,9 @@ fastjson2 still writes them 1.08 times as fast.
 In Korean, the codec writes the long descriptions in 62% of fastjson2's time.
 Java 25 has `MemorySegment.setString`, the one public call that copies a string's Latin-1 bytes with no widening to `char`.
 Copying through it and checking the bytes eight at a time wrote the 10 KB list in 5.4 µs against 4.9 µs and the long descriptions in 7.1 µs against 6.8 µs, so the codec does not use it.
-The codec allocates 0.7 KB more for them, the encoder and the two buffers around it, made once per document.
-A plain string pays on this path from about 16 characters, on Temurin 21, on Temurin 25, and under GraalVM's JIT compiler alike.
-A string with escapes pays only from 48 to 96 characters, depending on the compiler, and the threshold of 64 sits between the two.
+The codec allocates 0.7 KB more than fastjson2 for the long descriptions, for the encoder and the two buffers around it, made once per document.
+This path is faster for a plain string from about 16 characters, on Temurin 21, on Temurin 25, and under GraalVM's JIT compiler alike.
+For a string with escapes it is faster only from 48 to 96 characters, depending on the compiler, and the threshold of 64 sits between the two.
 The 2% to 2.5% that this path first cost the 10 KB list is no longer measurable: without the path, the same build writes the list in 4.68 µs against 4.72 µs.
 
 An enum constant is written and read through its name encoded once as a `JsonKey`.
@@ -521,7 +521,7 @@ fastjson2 still reads them 1.17 times as fast.
 The read also passes over whitespace before a key and after its comma, and checks a comma and one space first.
 Measured back to back with the build before, this took the records as `json.dumps` spaces them from 10.0 µs to 6.6 µs, 95% of fastjson2's time, and the indented ones from 11.6 µs to 8.6 µs.
 In this run the indented ones took 1.11 times fastjson2's time.
-An integer of 8 to 16 digits is read two words at a time, which took the 18-digit ids from 6.5 µs to 5.9 µs.
+An integer of eight digits or more has its first 16 digits read two words at a time, which took the 18-digit ids from 6.5 µs to 5.9 µs.
 The codec reads the 13-digit and the 18-digit ids in 86% and 83% of fastjson2's time.
 An empty or one-character string comes from a table with no allocation, which took the records of such strings from 3.4 µs and 13.9 KB to 2.8 µs and 5.5 KB, 73% of fastjson2's time.
 fastjson2 also reads the long descriptions 1.21 times as fast.
@@ -607,8 +607,8 @@ Jetty adds 13% to Spider Silk's Thymeleaf page.
 
 The native images give up throughput for startup and memory.
 They run code compiled ahead of time, on the Serial GC instead of G1.
-The allocation-heavy cases suffer most on GraalVM CE: `spring-boot-native` answers 14% of what the same application does on the JVM under `json-list` and under `json-post`, with a p99 of 33 ms and 29 ms.
-Spider Silk's GraalVM CE image keeps 60% and 73% of its JVM's throughput under the same cases, in line with the codec's times in <<json-microbenchmark>>.
+The allocation-heavy cases lose the most throughput on GraalVM CE: `spring-boot-native` answers 14% of what the same application does on the JVM under `json-list` and under `json-post`, with a p99 of 33 ms and 29 ms.
+Spider Silk's GraalVM CE image keeps 60% and 73% of its JVM's throughput under the same cases, in line with <<json-microbenchmark>>, where the codec's native image takes 2.6 times its JVM time to write the list and 1.9 times to read it.
 On GraalVM CE, Thymeleaf is the one case where Spider Silk's native image is slower than Spring's.
 The two evaluate Thymeleaf's expressions differently: Spider Silk's module through OGNL, which reads `Fortune` by reflection, and Spring's integration through SpEL.
 

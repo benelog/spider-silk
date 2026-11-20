@@ -29,7 +29,7 @@ Neither is reflection in the sense this framework avoids, since the type is writ
 
 The write is named `set`, and every read is named `get`.
 No argument turns one into the other, so a `Class` is stored like any other value.
-A literal `null` passed as the type to `get(key, type)` throws `NullPointerException`, and the message names `remove(key)`.
+A literal `null` passed as the type to `get(key, type)` throws `NullPointerException`, and the message says that `get(key, type)` reads and that `remove(key)` removes an attribute.
 
 Writing a null value removes the attribute, which is the container's rule for `HttpSession.setAttribute`.
 `set(key, null)` and `remove(key)` therefore do the same thing, and only the second says so by name.
@@ -51,7 +51,7 @@ A request with no session to begin with is left alone, so logging out twice is n
 Return right after invalidating: a session attribute read after the call answers null, and one written after it starts a new session.
 
 Sessions come from the servlet container and are on by default.
-`JettyServer` turns it off with `sessions(false)`.
+`JettyServer` turns them off with `sessions(false)`.
 xref:tomcat.adoc[Tomcat] and xref:undertow.adoc[Undertow] always install a session manager, as their pages explain.
 
 == Flash
@@ -76,7 +76,7 @@ Before the next request is dispatched, everything flashed moves out of the sessi
 Any request after that finds nothing.
 `flashed` answers null for a key nobody flashed, so a template can render the message conditionally.
 `Model.of` takes that null as an entry, as xref:templates.adoc#model[Templates] describes.
-Flash rides on the session, so it needs sessions on, which they are by default.
+Flash is stored in the session, so it needs sessions on, which they are by default.
 
 `flash(key, null)` removes the key, the same rule a null session attribute follows.
 A handler withdraws a flash it set earlier in the same request this way:

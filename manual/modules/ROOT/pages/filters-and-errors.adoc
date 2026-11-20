@@ -10,11 +10,11 @@ The diagram shows where each one runs, for one request through `AppServlet`.
 image::request-pipeline.svg[Request filters run before routing; the router finds a match; the before-route filters, the handler, the after-route filters, and the template renderer run in that order; an exception handler answers for anything that threw, and a status page fills an empty error body; then the response filters run, and the response is decorated, written, and logged,link=self]
 
 Static files answer only when no route matched, and only for `GET` and `HEAD`.
-The response-wide concerns from xref:cors-compression-and-security-headers.adoc[CORS, Compression, and Security] run after every answer, the static file and the error response included, which is why they are not after-filters.
+CORS, compression, and the security headers, which xref:cors-compression-and-security-headers.adoc[CORS, Compression, and Security] describes, run after every answer, the static file and the error response included, which is why they are not after-filters.
 
 == Filters
 
-`beforeRequest` runs before routing for every matching request, including static files, 404s, 405s, HEAD, and automatic OPTIONS.
+`beforeRequest` runs before routing for every request its path pattern matches, including static files, 404s, 405s, HEAD, and automatic OPTIONS.
 `beforeRoute` runs only for a matched route and exposes its path variables, and the route itself through `req.route()`.
 `afterRoute` runs only when that handler returns normally.
 All three take an optional path pattern and cover their whole scope when given none.
@@ -82,10 +82,10 @@ The request carries the path variables of the route that matched, when one did.
 A response filter runs once the answer has been worked out and before it is decorated:
 
 . Request filters run before routing and may answer immediately.
-. Route filters and the matched handler answer, or static files and routing produce the answer.
+. Route filters and the matched handler answer, or the answer is a static file, the router's 404 or 405, or the automatic `OPTIONS` answer.
 . An exception handler answers for anything that threw, the template is rendered, and a status page fills an empty error body.
 . The response filters run, and a template body one of them returns is rendered.
-. `Vary: Accept`, CORS, the security headers, and compression are applied, in that order.
+. The response is decorated: `Vary: Accept`, CORS, the security headers, and compression are applied, in that order.
 . The response is written and logged.
 
 A response filter therefore sees the error body and the rendered page, and cannot undo CORS, a security header, or compression, since those are applied to what it returns.
@@ -113,8 +113,10 @@ app.exception(NoSuchDeckException.class,
 The handler for the most specific type the exception is an instance of runs, whatever order the handlers were registered in.
 `DeckException` and `NoSuchDeckException` are exceptions the application defines, the second extending the first, so a missing deck reaches the second handler above rather than the first.
 Registering a type twice replaces the first handler.
+
 Map a status to an exception type the application defines, not to `IllegalArgumentException`.
 The JDK and the framework also throw `IllegalArgumentException` for a programming error, and a handler for it would answer that bug with a 404 instead of a 500.
+
 An `HttpException` is a status the handler chose, not a failure.
 It answers with its status and message and goes to `statusPage(status, ...)` for its body, and a handler registered for a broader type such as `RuntimeException` never sees it.
 A handler registered for `HttpException` itself, or for a subtype of it, does.
@@ -122,8 +124,9 @@ An exception handler may throw an `HttpException` too, and it answers with that 
 Anything else an exception handler throws answers 500.
 The framework rejects bad input with an `HttpException` of its own.
 A body that is not JSON, a body a reader rejects, and a parameter that does not parse each answer 400 that way, and a handler for `JsonException` or `IllegalArgumentException` never sees them.
+
 Any other exception that no handler covers answers 500 and is logged.
-An `Error` such as an `AssertionError` answers the same 500, with the headers every answer carries, since `exception(Type, handler)` takes an `Exception` type only.
+An `Error` such as an `AssertionError` answers the same 500, with the headers that the response filters, CORS, and the security headers add to every answer, since `exception(Type, handler)` takes an `Exception` type only.
 Whether an exception handler or the framework's 500 answered it, the exception is reported to the xref:request-logging.adoc[request logger] as `completion.thrown()`, so recording failures does not take a catch-all handler.
 A template that fails to render throws inside the handler's own dispatch, so it reaches these handlers too.
 

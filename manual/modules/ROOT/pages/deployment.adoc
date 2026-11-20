@@ -44,7 +44,7 @@ A xref:native-image.adoc[native image] makes this mode a requirement rather than
 
 https://github.com/GoogleContainerTools/jib[Jib] builds a container image from the Gradle model alone, so the build machine needs no Docker daemon.
 `gradle :example-flashcard:jibBuildTar` writes `build/jib-image.tar`, ready for any Docker host to load.
-The example applies Jib through the xref:gradle-plugin.adoc[spider-silk plugin], which already sets the JRE 21 base and port 8080, so the build states only the image name:
+The example applies Jib through the xref:gradle-plugin.adoc[spider-silk plugin], which already sets the `eclipse-temurin:25-jre` base and port 8080, so the build states only the image name:
 
 [source,groovy]
 ----
@@ -83,7 +83,7 @@ docker load < example-flashcard/build/jib-image.tar
 docker run -p 8080:8080 ghcr.io/benelog/spider-silk-flashcard
 ----
 
-The tar is only the way to build the image without a daemon: `gradle jib` pushes the same image straight to the registry given credentials, and `gradle jibDockerBuild` loads it into a local daemon where one exists.
+`jibBuildTar` is the task that needs neither a Docker daemon nor a registry to push to: `gradle jib` pushes the same image straight to the registry given credentials, and `gradle jibDockerBuild` loads it into a local daemon where one exists.
 H2 keeps its database file under the process home, `/root/db` in this image, so the data lives and dies with the container unless a volume is mounted there.
 The same build containerizes the GraalVM binary instead of the jar when run with `-Pnative`.
 That flag swaps the base image and the layers, and xref:native-image.adoc#container[the native image chapter] shows what changes.
@@ -103,7 +103,7 @@ The file reproduces by hand the layering Jib does automatically, so every instru
 The build stage first copies only the Gradle scripts, of every module since `settings.gradle` names them all, and downloads the dependencies before any source enters the image.
 A source edit therefore re-runs compilation but never the download.
 That download is `resolveDependencies`, a task the xref:gradle-plugin.adoc[spider-silk plugin] registers to fetch the external runtime jars and nothing else.
-The stock `dependencies` report is not a substitute: it stops at metadata and caches no application jar at all.
+The stock `dependencies` report is not a substitute: it resolves metadata only and downloads none of the application's dependency jars.
 
 .The two stages of the Dockerfile
 image::dockerfile-stages.svg[The build stage copies the build scripts, runs resolveDependencies, copies the sources, runs installDist, and sorts the jars into tiers; the runtime stage copies the external jars, the spider-silk jars, the resources, and the loose classes as four layers, least volatile first, and starts the main class with an explicit classpath,link=self]
@@ -114,12 +114,13 @@ An archive repackaged with fresh timestamps reads as new content, while an uncha
 (Gradle builds reproducible jars by default these days, which reduces that problem.
 Maven's jar plugin does not, unless `project.build.outputTimestamp` says so, which makes loose classes matter more in a Maven build.)
 In an application of your own, spider-silk's jars belong to the external tier, since they change on a version bump and not on your edits.
-The core tier then disappears: it exists here only because the framework builds alongside the example.
+The spider-silk tier then disappears: it exists here only because the framework builds alongside the example.
 `COPY` caches by content, so a code change re-runs the whole build stage yet rewrites only the small classes layer at the end.
 
 Docker's cache differs from Jib's in one respect.
 Docker caches the instructions as a chain, so an edit rewrites its own tier and the tiers after it: a template or static-file edit rewrites resources and classes, both small.
 Jib's layers are independent of one another.
+
 The entrypoint states what the jar's manifest no longer can: the classpath, in Jib's order, and the main class.
 The `.dockerignore` at the root is part of this setup: it keeps `build/` directories out of the context, since they would otherwise invalidate the source layers on every build.
 The image matches the Jib one in its port, in its base, and in the H2 caveat about the process home.

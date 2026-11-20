@@ -2,8 +2,8 @@
 :navtitle: WebSocket
 
 ``spider-silk-jetty-websocket``은 앱의 HTTP 라우트 곁에 WebSocket 엔드포인트를 매핑한다.
-구조상 Jetty 전용이며, 그래서 ``App``의 메서드가 아니라 이름을 가진 모듈이다.
-WebSocket은 프로토콜 업그레이드이고 업그레이드는 서블릿 디스패치를 벗어나는데, 그 이유는 xref:sse.adoc#why-websocket-is-not-in-core[SSE는 코어에 있고 WebSocket은 없는 이유]에서 설명한다.
+구조상 Jetty 전용이며, 그래서 ``App``의 메서드가 아니라 Jetty의 이름을 단 모듈이다.
+WebSocket은 프로토콜 업그레이드이고 업그레이드는 서블릿 디스패치를 벗어난다; xref:sse.adoc#why-websocket-is-not-in-core[SSE는 코어에 있고 WebSocket은 없는 이유]를 참고한다.
 모듈은 ``JettyServer``에 이미 있는 `customizeServer` 훅에 연결되므로, 코어는 아무것도 바꿀 필요가 없다.
 
 == 설치
@@ -63,14 +63,14 @@ final class EchoSocket implements WebSocketHandler {
 }
 ----
 
-모든 메서드(`onOpen`, `onText`, `onBinary`, `onClose`, `onError`)에 아무 일도 하지 않는 기본 구현이 있으므로, 구현체는 응답할 것만 오버라이드한다.
+모든 메서드(`onOpen`, `onText`, `onBinary`, `onClose`, `onError`)에 아무 일도 하지 않는 기본 구현이 있으므로, 구현체는 처리할 콜백만 오버라이드한다.
 ``Session``은 한 번만 건네지는 것이 아니라 각 메서드에 매번 전달되므로, 응답하기 위해 필드에 기억해 둘 것이 없다.
 
 ``Session``은 Jetty 자체의 것이며 감싸지 않는다.
 모듈은 이름부터 Jetty에 묶여 있으므로, Jetty를 파사드로 감싸도 다른 서버로 옮길 수 있게 되지는 않는다.
 ``sendText``와 ``sendBinary``는 비동기이며 ``Callback``을 받는다.
 ``Callback.NOOP``은 전송 결과를 확인하지 않는 형태이고, 핸들러가 전송 실패를 알아채려면 실제 콜백을 넘긴다.
-핸들러는 ``session.demand()``를 호출하지 않는데, 모듈의 엔드포인트가 자동 요구(auto-demanding) 방식이기 때문이다: 콜백이 반환되는 즉시 다음 메시지를 요청한다.
+핸들러는 ``session.demand()``를 호출하지 않는데, 모듈의 엔드포인트가 자동 요구(auto-demanding) 방식이기 때문이다: 핸들러의 콜백 메서드가 반환되는 즉시 다음 메시지를 요청한다.
 
 ``onBinary``에 전달되는 버퍼는 Jetty의 것이며, 메서드가 반환되는 즉시 풀로 돌아간다.
 호출이 끝난 뒤에도 필요한 데이터는 복사해 둔다.
@@ -99,7 +99,7 @@ new WebSockets().at("/chat", (request, response) -> {
 
 null을 반환하면 업그레이드를 403으로 거부하며, 팩토리가 응답에 설정한 상태가 에러 상태라면 그 상태로 거부한다.
 Jetty 자체의 계약은 거부된 업그레이드를 응답하지 않은 채로 둔다.
-생성자(creator)가 직접 응답을 쓰고 콜백을 완료해야 하며, 이를 잊은 생성자는 클라이언트를 결코 오지 않을 핸드셰이크를 기다리게 만든다.
+Jetty의 ``WebSocketCreator``가 직접 응답을 쓰고 콜백을 완료해야 하며, 이를 빠뜨린 ``WebSocketCreator``는 클라이언트를 결코 오지 않을 핸드셰이크를 기다리게 만든다.
 이 모듈은 그 에러 응답을 직접 쓰며, 이는 경로 매핑 외에 모듈이 하는 몇 안 되는 일 중 하나다.
 
 == 경로
@@ -147,7 +147,7 @@ Jetty는 기본적으로 30초 동안 유휴 상태인 연결을 닫는다.
 대신할 하네스가 없으므로, 테스트는 빈 포트에 실제 Jetty를 띄우고 JDK 자체의 `java.net.http.WebSocket` 클라이언트로 통신한다.
 
 ``app.stop()``은 아직 열려 있는 소켓을 닫는다.
-진행 중인 SSE 스트림을 기다려 주는 방식과 달리, 소켓을 기다리느라 우아한 드레인(graceful drain)을 붙들어 두지는 않는다.
+열린 채 남은 SSE 스트림이라면 정상 종료(graceful shutdown)의 드레인을 붙들어 두겠지만, 소켓을 기다리느라 드레인을 붙들어 두지는 않는다.
 
 == 리플렉션
 

@@ -31,7 +31,7 @@ Its package is `{silk-json-group}.jsonp`.
 [#provider]
 == The provider
 
-`SilkJsonProvider` is the `JsonProvider`.
+`SilkJsonProvider` is the module's `JsonProvider`.
 You make it with its constructor, and keep it in a constant:
 
 [source,java]
@@ -51,7 +51,7 @@ A provider kept in a constant skips that lookup, and so does a factory made from
 With another provider on the class path as well, such as Parsson, `Json` takes whichever one the `ServiceLoader` finds first.
 Calling the constructor fixes which provider is used.
 
-Every method is safe to call from many threads, and every `create` method makes a new object.
+Every method of the provider is safe to call from many threads, and every `create` method makes a new object.
 
 [#reading]
 == Reading
@@ -68,7 +68,7 @@ A larger one is parsed as it is read, so its bytes are never all in memory at on
 * The system properties `net.benelog.silkjson.jsonp.streamAbove` and `net.benelog.silkjson.jsonp.pieceSize` set the two sizes, in bytes.
 
 A byte stream in UTF-8 goes to the parser as it is read.
-A `Reader`, and a byte stream in UTF-16 or UTF-32, is decoded and encoded once more, a buffer at a time.
+A `Reader`, and a byte stream in UTF-16 or UTF-32, is decoded and encoded again as UTF-8, a buffer at a time.
 A byte stream's encoding is told from its first four bytes, as RFC 4627 has it.
 A UTF-8 byte order mark is passed over.
 
@@ -129,7 +129,7 @@ The layout is Parsson's: a member or an element to a line, four spaces a level, 
 }
 ----
 
-A `Writer`, and a byte stream in an encoding other than UTF-8, takes the bytes decoded into characters as they are sent.
+A `Writer`, and a byte stream in an encoding other than UTF-8, takes the UTF-8 bytes of the `JsonOutput` decoded into characters as they are sent.
 
 [#tree]
 == The tree
@@ -152,13 +152,13 @@ Any other type is an `IllegalArgumentException`.
 [#pointer]
 == JSON Pointer, JSON Patch, and JSON Merge Patch
 
-These work on any provider's tree, and answer a new tree that shares every value off the changed path with the target.
+A pointer, a patch, and a merge patch work on any provider's tree, and answer a new tree that shares every value off the changed path with the target.
 
 * A JSON Pointer is RFC 6901's.
   An array index has no leading zero, and `-` names the place after the last element, which only `add` takes.
   A tilde followed by anything but `0` or `1` stands for itself, which the RFC leaves to the application.
 * A JSON Patch is RFC 6902's.
-  `createDiff` compares two arrays through the longest run of elements they share in order.
+  `createDiff` compares two arrays through their longest common subsequence, the longest list of elements both hold in the same order.
   Two arrays whose lengths multiply past four million are replaced whole.
 * A JSON Merge Patch is RFC 7396's.
 
@@ -207,7 +207,7 @@ static final JsonReader<NewDeck> NEW_DECK = JsonpCodecs.object(object -> new New
 ----
 
 The 400 carries the tree's own message, which names the key and never quotes the body.
-An exception the tree did not throw, such as the one from dereferencing the null of `getJsonObject` for a missing key, answers 400 with a general message, so nothing of the program goes back to the client.
+An exception the tree did not throw, such as the one from dereferencing the null of `getJsonObject` for a missing key, answers 400 with a general message, so the exception's own message does not go back to the client.
 
 Core's own API stays silk-json's.
 `req.bodyJson()` answers silk-json's tree, and an application takes the JSON-P one endpoint by endpoint.
@@ -216,7 +216,7 @@ Core's own API stays silk-json's.
 == Conformance
 
 The build runs the JSON-P TCK 2.1.1 against the provider as part of `check`, and all of its 178 tests pass.
-It runs the TCK twice: once as the provider runs by default, and once with every document streamed and a piece of 16 bytes.
+It runs the TCK twice: once as the provider runs by default, and once with every document streamed in runs of at most 16 bytes.
 
 [source,bash]
 ----

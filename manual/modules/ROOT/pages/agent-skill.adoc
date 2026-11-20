@@ -119,4 +119,4 @@ Two effects never reached the pass rate but are worth recording.
 The skill-less agents, told the benchmark machine held the artifacts in mavenLocal, shipped builds that resolve nowhere else, while the skill's agents declared the GitHub Packages repository and its credential pattern alongside.
 The one run that stumbled into the registration-order trap fixed it by matching the failure to the skill's own warning, while the skill-less runs had to derive the rule from scratch before writing code.
 
-The numbers are single runs of each task on one machine, so read them as a shape, not a measurement.
+The numbers are single runs of each task on one machine, so read them as a tendency, not a precise measurement.

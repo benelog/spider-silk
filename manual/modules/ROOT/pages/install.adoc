@@ -2,7 +2,7 @@
 :navtitle: Installation
 
 Spider Silk requires Java 25 or later.
-Releases are published to https://central.sonatype.com/namespace/net.benelog[Maven Central], so a build needs no repository beyond the default one.
+Releases are published to https://central.sonatype.com/namespace/net.benelog[Maven Central], so a build needs no repository other than Maven Central.
 The current version is `{project-version}`.
 https://github.com/{project-repo}/blob/main/CHANGELOG.md[CHANGELOG.md] lists what changed in each release.
 
@@ -71,7 +71,7 @@ See xref:deployment.adoc[Deployment] to deploy on an external servlet container 
 == Modules
 
 The modules fall into four groups.
-Only the core group is needed, and the others are added one at a time, the same way as core.
+Only the core group is needed, and an extension or a build module is added one at a time when the application wants it.
 
 === Core
 
@@ -139,7 +139,7 @@ Add one only when you want what it names instead of, or beside, the core default
 
 === Build
 
-The build modules carry optional packaging conventions, precompiled jte, a Jib image, and a native build, and the generator of JSON codecs.
+The build modules carry two things: the optional packaging conventions (precompiled jte, a Jib image, and a native build) and the generator of JSON codecs.
 
 [cols="2,3",options="header"]
 |===

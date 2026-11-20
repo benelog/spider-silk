@@ -98,7 +98,7 @@ Logback은 클래스패스 루트에서 ``logback.xml``을 읽으며, 빌드에�
 ----
 
 xref:example-flashcard.adoc[예제 애플리케이션]이 이렇게 설정되어 있다.
-테스트 클래스패스의 ``logback-test.xml``은 ``logback.xml``보다 우선하므로, 테스트는 더 조용한 레벨로 돌릴 수 있다.
+테스트 클래스패스의 ``logback-test.xml``은 ``logback.xml``보다 우선하므로, 테스트는 경고와 에러만 남기는 식으로 애플리케이션보다 적게 로깅할 수 있다.
 
 [#log4j]
 == Log4j

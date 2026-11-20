@@ -47,7 +47,7 @@ Deck read = JSONB.fromJson(json, Deck.class);
 String animal = JSONB.toJson(new Cat(9), Animal.class); // {"@type":"cat","lives":9}
 ----
 
-Only a type bound in the builder is bound.
+`SilkJsonb` reads and writes only the types bound in its builder.
 Nothing is scanned or created by reflection, and two instances share nothing.
 A type that is not bound is a `JsonbException`, and so is a document the codec refuses.
 
@@ -59,7 +59,7 @@ A type that is not bound is a `JsonbException`, and so is a document the codec r
 == Serializers and deserializers
 
 `@JsonbTypeSerializer` and `@JsonbTypeDeserializer` run a class written against JSON-P's generator and parser inside a generated codec.
-The codec creates the class with `new`, so it needs a public no-argument constructor, and its type argument has to be the property's or the type's.
+The codec creates the class with `new`, so it needs a public no-argument constructor, and its type argument has to be the property's type, or the annotated type when the annotation is on a type.
 The processor checks both, and refuses the annotation when `silk-json-jsonb` is not on the compile classpath.
 
 [source,java]
@@ -98,8 +98,8 @@ The contexts take the values JSON-P has a form for, and no bound type.
 
 `SerializationContext` takes null, a string, a character, a boolean, a number, an enum, and a JSON-P `JsonValue`.
 `DeserializationContext` takes the same types apart from an enum, whose constants it would have to find by reflection.
-Any other type would have to be looked up by its class, which nothing here does, so it is a `JsonbException`.
-A serializer writes such a value through its own fields, or holds the value's generated codec.
+Any other type would have to be looked up by its class, which the contexts never do, so it is a `JsonbException`.
+A serializer writes such a value by writing the value's fields itself, or holds the value's generated codec.
 A value of the wrong kind when reading is an error in the document, and a `JsonException`.
 
 [#left-out]

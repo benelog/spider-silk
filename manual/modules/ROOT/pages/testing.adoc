@@ -28,7 +28,7 @@ void createsADeck() {
 `post`, `put`, and `patch` send a raw body with no `Content-Type`.
 `postJson`, `putJson`, and `patchJson` send `Content-Type: application/json`, and each takes a `JsonValue` tree or raw text, as `jsonBody` does.
 A value the application writes through its own `JsonWriter` is sent as `client.postJson(path, writer.write(value))`.
-`send(builder -> ...)` sends any request these methods do not cover, and `send(builder -> ..., bodyHandler)` reads the body some other way.
+`send(builder -> ...)` sends any request these methods do not cover, and `send(builder -> ..., bodyHandler)` reads the body with the `HttpResponse.BodyHandler` it is given.
 Reading it as bytes is what a xref:cors-compression-and-security-headers.adoc[compressed] answer needs, since decoding gzipped bytes as text corrupts them.
 
 == The handler alone, with `TestRequest`
@@ -55,10 +55,10 @@ The host that `req.host()` and `req.scheme()` report comes from the `Host` heade
 `jsonBody` takes a `JsonValue` tree, a value with the `JsonWriter` the application already declares, or raw text.
 Raw text is the form for a body no writer would produce, such as the malformed one a 400 test sends.
 Path variables are supplied rather than matched, since no route is involved: `pathParam("deckId", "3")` is what the router would have resolved.
-Everything a handler can tell apart still holds: a query parameter and a form field of the same name stay separate, header lookup ignores case, and `req.file(...)` on a request with no upload answers 400 the way a non-multipart request does.
+The distinctions a handler sees behind a container hold on a `TestRequest` too: a query parameter and a form field of the same name stay separate, header lookup ignores case, and `req.file(...)` on a request with no upload answers 400 the way a non-multipart request does.
 The body is read the way it is behind a container: a second `req.body()` answers the text the first one kept, and `req.bodyStream()` after it throws `IllegalStateException`.
 A `TestRequest` reads its body under the default xref:request.adoc#body-limits[body size limits], since it has no `App` to take other limits from.
-The stub hands back one reader, already at its end on the second call, so a handler that reads the body twice through `raw()` fails the unit test rather than only failing in production.
+The `HttpServletRequest` stub that `raw()` answers hands back one reader, already at its end on the second call, so a handler that reads the body twice through `raw()` fails the unit test rather than only failing in production.
 `formParam` fields are the body as well, URL-encoded under `application/x-www-form-urlencoded`, so a form cannot also take `body`.
 A `body` under that `Content-Type` is parsed into fields instead, as a container parses it, which is the shape a captured request is ported in.
 An escape that will not decode in the body's charset, such as `%FF` under UTF-8, is a 400 rather than U+FFFD, as Jetty answers it.

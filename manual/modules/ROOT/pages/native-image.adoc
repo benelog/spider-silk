@@ -41,7 +41,7 @@ The example keeps these classes by choice, because so much existing JDBC code lo
 Under native image, that choice costs a reflection config listing every domain type, and the build derives that list from the package (see below) rather than maintaining it by hand.
 
 Resources and the driver::
-The rest is declared in the build: the classpath resources the app reads at runtime, and the reachability metadata for H2 and Logback, which the plugin fetches from GraalVM's shared repository.
+The rest is declared in the build: the classpath resources the app reads at runtime, and the reachability metadata for H2 and Logback, which the GraalVM build tools fetch from GraalVM's reachability metadata repository.
 `logback.xml` is one of those resources, as xref:logging.adoc#native-image[Logging] describes.
 +
 [source,groovy]
@@ -71,7 +71,7 @@ example-flashcard/build/native/nativeCompile/flashcard
 Built with GraalVM CE 25, the binary comes out at 65MiB and logs its startup line roughly 55ms after the process launches, against roughly 1.2s for the same app on a JVM.
 Everything the example does runs in the binary with no reflection config written by hand: routing, jte templates, static files, sessions and flash, the JSON API, the OpenAPI export, and H2 over spring-jdbc with transactions.
 Every reflection config entry in the image is generated, by the jte plugin for the template classes and by the build itself for the domain package, and not one of them names a framework class.
-`--no-fallback` enforces this: it fails the build rather than quietly emitting a binary that still needs a JVM.
+`--no-fallback` guarantees that the binary runs without a JVM: it fails the build rather than quietly emitting a binary that still needs one.
 
 Only the `--dev` template mode stays on the JVM, since hot-reloading a template means compiling it at runtime.
 
@@ -128,8 +128,8 @@ There is no cross-compilation.
 
 == When a library reflects
 
-A library that resolves classes by name at runtime can stop a native build.
-The framework will not.
+A library that resolves classes by name at runtime can fail in a native image unless a reflection config names those classes.
+The framework needs no such config.
 Prefer a code path that calls directly instead of looking up by name, such as a precompiled template or a hand-written mapper.
 Where a library must reflect, hand `native-image` its config: from the library's own tooling like jte's extension, from GraalVM's metadata repository like H2's, or maintained for your own types as below.
 
@@ -204,6 +204,7 @@ sourceSets.main.resources.srcDir(domainReflectConfig)
 ----
 
 `srcDir(domainReflectConfig)` adds the generated directory to the main resources and carries the task dependency with it, so `processResources` picks the file up, and so does everything built from it, jar and native image alike.
-Registering the whole package is both the point and the caveat: every type in the package is opened to reflection, one source file per top-level type.
+Registering the whole package is both the point and the caveat: every type in the package is opened to reflection.
 The task therefore fits a package that holds nothing but the types meant for reflection.
+The task takes each type's name from its file name, so it also assumes one top-level type per source file.
 Both variants on this page were verified the same way: built with GraalVM CE 25 and exercised through every repository code path in the running binary.

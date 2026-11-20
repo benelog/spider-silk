@@ -6,7 +6,7 @@ Core builds and parses JSON with <<silk-json,silk-json>>, the project's own JSON
 == Writers and readers
 
 `JsonWriter<T>` and `JsonReader<T>` name a mapping so that it can be reused.
-Both interfaces have a single method, so both are lambdas.
+Both interfaces have a single method, so each can be written as a lambda.
 A writer puts each member straight into the `JsonOutput` it is handed, and a reader takes what it needs out of a `JsonInput`:
 
 [source,java]
@@ -41,7 +41,7 @@ xref:json-codegen.adoc[Generated JSON Codecs] is the other way to a mapping: an 
 == Writing
 
 `JsonOutput` is where a writer writes: UTF-8 bytes, straight into a buffer, with no tree in between.
-`object()` and `array()` open a container as the next value, `end()` closes the innermost one, and the commas are the output's business.
+`object()` and `array()` open a container as the next value, `end()` closes the innermost one, and the output writes the commas.
 Inside an object a member is `put(key, value)`, or `name(key)` followed by a value.
 Inside an array each element is `value(...)`, and `values(strings)` adds every string of an iterable.
 `put` and `value` take a string, a long, a double, a float, a boolean, a `BigDecimal`, a `BigInteger`, a `JsonValue`, or another value with its own writer, so writers compose:
@@ -62,7 +62,7 @@ A `double` goes out as the shortest decimal that reads back as the same `double`
 A `double` or a `float` that is NaN or an infinity throws `JsonException`, since JSON has no syntax for either.
 A call out of place, such as `put` outside an object or `end()` with nothing open, throws `IllegalStateException`.
 
-`writer.toJson(value)` and `writer.toJsonBytes(value)` answer the document for a test, an SSE event, or a log line.
+`writer.toJson(value)` answers the document as a `String` and `writer.toJsonBytes(value)` as UTF-8 bytes, for a test, an SSE event, or a log line.
 `WebResponse.json(value, writer)` writes it into the bytes the response carries, and a key the document repeats, the keys of a list of records, is encoded once.
 A writer that would rather build a tree with `Json.object()` and `Json.array()` is `JsonWriter.tree(value -> ...)`, and the tree is written through the same output.
 
@@ -70,7 +70,7 @@ A writer that would rather build a tree with `Json.object()` and `Json.array()` 
 
 `JsonInput` is where a reader reads: the document's UTF-8 bytes, one value at a time, with no string of the document made first.
 `JsonReader.object(fromObject)` is the usual reader of an object.
-It parses the object as a tree and takes it once, so the function reads each field straight off the `JsonObject`:
+It parses the whole object as a tree before it calls the function, so the function reads each field straight off the `JsonObject`:
 
 [source,java]
 ----
@@ -84,9 +84,9 @@ A body that is not an object throws `JsonException`, which `req.bodyJson(reader)
 `JsonReader.list(element)` builds a reader for a JSON array out of the reader for one element, as `JsonWriter.list` does for writers, and reads the elements one at a time.
 `JsonReader.tree(fromTree)` reads any other shape through the whole value as a tree.
 
-A reader written against the input itself never builds a tree, which is what a generated codec does.
+A reader written against the input itself never builds a tree, and a generated codec is such a reader.
 `object()` enters an object, `nextKey()` steps to each member and leaves the object when it answers false, and `keyIs(key)` matches the member's name against a `JsonKey` without making a string of it.
-The `read` methods take a value, `readValue()` takes one whole as a tree, `readValueBytes()` takes one whole as the bytes it is written in, and `skipValue()` passes one over:
+`readString()`, `readLong()`, `readDouble()`, `readBoolean()`, and the other typed `read` methods take one scalar value, `readValue()` takes one whole as a tree, `readValueBytes()` takes one whole as the bytes it is written in, and `skipValue()` passes one over:
 
 [source,java]
 ----
@@ -128,7 +128,7 @@ A value that is none of them is refused with `JsonException`.
 A generated codec writes and reads an enum this way, wherever it stands: a property, an `Optional`, a collection element, or a map value.
 
 `reader.fromJson(text)` and `reader.fromJsonBytes(utf8)` read a document that holds that one value and nothing after it.
-A failure names where the input stands, as in `Near character 12: Not a JSON string: a number`.
+A failure's message gives the character index the input had reached, as in `Near character 12: Not a JSON string: a number`.
 
 `readDouble()` answers the `double` that `Double.parseDouble` answers for the number's text, and `readFloat()` the `float` that `Float.parseFloat` answers.
 Both convert the digits where they stand, with no string made, and round once.
@@ -137,10 +137,10 @@ A number past the largest `double` or `float` is refused as `Number out of range
 
 == Reading values
 
-`getString` throws `JsonException` on a missing key or a value of the wrong type, and `req.bodyJson(reader)` turns that into a 400.
-The message names what it found, such as `Not a JSON object: an array`, and never quotes more than a short scalar of the body back to the client.
-`JsonArray.get(index)` throws it for an index outside the array as well, so a short array is a 400 too.
-A handler gets a whole value or none, the same contract as `pathParamLong`.
+`getString` on a `JsonObject` throws `JsonException` on a missing key or a value of the wrong type, and `req.bodyJson(reader)` turns that into a 400.
+The message names what it found, such as `Not a JSON object: an array`, and never quotes more than 32 characters of a scalar from the body back to the client.
+`JsonArray.get(index)` throws it for an index outside the array as well, so an array with fewer elements than the reader reads is a 400 too.
+`bodyJson(reader)` returns a complete value or answers 400, the same contract as `pathParamLong`.
 `JsonException` is an `IllegalArgumentException`, so a reader that throws a plain `IllegalArgumentException` for a validation rule of its own also gets a 400.
 `DateTimeException` from a reader, such as a failed `LocalDate.parse`, also becomes a 400.
 Other reader exceptions remain server errors.
@@ -185,11 +185,11 @@ A generated codec is a `JsonCodec`, so it can be passed wherever a writer or a r
 
 == Where this stops being enough
 
-`WebResponse.json(value, writer)` writes the whole document into memory before sending any of it, which an answer of a hundred thousand rows cannot afford.
+`WebResponse.json(value, writer)` writes the whole document into memory before sending any of it, so an answer of a hundred thousand rows is held in memory whole.
 xref:large-json.adoc[Large JSON and NDJSON] writes one value at a time instead, and reads a body the same way.
 
 Writing the mapping by hand or generating it from the type is a decision about core's own JSON handling, and it is not imposed on the application.
-An application with a wire format it does not own can bind objects with a library instead, through `WebResponse.rawJson(String)` going out and `req.bodyStream()` or `req.bodyReader()` coming in: xref:json-interop.adoc[External JSON Binding].
+An application with a wire format it does not own can bind objects with a library such as Jackson or Gson instead, through `WebResponse.rawJson(String)` going out and `req.bodyStream()` or `req.bodyReader()` coming in: xref:json-interop.adoc[External JSON Binding].
 
 [#silk-json]
 == silk-json on its own
@@ -217,4 +217,4 @@ dependencies {
 xref:json-codegen.adoc#setup[Generated JSON Codecs] adds its processor, `silk-json-processor`, the same way.
 xref:jsonp.adoc[Jakarta JSON Processing] adds `silk-json-jsonp`, the JSON-P API on silk-json, the same way.
 xref:jsonb.adoc[Jakarta JSON Binding] adds `silk-json-jsonb`, the part of JSON-B that needs no reflection, the same way.
-The library is released with the framework, at the framework's version, under a name of its own so that it reads as a library of its own.
+The library is released with the framework, at the framework's version, under a group and an artifact name of its own, `{silk-json-group}:silk-json`, so that an application can take it without the framework.

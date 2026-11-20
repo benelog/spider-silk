@@ -3,7 +3,7 @@
 
 `spider-silk-handlebars` renders with https://github.com/jknack/handlebars.java[Handlebars.java] instead of the jte bundled with core.
 It is a separate module for the same reason xref:tomcat.adoc[Tomcat] is.
-A dependency on one engine goes in an artifact named after that engine, and core stays a web tier with one template dependency rather than three.
+A dependency on one engine goes in an artifact named after that engine, and core stays a web tier with one template dependency rather than four.
 
 == Installation
 
@@ -17,7 +17,7 @@ dependencies {
 ----
 
 Excluding jte is optional.
-It only keeps an unused engine off the classpath, and leaving it in lets both work side by side, since `templates(renderer)` takes whichever you hand it.
+It only keeps an unused engine off the classpath, and leaving it in keeps both engines available, since `templates(renderer)` takes whichever renderer you hand it.
 
 == Rendering
 
@@ -43,7 +43,7 @@ app.templates(new HandlebarsTemplates("hbs") // classpath:/hbs
 ----
 
 The suffix is appended, never checked for, so a name that still carries its extension is looked up with the suffix twice over.
-The classpath loader appends no extension of its own, so `suffix` is the only one in play.
+The classpath loader appends no extension of its own, so the suffix is the only extension added to a name.
 
 == Helpers and a cache
 
@@ -62,7 +62,7 @@ Pass the loader an empty suffix, as above, or it appends `.hbs` on top of the on
 
 `new HandlebarsTemplates("hbs")` caches compiled templates in a `ConcurrentMapTemplateCache`.
 Handlebars' own default is to compile on every render, which in production means parsing the template on every request.
-Hand in a `Handlebars` of your own to choose differently.
+Hand in a `Handlebars` of your own to use a different cache, or none.
 
 == Reflection
 

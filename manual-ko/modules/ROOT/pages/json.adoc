@@ -6,7 +6,7 @@
 == 라이터와 리더
 
 ``JsonWriter<T>``와 ``JsonReader<T>``는 매핑에 이름을 붙여 재사용할 수 있게 한다.
-두 인터페이스 모두 메서드가 하나뿐이므로 둘 다 람다다.
+두 인터페이스 모두 메서드가 하나뿐이므로 둘 다 람다로 작성할 수 있다.
 라이터는 건네받은 ``JsonOutput``에 각 멤버를 곧바로 쓰고, 리더는 ``JsonInput``에서 필요한 것을 꺼낸다:
 
 [source,java]
@@ -41,7 +41,7 @@ xref:json-codegen.adoc[생성되는 JSON 코덱]은 매핑을 얻는 또 다른 
 == 쓰기
 
 ``JsonOutput``은 라이터가 쓰는 곳이다: 중간에 트리 없이 버퍼에 곧바로 쓰이는 UTF-8 바이트다.
-``object()``와 ``array()``는 다음 값으로 컨테이너를 열고, ``end()``는 가장 안쪽 컨테이너를 닫으며, 쉼표는 출력이 알아서 찍는다.
+``object()``와 ``array()``는 다음 값으로 컨테이너를 열고, ``end()``는 가장 안쪽 컨테이너를 닫으며, 쉼표는 출력이 쓴다.
 객체 안에서 멤버는 ``put(key, value)``이거나, ``name(key)`` 뒤에 오는 값이다.
 배열 안에서 각 원소는 ``value(...)``이고, ``values(strings)``는 이터러블의 문자열을 하나씩 더한다.
 ``put``과 ``value``는 문자열, long, double, float, boolean, `BigDecimal`, `BigInteger`, `JsonValue`, 또는 자기 라이터를 가진 다른 값을 받으므로, 라이터는 서로 조합된다:
@@ -62,7 +62,7 @@ null인 문자열은 JSON ``null``로 쓰이고, 라이터와 함께 건네진 n
 NaN이거나 무한대인 ``double``이나 ``float``은 ``JsonException``을 던지는데, JSON에는 둘 중 어느 것의 문법도 없기 때문이다.
 객체 밖의 ``put``이나 열린 것이 없는 ``end()``처럼 자리에 맞지 않는 호출은 ``IllegalStateException``을 던진다.
 
-``writer.toJson(value)``와 ``writer.toJsonBytes(value)``는 테스트, SSE 이벤트, 로그 한 줄을 위해 문서를 답한다.
+``writer.toJson(value)``는 문서를 ``String``으로, ``writer.toJsonBytes(value)``는 UTF-8 바이트로 답하며, 테스트, SSE 이벤트, 로그 한 줄에 쓴다.
 ``WebResponse.json(value, writer)``는 문서를 응답이 실어 나르는 바이트에 쓰며, 레코드 목록의 키처럼 문서 안에서 반복되는 키는 한 번만 인코딩한다.
 ``Json.object()``와 ``Json.array()``로 트리를 만드는 편이 나은 라이터는 ``JsonWriter.tree(value -> ...)``이며, 그 트리는 같은 출력을 통해 쓰인다.
 
@@ -70,7 +70,7 @@ NaN이거나 무한대인 ``double``이나 ``float``은 ``JsonException``을 던
 
 ``JsonInput``은 리더가 읽는 곳이다: 문서의 UTF-8 바이트를 한 번에 값 하나씩 읽으며, 문서의 문자열을 먼저 만들지 않는다.
 ``JsonReader.object(fromObject)``는 객체를 읽는 보통의 리더다.
-이 리더는 객체를 트리로 파싱해 한 번 꺼내므로, 함수는 각 필드를 ``JsonObject``에서 바로 읽는다:
+이 리더는 함수를 부르기 전에 객체 전체를 트리로 파싱하므로, 함수는 각 필드를 ``JsonObject``에서 바로 읽는다:
 
 [source,java]
 ----
@@ -84,9 +84,9 @@ static final JsonReader<CardDraft> CARD_DRAFT = JsonReader.object(object -> new 
 ``JsonReader.list(element)``는 ``JsonWriter.list``가 라이터에 하듯 원소 하나의 리더로부터 JSON 배열의 리더를 만들며, 원소를 한 번에 하나씩 읽는다.
 ``JsonReader.tree(fromTree)``는 그 밖의 모양을 값 전체를 트리로 꺼내 읽는다.
 
-입력 자체를 상대로 작성한 리더는 트리를 전혀 만들지 않으며, 생성된 코덱이 바로 그렇게 한다.
+입력 자체를 상대로 작성한 리더는 트리를 전혀 만들지 않으며, 생성된 코덱이 바로 그런 리더다.
 ``object()``는 객체에 들어가고, ``nextKey()``는 각 멤버로 나아가다 false를 답하며 객체를 벗어나고, ``keyIs(key)``는 멤버 이름의 문자열을 만들지 않고 ``JsonKey``와 맞춰 본다.
-`read` 메서드들은 값을 꺼내고, ``readValue()``는 값 하나를 통째로 트리로 꺼내고, ``readValueBytes()``는 값 하나를 통째로 쓰인 그대로의 바이트로 꺼내며, ``skipValue()``는 값 하나를 건너뛴다:
+`readString()`, `readLong()`, `readDouble()`, ``readBoolean()``을 비롯한 타입별 `read` 메서드는 스칼라 값 하나를 꺼내고, ``readValue()``는 값 하나를 통째로 트리로 꺼내고, ``readValueBytes()``는 값 하나를 통째로 쓰인 그대로의 바이트로 꺼내며, ``skipValue()``는 값 하나를 건너뛴다:
 
 [source,java]
 ----
@@ -128,7 +128,7 @@ enum 상수의 이름처럼 정해진 집합에서 오는 문자열도 ``JsonKey
 생성된 코덱은 enum이 어디에 있든 이렇게 쓰고 읽는다: 프로퍼티, ``Optional``, 컬렉션 원소, 맵 값이다.
 
 ``reader.fromJson(text)``와 ``reader.fromJsonBytes(utf8)``는 그 값 하나만 담고 뒤에 아무것도 없는 문서를 읽는다.
-실패는 ``Near character 12: Not a JSON string: a number``처럼 입력이 어디에 있는지 밝힌다.
+실패 메시지는 ``Near character 12: Not a JSON string: a number``처럼 입력을 읽던 문자 위치를 밝힌다.
 
 ``readDouble()``은 숫자의 텍스트에 ``Double.parseDouble``이 답하는 ``double``을 답하고, ``readFloat()``는 ``Float.parseFloat``이 답하는 ``float``을 답한다.
 둘 다 숫자를 제자리에서 변환하며, 문자열을 만들지 않고 한 번만 반올림한다.
@@ -137,10 +137,10 @@ enum 상수의 이름처럼 정해진 집합에서 오는 문자열도 ``JsonKey
 
 == 값 읽기
 
-``getString``은 키가 없거나 값의 타입이 틀리면 ``JsonException``을 던지고, ``req.bodyJson(reader)``는 이를 400으로 바꾼다.
-메시지는 ``Not a JSON object: an array``처럼 찾은 것의 종류를 밝히며, 본문에서는 짧은 스칼라 이상을 클라이언트에게 되돌려 인용하지 않는다.
-``JsonArray.get(index)``도 배열 밖의 인덱스에 이 예외를 던지므로, 짧은 배열도 400이다.
-핸들러는 값 전체를 받거나 아무것도 받지 않으며, 이는 ``pathParamLong``과 같은 계약이다.
+``JsonObject``의 ``getString``은 키가 없거나 값의 타입이 틀리면 ``JsonException``을 던지고, ``req.bodyJson(reader)``는 이를 400으로 바꾼다.
+메시지는 ``Not a JSON object: an array``처럼 찾은 것의 종류를 밝히며, 본문의 스칼라를 32자 넘게 클라이언트에게 되돌려 인용하지 않는다.
+``JsonArray.get(index)``도 배열 밖의 인덱스에 이 예외를 던지므로, 리더가 읽는 것보다 원소가 적은 배열도 400이다.
+``bodyJson(reader)``는 완전한 값을 반환하거나 400으로 답하며, 이는 ``pathParamLong``과 같은 계약이다.
 ``JsonException``은 ``IllegalArgumentException``이므로, 자체 검증 규칙 때문에 일반 ``IllegalArgumentException``을 던지는 리더도 400이 된다.
 실패한 ``LocalDate.parse``처럼 리더에서 나온 ``DateTimeException``도 400이 된다.
 그 밖의 리더 예외는 서버 에러로 남는다.
@@ -185,16 +185,16 @@ for (var member : req.bodyJson().asObject()) {
 
 == 이것으로 부족해지는 지점
 
-``WebResponse.json(value, writer)``는 문서 전체를 메모리에 쓴 뒤에야 보내기 시작하는데, 십만 행짜리 응답은 이를 감당할 수 없다.
+``WebResponse.json(value, writer)``는 문서 전체를 메모리에 쓴 뒤에야 보내기 시작하므로, 십만 행짜리 응답은 통째로 메모리에 올라간다.
 xref:large-json.adoc[대용량 JSON과 NDJSON]은 대신 값을 하나씩 쓰고, 본문도 같은 방식으로 읽는다.
 
 매핑을 손으로 작성하거나 타입에서 생성하는 것은 코어 자신의 JSON 처리에 대한 결정이며, 애플리케이션에 강제하는 결정이 아니다.
-소유하지 않은 와이어 포맷을 가진 애플리케이션은 나가는 쪽의 ``WebResponse.rawJson(String)``과 들어오는 쪽의 `req.bodyStream()` 또는 ``req.bodyReader()``를 통해 라이브러리로 객체를 바인딩할 수 있다: xref:json-interop.adoc[외부 JSON 바인딩].
+소유하지 않은 와이어 포맷을 가진 애플리케이션은 나가는 쪽의 ``WebResponse.rawJson(String)``과 들어오는 쪽의 `req.bodyStream()` 또는 ``req.bodyReader()``를 통해 Jackson이나 Gson 같은 라이브러리로 객체를 바인딩할 수 있다: xref:json-interop.adoc[외부 JSON 바인딩].
 
 [#silk-json]
 == 단독으로 쓰는 silk-json
 
-이 페이지에서 ``req.bodyJson``과 ``WebResponse.json``을 뺀 모든 것은 ``silk-json``이며, 이는 코어가 그 위에 지어진 JSON 라이브러리로서 실행 시점에 JDK 말고는 아무것도 필요로 하지 않는다.
+이 페이지에서 ``req.bodyJson``과 ``WebResponse.json``을 뺀 모든 것은 ``silk-json``이며, 이는 코어가 기반으로 삼는 JSON 라이브러리로서 실행 시점에 JDK 말고는 아무것도 필요로 하지 않는다.
 그 타입들은 ``net.benelog.silkjson`` 패키지에 있으며, 코어를 가진 애플리케이션은 이 타입들도 함께 가진다.
 Spider Silk 애플리케이션이 아닌 애플리케이션은 이 라이브러리만 가져다 쓴다:
 
@@ -217,4 +217,4 @@ dependencies {
 xref:json-codegen.adoc#setup[생성되는 JSON 코덱]은 그 프로세서인 ``silk-json-processor``를 같은 방식으로 더한다.
 xref:jsonp.adoc[Jakarta JSON Processing]은 silk-json 위의 JSON-P API인 ``silk-json-jsonp``를 같은 방식으로 더한다.
 xref:jsonb.adoc[Jakarta JSON Binding]은 JSON-B 중 리플렉션이 필요 없는 부분인 ``silk-json-jsonb``를 같은 방식으로 더한다.
-이 라이브러리는 프레임워크와 함께, 프레임워크의 버전으로 릴리스되며, 독립된 라이브러리로 읽히도록 자신의 이름을 가진다.
+이 라이브러리는 프레임워크와 함께, 프레임워크의 버전으로 릴리스되며, 프레임워크 없이도 가져다 쓸 수 있도록 자신의 그룹과 아티팩트 이름인 ``{silk-json-group}:silk-json``을 가진다.

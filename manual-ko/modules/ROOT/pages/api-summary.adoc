@@ -14,7 +14,7 @@ NullAway나 IntelliJ IDEA처럼 JSpecify를 읽는 도구는 non-null 파라미�
   xref:openapi.adoc[`spider-silk-openapi`]는 라우트 목록을 OpenAPI 3.1 문서로 바꾼다
 * 필터: 라우팅 전의 `beforeRequest(filter)` / `beforeRequest(path, filter)`, `beforeRoute(filter)` / `beforeRoute(path, filter)`, 같은 형태의 `afterRoute`, 그리고 after 필터가 보지 못하는 응답까지 포함해 모든 응답에 적용되는 `responseFilter(filter)`
 * 로깅: `requestLogger((request, completion) -> ...)`, ``RequestCompletion``에는 서블릿 상태, 경과 시간, 응답 정의, 전송 실패, 그리고 요청에 응답하게 된 예외가 담긴다; xref:request-logging.adoc[요청 로깅]을 참고한다
-* 에러: `exception(Type, handler)`, 등록된 타입 중 가장 구체적인 것이 이기고 ``HttpException``은 자신의 타입이나 하위 타입의 핸들러에만 도달한다, `statusPage(HttpStatus, handler)`
+* 에러: `exception(Type, handler)`, 등록된 타입 중 가장 구체적인 것이 선택되고 ``HttpException``은 자신의 타입이나 하위 타입의 핸들러에만 도달한다, `statusPage(HttpStatus, handler)`
 * 응답 전반에 걸친 관심사: `cors(Cors)`, `gzip()` / `gzip(Gzip)`, `securityHeaders()` / `securityHeaders(SecurityHeaders)`.
   각각은 호출하기 전까지 꺼져 있고, 정적 파일과 에러를 포함한 모든 응답에 적용되므로 필터가 아니다; xref:cors-compression-and-security-headers.adoc[CORS, 압축, 보안]을 참고한다
 * 본문 한도: ``bodyLimits(BodyLimits)``이며, ``BodyLimits.defaults()``는 ``body()``에 1MB, ``bodyNdjson``의 한 줄에 1MB를 두고, ``BodyLimits.unlimited()``는 둘 다 없앤다.
@@ -42,14 +42,14 @@ NullAway나 IntelliJ IDEA처럼 JSpecify를 읽는 도구는 non-null 파라미�
   ``queryParamOrNull(name)``과 ``formParamOrNull(name)``은 없으면 null을 반환한다.
   파서 오버로드도 `(..., parser, default)` 형태로 기본값을 주지 않는 한 값을 요구한다
 * 쿼리 대 폼: `queryParam`, `queryParams`, `formParam`, `formParams`
-* 콘텐츠 협상: ``accepts(types...)``는 제시된 타입 중 호출자가 선호하는 타입으로 응답하고, 어느 것도 받지 않으면 406이다; 파싱된 `Accept` 헤더를 위한 `acceptedTypes()`
+* 콘텐츠 협상: ``accepts(types...)``는 제시된 타입 중 호출자가 선호하는 타입을 돌려주고, 호출자가 어느 것도 받지 않으면 406으로 응답한다; 파싱된 `Accept` 헤더를 위한 `acceptedTypes()`
 * 클라이언트가 보낸 쿠키: `cookie(name)`, `cookies()`
 * 본문: `body()`, `bodyJson()`, `bodyJson(reader)`(리더가 거부하는 본문에는 400, 한도를 넘는 본문에는 413).
-  바이트는 한 번 읽어 보관하므로 모든 호출이 본문 전체를 답하며, ``bodyJson``은 그 바이트를 도착한 그대로 파싱한다
+  바이트는 한 번 읽어 보관하므로 모든 호출이 본문 전체를 돌려주며, ``bodyJson``은 그 바이트를 도착한 그대로 파싱한다
 * 멀티파트 업로드: `file(name)`(없으면 400), `fileOrNull(name)`(없으면 null), 여러 파일을 담은 필드를 위한 `files(name)`, 그리고 컨테이너가 거부한 업로드에는 셋 모두 413이나 400.
   ``UploadedFile``은 `fileName()`, `contentType()`, `size()`, `bytes()`, `text()`, `inputStream()`, ``writeTo(path)``를 제공한다
 * 읽지 않은 본문: ``bodyStream()``과 ``bodyReader()``는 다른 라이브러리의 파서를 위해 본문을 넘겨주며, 둘 다 보관된 텍스트와 섞이지 않는다: 나중에 호출된 쪽이 ``IllegalStateException``을 던진다.
-  ``bodyNdjson(reader)``는 줄 단위로 구분된 JSON을 지연 읽기하고, 줄 번호를 밝히며 400으로 응답하거나, 한도를 넘는 줄에는 413으로 응답한다; xref:large-json.adoc[대용량 JSON과 NDJSON]과 xref:json-interop.adoc[외부 JSON 바인딩]을 참고한다
+  ``bodyNdjson(reader)``는 줄 단위로 구분된 JSON을 지연 읽기하고, 유효한 JSON이 아니거나 리더가 거부한 줄에는 줄 번호를 밝히며 400으로, 한도를 넘는 줄에는 413으로 응답한다; xref:large-json.adoc[대용량 JSON과 NDJSON]과 xref:json-interop.adoc[외부 JSON 바인딩]을 참고한다
 * 세션: ``session()``은 ``WebSession``을 돌려주며, 그 ``get(key, Class<T>)``는 지정한 타입으로 읽고 실패하면 그 줄에서 키와 두 타입을 밝히고, ``get(key)``는 캐스트를 호출 지점에 맡기고, ``set(key, value)``는 쓰고, ``remove(key)``는 하나를 제거하고, ``invalidate()``는 세션을 끝낸다
 * 플래시: `flash(key, value)`, 리다이렉트 뒤의 요청에서 ``flashed(key)``로 정확히 한 번 읽히며, null 값은 세션 속성에서와 마찬가지로 키를 제거한다
 * 에러: `statusPage(status, handler)` 핸들러 안의 `errorMessage()`
@@ -58,7 +58,7 @@ NullAway나 IntelliJ IDEA처럼 JSpecify를 읽는 도구는 non-null 파라미�
 
 * 본문: `html`, `text`, `rawJson(text)`, `json(JsonValue)`, `json(value, writer)`, `bytes(contentType, data)`, `template(name)`, `template(name, model)`, `stream(contentType, out -> ...)`, `file(path)`, `sse(stream -> ...)`, `raw((req, res) -> ...)`
 * ``Model.of(...)``는 ``template(name, model)``이 받는 불변 ``Model``을 null 값을 담을 수 있는 항목 열 개까지로 만든다; xref:templates.adoc#model[템플릿]을 참고한다
-* ``model.with(key, value)``는 항목 하나를 더한 모델을, ``model.asMap()``은 렌더러를 위한 읽기 전용 맵을 답한다
+* ``model.with(key, value)``는 항목 하나를 더한 모델을, ``model.asMap()``은 렌더러를 위한 읽기 전용 맵을 돌려준다
 * jte-models가 생성한 메서드로 부르는 jte 템플릿은 ``html(templates.deck(deck).render())``로 보낸다; xref:templates.adoc#jte-models[템플릿]을 참고한다
 * ``file(path)``는 콘텐츠 타입을 이름에서, 길이를 파일에서 읽는다.
   읽을 수 있는 일반 파일이 아닌 경로는 ``UncheckedIOException``을 던지므로, 없는 파일에 대한 404는 핸들러가 직접 작성한다
@@ -75,14 +75,14 @@ NullAway나 IntelliJ IDEA처럼 JSpecify를 읽는 도구는 non-null 파라미�
 
 == ``net.benelog.silkjson``이 제공하는 것
 
-이 패키지는 코어가 그 위에 지어진 JSON 라이브러리인 xref:json.adoc#silk-json[silk-json]의 것이다.
+이 패키지는 코어가 기반으로 삼는 JSON 라이브러리인 xref:json.adoc#silk-json[silk-json]의 것이다.
 
 * 트리: `Json.object()`, `Json.array()`, `Json.parse(text)`, `Json.parse(utf8)`, 그리고 `JsonObject`, `JsonArray`, ``JsonPrimitive``를 가진 `JsonValue`; xref:json.adoc[JSON]을 참고한다
 * 매핑: ``JsonOutput``을 상대로 하는 람다 ``(value, out) -> ...``인 `JsonWriter<T>`; ``JsonInput``을 상대로 하는 람다인 `JsonReader<T>`; 그리고 둘을 한꺼번에 가진 `JsonCodec<T>`.
   `JsonWriter.list`, `JsonWriter.tree`, `JsonReader.object`, `JsonReader.list`, `JsonReader.tree`, `JsonCodec.of`, ``JsonCodec.list``가 이들을 만든다.
   `writer.toJson(value)`, `writer.toJsonBytes(value)`, `reader.fromJson(text)`, ``reader.fromJsonBytes(utf8)``는 요청 밖에서 하나를 실행한다
 * `JsonOutput`: `object()`, `array()`, `end()`, `name(key)`, `put(key, ...)`, `putNull(key)`, `value(...)`, `nullValue()`, `values(strings)`, `newline()`.
-  ``JsonOutput.inMemory()``는 ``toBytes()``와 ``toJson()``을, 또는 ``length()``와 ``writeTo(stream)``에 이은 ``release()``를 답하고, ``JsonOutput.to(stream)``은 ``flush()``에서 버퍼를 보낸다
+  ``JsonOutput.inMemory()``는 ``toBytes()``와 ``toJson()``을, 또는 ``length()``와 ``writeTo(stream)``에 이은 ``release()``를 제공하고, ``JsonOutput.to(stream)``은 ``flush()``에서 버퍼를 보낸다
 * `JsonInput`: `object()`, `array()`, `nextKey()`, `nextKeyIs(key)`, `keyHead()`, `nextElement()`, `keyIs(key)`, `key()`, `readString()`, `readLong()`, `readInt()`, `readDouble()`, `readFloat()`, `readNumber()`, `readOneOf(names)`, `readBoolean()`, `readNull()`, `readValue()`, `readValueBytes()`, `skipValue()`, `peek()`, `position()`, `end()`, `error(message)`, 입력은 ``JsonInput.of(utf8)``이나 ``JsonInput.of(text)``로 만든다
 * `JsonKey.of(name)`: `put`, `name`, ``keyIs``를 위해 한 번만 인코딩한 멤버 이름
 * `JsonKey.names(constants)`: `put(key, name)`, `value(name)`, ``readOneOf``를 위해 한 번만 인코딩한 enum 상수 이름들

@@ -30,7 +30,7 @@ It is a lambda, and the only name it has is what reflection would dig out of its
 Anything built on top of the list stays out of core too, because the list is plain data: the example app renders a `/_routes` overview page from it, and xref:openapi.adoc[`spider-silk-openapi`] turns the same list into an OpenAPI 3.1 document.
 
 The automatic HEAD and OPTIONS answers are not listed.
-`routes()` reports only what was registered, which follows the framework's rule that only what you register runs.
+`routes()` reports only what was registered, and the automatic answers add no route of their own: a `HEAD` runs the registered `GET` route, and an `OPTIONS` answers with the `Allow` header the registered routes imply.
 
 [#matched-route]
 == The matched route
@@ -71,12 +71,12 @@ app.path("/api/decks", decks -> {
 ----
 
 The description sits between the path and the handler so the handler stays last, where a lambda reads best.
-A route registered without one reports `""` rather than null, so a reader can print `route.description()` without asking whether it is there.
+A route registered without one reports `""` rather than null, so a reader can print `route.description()` without a null check.
 A path pattern never holds whitespace, so a description passed where the path goes fails at registration with an `IllegalArgumentException` instead of registering a route nothing reaches.
 
 A description is documentation written at the registration site, and does the documenting an annotation does, without the reflection.
 Keeping it there is deliberate, because documentation kept anywhere else is a second place to keep in step with the registration.
-It is only a string argument: the framework never reads it, and a route without one is registered, matched, and reported exactly as before.
+It is only a string argument: the framework never reads it, and a route is registered, matched, and reported the same way with or without one.
 
 xref:openapi.adoc[`spider-silk-openapi`] writes a non-empty description as the operation's `summary`, and omits the field for a route that has none.
 

@@ -2,11 +2,12 @@
 :navtitle: Static Files
 
 An `App` serves `classpath:/public/*` at the root without being asked to, and `staticFiles("/assets")` names a different directory.
-Every response carries an `ETag` and `Last-Modified` derived from the resource, so a reload comes back as a bodyless 304 instead of the file again.
-A modification time before 2000 is a stamp that a reproducible build puts on every file alike.
+Every response carries an `ETag` and `Last-Modified` derived from the file's modification time and length, so a reload comes back as a bodyless 304 instead of the file again.
+A modification time before 2000 is taken to be a stamp that a reproducible build puts on every file alike.
 Jib, for one, stamps every file of an image with 1970-01-01T00:00:01Z.
-Such a file is tagged by a CRC-32 of its content instead, and carries no `Last-Modified`.
-The content is read for that tag once per version of the file, which a directory root tells by the file's change time as well, since a copy such as `cp -a` or `rsync -a` keeps the stamp but cannot keep the change time.
+A stamp is the same for every version of a file, so such a file is tagged by a CRC-32 of its content instead, and carries no `Last-Modified`.
+The content is read for that tag once per version of the file, and a version is told by the file's path, modification time, and length, and under a directory root by its change time as well.
+The change time is read because a copy such as `cp -a` or `rsync -a` keeps the stamp but cannot keep the change time.
 A one-character edit that leaves the length unchanged therefore still reaches the browser in the next release.
 The default `Cache-Control: no-cache` means "cache it, but check with me first", which is right for a file whose name stays the same when its content changes.
 For a fingerprinted name, set a long `maxAge`:
@@ -30,7 +31,7 @@ A xref:filters-and-errors.adoc#response-filters[response filter] does run on a s
 The file is opened only when its body is written, so a filter may replace the response or throw without leaving the file open.
 A HEAD and a 304 likewise open nothing, whether the file sits in a directory, on an exploded classpath, or inside a jar.
 Under `app.gzip()`, a HEAD that would be compressed carries no `Content-Length`, since only compressing the whole file would tell it.
-The first request for a file with a stamped time is the one exception: it reads the file once to work out the tag.
+The first request for a file with a stamped time is the one exception to opening nothing: it reads the file once to work out the tag.
 
 == A directory on disk
 
@@ -64,14 +65,14 @@ app.staticFiles(StaticFiles.classpath("/public")
         .precompressed()); // app.css.br / app.css.gz answer app.css
 ----
 
-Brotli wins where both siblings exist and the client takes both.
+The `.br` sibling answers where both siblings exist and the client takes both.
 Brotli is the smaller of the two, and no other part of core can produce it.
 The answer describes the original either way.
 The `Content-Type` is the original's, since a `.gz` extension is the encoding and not the type.
 The `ETag` and `Last-Modified` are the original's as well, so a browser revalidating across encodings keeps its 304.
-That tag is marked weak on an encoded answer, for the same reason `gzip()` marks its own.
+That tag is marked weak on an encoded answer, as `gzip()` marks its own, because the encoded body is the same file but not the same bytes.
 
-An asset with no sibling, or a client that reads neither encoding, is answered exactly as before, `gzip()` included.
+An asset with no sibling, or a client that reads neither encoding, is answered exactly as it is without `precompressed()`, `gzip()` included.
 A sibling older than the file it sits next to is passed over: a build that did not rerun left it behind, and serving it would serve content that no longer exists.
 Every answer from a root with `precompressed()` on carries `Vary: Accept-Encoding`, sibling found or not, so a shared cache never hands encoded bytes to a client that cannot read them.
 
@@ -80,7 +81,7 @@ Every answer from a root with `precompressed()` on carries `Vary: Accept-Encodin
 == Staying inside the directory
 
 A request is answered only when the file it resolves to, with every symbolic link followed, is a regular file whose real path lies under the root's own real path.
-A directory root is a path-traversal surface that a classpath lookup does not have, so the guard is explicit and does not lean on the container.
+A directory root is a path-traversal surface that a classpath lookup does not have, so `StaticFiles` runs this guard itself and does not rely on the container.
 A `..` anywhere in the path is refused before the guard runs, and a symbolic link pointing out of the root is refused by it.
 A request the guard refuses is treated as a file this root does not have, so routing carries on and the answer is the usual 404.
 The 404 does not say whether the file was refused or absent.

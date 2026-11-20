@@ -3,7 +3,7 @@
 
 A route maps an HTTP method and a path pattern to a handler, and registers as one statement.
 `get`, `post`, `put`, `patch`, and `delete` each register one.
-`head` and `options` are answered automatically, so they are rarely registered.
+HEAD and OPTIONS requests are answered automatically, so `head` and `options` are rarely registered.
 The routing table is an explicit list.
 There is no annotation scanning, so only what is registered runs, and xref:route-introspection.adoc[`app.routes()`] hands the list back as data.
 Each of those methods also accepts a xref:route-introspection.adoc#descriptions[description] between the path and the handler, for what the path itself does not say.
@@ -30,14 +30,14 @@ A final `*` matches the rest of the path, including nothing at all.
 `/admin/*` therefore covers `/admin`, `/admin/users`, and `/admin/users/7`, which is what a filter path usually means: the prefix itself and everything under it.
 `*` is allowed only as the last segment.
 A route can end in `*` as well.
-A bare `*` captures nothing, so a handler that needs the remainder registers a named tail instead.
+A bare `*` captures nothing, so a handler that needs the remainder registers a named tail such as `\{path*}` instead.
 
 A final `\{name*}` matches exactly what `*` matches, and binds what it matched.
 `/files/\{path*}` therefore covers `/files`, `/files/a.txt`, and `/files/docs/2026/a.txt`, and `req.pathParam("path")` reads `""`, `a.txt`, and `docs/2026/a.txt` in turn.
 The slashes inside the tail are kept, because the tail is a remainder and not a segment.
 An empty tail matches, exactly as it does for `*`, so `/files` and `/files/` reach the route with the variable bound to the empty string.
 A named tail is allowed only as the last segment.
-`/files/*` and `/files/\{path*}` match the same requests, so registering both under one method throws the way any other pair of identical shapes does.
+`/files/*` and `/files/\{path*}` match the same requests, so registering both under one method throws `IllegalStateException`, as any two routes that match the same requests do.
 
 == Path variables
 
@@ -51,7 +51,7 @@ Direction direction = req.pathParamEnum("direction", Direction.class);
 ----
 
 The value always exists when the handler runs, because a request without the segment would not have matched the route.
-The 400 therefore reports a value of the wrong type, not a missing one.
+A 400 from a path variable read therefore reports a value of the wrong type, not a missing one.
 A `\{name*}` tail is read the same way, and is the one variable that can come back empty.
 
 A variable name appears once per pattern, a named tail included.
@@ -68,7 +68,7 @@ A pattern that should match the rest of the path ends in `*` or in a named tail 
 == Groups
 
 Routes that share a prefix register through `path`.
-The group arrives as an argument rather than as ambient state:
+The group arrives as the lambda's argument and holds its prefix itself, so no thread-local carries the current prefix:
 
 [source,java]
 ----
@@ -101,6 +101,7 @@ app.get("/study/{mode}", study::byMode); // everything else under /study
 Registering a second route that matches exactly the same requests throws `IllegalStateException` on the spot.
 That includes the same path registered twice, and the same shape with a variable renamed.
 Such a route could never run, and the exception reports it at registration instead of leaving a dead entry in the table.
+
 Registration closes while an `AppServlet` serves the application, whether `start()`, a server started directly, or an external container runs it.
 The servlet serves a copy of the table taken when it was initialized, so registering a route while it serves throws `IllegalStateException` instead of adding a route that would never answer.
 `stop()` opens registration again, and the next start serves what was registered in between.
@@ -116,7 +117,7 @@ xref:filters-and-errors.adoc[Filters and Errors] covers how a status page fills 
 
 == HEAD and OPTIONS
 
-Both are answered without registering anything.
+HEAD and OPTIONS requests are both answered without registering anything.
 A `HEAD` runs the `GET` route and drops the body.
 The headers are kept, including a `Content-Length` counted from what the `GET` would have sent.
 An `OPTIONS` answers with the `Allow` header the path's routes imply, and answers 404 when the path has no routes:
@@ -128,5 +129,5 @@ HTTP/1.1 200 OK
 Allow: GET, POST, HEAD, OPTIONS
 ----
 
-Register a route of your own with `app.head(...)` or `app.options(...)` when the automatic answer is not the one you want, which usually means a CORS preflight.
+Register a route of your own with `app.head(...)` or `app.options(...)` when the automatic answer is not the one you want, which usually means a CORS preflight answered by hand rather than by xref:cors-compression-and-security-headers.adoc[`app.cors(...)`].
 Neither automatic answer appears in `app.routes()`, which reports only what was registered.

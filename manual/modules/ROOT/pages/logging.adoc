@@ -98,7 +98,7 @@ Logback reads `logback.xml` from the classpath root, which is `src/main/resource
 ----
 
 The xref:example-flashcard.adoc[example application] is set up this way.
-A `logback-test.xml` on the test classpath takes precedence over `logback.xml`, so the tests can run at a quieter level.
+A `logback-test.xml` on the test classpath takes precedence over `logback.xml`, so the tests can log less than the application does, such as warnings and errors only.
 
 [#log4j]
 == Log4j

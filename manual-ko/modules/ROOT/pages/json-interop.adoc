@@ -1,7 +1,7 @@
 = 외부 JSON 바인딩
 :navtitle: 외부 JSON 바인딩
 
-애플리케이션은 코어에 이미 있는 두 메서드로 이루어진 이음새(seam)를 통해 자체 라이브러리로 JSON을 바인딩할 수 있다.
+애플리케이션은 코어에 이미 있는 세 메서드로 이루어진 이음새(seam)를 통해 스스로 고른 라이브러리로 JSON을 바인딩할 수 있다.
 코어의 JSON은 의도적으로 손으로 작성하거나 타입에서 생성한 것이지만, 그 결정은 코어 자신의 JSON 처리에 대한 것이며 애플리케이션에 강제하지 않는다.
 DTO가 삼백 개인 애플리케이션이나, 소유하지 않은 스키마에서 와이어 포맷이 생성되는 애플리케이션은 라이브러리로 객체를 바인딩할 이유가 있다.
 Jackson에는 전용 모듈 <<jackson,`spider-silk-jackson`>>이 있으며, 이 모듈은 코어가 이미 받는 ``JsonWriter``와 ``JsonReader``를 통해 바인딩한다.
@@ -18,7 +18,7 @@ public InputStream bodyStream() // the bytes, unparsed
 public BufferedReader bodyReader() // the characters, unparsed
 ----
 
-통합에 필요한 것은 이 둘뿐이다.
+통합에 필요한 것은 이 세 메서드뿐이다.
 다른 라이브러리의 출력을 ``JsonWriter<T>``로 흘려보내지 않는다: ``JsonWriter``는 텍스트가 아니라 값을 쓰므로, 라이브러리가 방금 다 쓴 문서를 파싱했다가 다시 쓰게 된다.
 라이브러리가 직렬화하고, ``rawJson(String)``이 그 결과를 보낸다.
 
@@ -60,7 +60,7 @@ app.post("/api/decks", req -> {
 ----
 
 ``new JacksonCodecs()``는 Jackson 기본값의 ``JsonMapper``로 바인딩한다.
-직접 만든 매퍼는 그 모듈, 이름 전략, 기능을 모든 라이터와 리더에 가져간다.
+직접 만든 매퍼의 모듈, 이름 전략, 기능은 모든 라이터와 리더에 적용된다.
 
 [cols="2,3",options="header"]
 |===
@@ -88,7 +88,7 @@ Jackson이 거부하는 입력은 손으로 작성한 리더가 거부할 때처
 JSON null인 본문도 400으로 답하므로, 핸들러는 값 대신 null을 받는 일이 없다.
 Jackson이 만들 수 없는 매핑은 클라이언트가 아니라 프로그램의 실수이며, 500으로 답한다.
 
-둘 다 코어가 라이터나 리더를 받는 곳이면 어디서나 동작한다.
+``JacksonCodecs``가 만든 라이터와 리더는 코어가 라이터나 리더를 받는 곳이면 어디서나 동작한다.
 ``req.bodyNdjson(NEW_DECK)``은 각 줄을 Jackson으로 읽고, ``sink.write(deck, DECK)``는 ``jsonArray``나 `ndjson` 응답의 각 요소를 쓴다.
 ``JsonWriter.list``와 `JsonReader.list` 안에서는 요소를 하나씩 쓰고 읽는다.
 리스트는 ``JACKSON.reader(new TypeReference<List<NewDeck>>() { })``로 Jackson에 통째로 맡기는 편이 빠르다.
@@ -133,11 +133,13 @@ app.post("/api/decks", req -> {
 
 들어오는 쪽에서는 ``body()``가 아니라 ``bodyStream()``을 통해 읽는다.
 그러면 Jackson이 요청 스트림을 곧바로 파싱하고, 본문이 하나의 String으로 존재하는 일은 없다.
-``bodyStream()``과 ``bodyReader()``는 xref:request.adoc#body-limits[본문 크기 한도] 바깥에도 있으며, 이 한도는 ``body()``와 ``bodyNdjson()``이 담는 것만 제한한다.
+``bodyStream()``과 ``bodyReader()``는 xref:request.adoc#body-limits[본문 크기 한도]도 적용받지 않으며, 이 한도는 ``body()``와 ``bodyNdjson()``이 담는 것만 제한한다.
 
 핸들러가 둘 이상이 되면 두 `try` 블록을 ``App``의 `exception(JsonProcessingException.class, ...)` 핸들러로 옮긴다.
 
 == Gson
+
+Gson은 문자를 읽으므로, 들어오는 쪽에서는 ``bodyReader()``로 읽는다.
 
 [source,java]
 ----
@@ -155,7 +157,6 @@ app.post("/api/decks", req -> {
 });
 ----
 
-Gson은 문자를 읽으므로, 들어오는 쪽에서는 ``bodyReader()``로 읽는다.
 ``fromJson``은 빈 본문에는 null을 반환하고 잘못된 형식의 본문에는 ``JsonSyntaxException``을 던진다.
 둘 다 애플리케이션이 직접 처리해야 하는데, 코어는 이 본문을 JSON으로 다루지 않기 때문이다.
 
@@ -165,7 +166,7 @@ xref:reflection-scope.adoc[프레임워크의 리플렉션 없음 규칙]은 코
 Jackson과 Gson은 둘 다 필드를 리플렉션으로 읽고 쓰는데, 이는 xref:native-image.adoc[네이티브 이미지]에서 실제 비용이 된다: 바인딩되는 모든 타입에 리플렉션 항목이 필요하다.
 
 매핑을 손으로 쓰지 않고 바인딩할 타입에 코어가 제공하는 방법은 xref:json-codegen.adoc[생성되는 코덱]이다: 타입에 ``@JsonBound``를 붙이면 빌드가 ``JsonCodec``을 써내고, 핸들러는 그것을 다른 코덱처럼 지명한다.
-코드를 생성하는 라이브러리는 프레임워크 바깥에서 같은 트레이드오프를 택한다.
+컴파일 시점에 코드를 생성하는 라이브러리도 프레임워크 바깥에서 리플렉션 없이 바인딩한다.
 
 https://avaje.io/jsonb/[avaje-jsonb]는 그런 바인더이며, 런타임에 리플렉션을 쓰지 않는다:
 
@@ -188,13 +189,13 @@ app.get("/api/decks/{deckId}", req -> {
 
 avaje-jsonb의 애너테이션 프로세서는 컴파일 시점에 타입마다 Java 소스 어댑터를 생성하고 ``ServiceLoader``를 통해 등록한다.
 리플렉션 폴백은 없다.
-따라서 런타임은 리플렉션 없이 유지되고, 네이티브 이미지에는 바인딩되는 타입의 항목이 필요 없는데, 이는 jte가 템플릿에서 택하는 것과 같은 트레이드오프다.
+따라서 런타임은 리플렉션 없이 유지되고, 네이티브 이미지에는 바인딩되는 타입의 리플렉션 항목이 필요 없는데, jte의 템플릿처럼 어댑터가 빌드 시점에 생성된 코드이기 때문이다.
 
 지켜지지 *않는* 것은 손으로 작성한 매핑이 함께 보장하던 더 강한 성질이다: 와이어 포맷은 누군가 매핑을 편집할 때만 바뀐다.
 생성된 어댑터는 레코드의 컴포넌트에서 필드 이름을 끌어내므로, 컴포넌트 이름을 바꾸면 JSON 필드 이름도 바뀐다.
 이 변경은 컴파일 시점에 일어나며, 빌드는 아무 경고 없이 성공한다.
 각 이름을 ``@Json.Property("...")``로 고정하면 그 보장이 돌아오는데, 타이핑 양은 대체한 손으로 작성한 라이터와 비슷하다.
-이것이 트레이드오프이며, silk-json의 생성되는 코덱도 같은 조건으로 이를 택하되, xref:json-codegen.adoc#names[이름이 없으면 컴파일 에러로 만드는 옵션]을 둔다.
+트레이드오프는 매핑을 직접 쓰지 않는 대신 와이어 포맷이 Java 이름을 따라 바뀐다는 것이며, silk-json의 생성되는 코덱도 같은 조건으로 이를 택하되, xref:json-codegen.adoc#names[이름이 없으면 컴파일 에러로 만드는 옵션]을 둔다.
 어느 쪽을 택할지는 애플리케이션이 정한다.
 
 DSL-JSON의 ``@CompiledJson``도 같은 방식으로 동작하는데, 알아둘 만한 차이가 하나 있다.
@@ -202,7 +203,7 @@ DSL-JSON의 ``@CompiledJson``도 같은 방식으로 동작하는데, 알아둘 
 
 == 코어가 여전히 하는 일
 
-라우팅, 파라미터 추출, 요청과 응답 봉투는 JSON 라이브러리와 무관하게 그대로다.
+라우팅, 파라미터 추출, 그리고 요청과 응답에서 JSON 본문을 뺀 나머지는 JSON 라이브러리와 무관하게 그대로다.
 애플리케이션은 한 엔드포인트를 라이브러리로 바인딩하고 다음 엔드포인트를 손으로 작성할 수 있다.
 ``WebResponse.rawJson``은 어느 라이브러리가 만든 ``String``이든 받는다.
 

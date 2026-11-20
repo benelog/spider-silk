@@ -24,7 +24,7 @@ dependencies {
 </dependency>
 ----
 
-이 모듈은 ``silk-json-jsonp``와 ``jakarta.json.bind-api`` 3.0에 의존하며, core에는 의존하지 않는다.
+이 모듈은 ``silk-json-jsonp``와 ``jakarta.json.bind-api`` 3.0에 의존하며, 코어에는 의존하지 않는다.
 Spider Silk 애플리케이션이 아니어도 silk-json처럼 이 모듈만 가져다 쓸 수 있다.
 패키지는 ``{silk-json-group}.jsonb``다.
 생성된 코덱은 시리얼라이저나 디시리얼라이저에만 이 모듈이 필요하며, 나머지 애너테이션은 컴파일 시점에 읽힌다.
@@ -47,7 +47,7 @@ Deck read = JSONB.fromJson(json, Deck.class);
 String animal = JSONB.toJson(new Cat(9), Animal.class); // {"@type":"cat","lives":9}
 ----
 
-빌더에서 바인딩한 타입만 바인딩된다.
+``SilkJsonb``는 빌더에서 바인딩한 타입만 읽고 쓴다.
 스캔하거나 리플렉션으로 만드는 것은 없고, 두 인스턴스는 아무것도 공유하지 않는다.
 바인딩되지 않은 타입은 ``JsonbException``이며, 코덱이 거부한 문서도 마찬가지다.
 
@@ -59,7 +59,7 @@ String animal = JSONB.toJson(new Cat(9), Animal.class); // {"@type":"cat","lives
 == 시리얼라이저와 디시리얼라이저
 
 ``@JsonbTypeSerializer``와 ``@JsonbTypeDeserializer``는 JSON-P의 생성기와 파서로 작성한 클래스를 생성된 코덱 안에서 실행한다.
-코덱은 그 클래스를 ``new``로 만들므로 공개 무인자 생성자가 필요하고, 그 타입 인자는 프로퍼티나 타입의 것이어야 한다.
+코덱은 그 클래스를 ``new``로 만들므로 공개 무인자 생성자가 필요하고, 그 타입 인자는 프로퍼티의 타입이어야 하며, 애너테이션이 타입에 붙었으면 그 타입이어야 한다.
 프로세서는 둘 다 검사하며, ``silk-json-jsonb``가 컴파일 클래스패스에 없으면 애너테이션을 거부한다.
 
 [source,java]
@@ -98,8 +98,8 @@ public record Route(
 
 ``SerializationContext``는 null, 문자열, 문자, 불리언, 숫자, enum, JSON-P의 ``JsonValue``를 받는다.
 ``DeserializationContext``는 enum을 뺀 같은 타입을 받으며, enum의 상수는 리플렉션으로 찾아야 하기 때문이다.
-그 밖의 타입은 클래스로 찾아야 하는데 여기서는 그렇게 하지 않으므로 ``JsonbException``이다.
-시리얼라이저는 그런 값을 자신의 필드를 통해 쓰거나, 그 값의 생성된 코덱을 가지고 있다가 쓴다.
+그 밖의 타입은 클래스로 찾아야 하는데 컨텍스트는 그렇게 하지 않으므로 ``JsonbException``이다.
+시리얼라이저는 그런 값의 필드를 직접 하나씩 쓰거나, 그 값의 생성된 코덱을 가지고 있다가 쓴다.
 읽을 때 종류가 맞지 않는 값은 문서의 오류이며 ``JsonException``이다.
 
 [#left-out]
