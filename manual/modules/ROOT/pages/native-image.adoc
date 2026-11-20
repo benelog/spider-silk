@@ -12,10 +12,10 @@ Templates::
 A native binary carries no compiler, so jte's default of compiling templates at runtime is not an option.
 The jte Gradle plugin's `generate()` turns each template into a Java class at build time (xref:templates.adoc#production[Templates]), and its `NativeResourcesExtension` writes the reflection config for those generated classes, which jte loads by name:
 +
-[source,groovy]
+[source,groovy,subs="attributes+"]
 ----
 plugins {
-    id 'gg.jte.gradle' version '3.2.4'
+    id 'gg.jte.gradle' version '{jte-version}'
 }
 
 jte {
@@ -26,7 +26,7 @@ jte {
 }
 
 dependencies {
-    jteGenerate 'gg.jte:jte-native-resources:3.2.4'
+    jteGenerate 'gg.jte:jte-native-resources:{jte-version}'
 }
 ----
 +

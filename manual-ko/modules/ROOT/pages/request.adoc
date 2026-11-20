@@ -27,7 +27,7 @@ req.remoteAddress(); // "203.0.113.7", the proxy's address when one is in front
 포트가 없으면 이렇게 조립한 URL은 8080에서 도는 개발 서버에서 틀린다.
 
 `isSecure()`, `scheme()`, ``host()``는 컨테이너가 판단한 값을 돌려준다.
-TLS를 종료하는 프록시 뒤에서는 컨테이너에 ``X-Forwarded-Proto``를 신뢰하라고 알려 주어야 하며, 그렇지 않으면 브라우저가 HTTPS로 보낸 요청이 여기서는 여전히 평범한 HTTP로 읽힌다.
+TLS를 종료하는 프록시 뒤에서는 xref:server.adoc#behind-a-proxy[프록시 뒤에서]가 서버별로 보여 주는 대로 컨테이너에 ``X-Forwarded-Proto``를 신뢰하라고 알려 주어야 하며, 그렇지 않으면 브라우저가 HTTPS로 보낸 요청이 여기서는 여전히 평범한 HTTP로 읽힌다.
 
 ``raw()``는 이 메서드들이 다루지 않는 경우를 위해 남아 있다: 비동기 컨텍스트, 클라이언트 인증서, 컨테이너 고유의 속성.
 ``raw()``는 다른 메서드로 읽을 수 없는 경우에만 쓰며, ``raw()``로 읽은 것은 프레임워크가 추적하지 못한다.

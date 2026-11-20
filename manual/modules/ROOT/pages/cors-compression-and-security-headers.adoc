@@ -122,7 +122,7 @@ app.securityHeaders(SecurityHeaders.defaults()
 
 HSTS goes out only on a request that already arrived over HTTPS.
 Over plain HTTP the header could have been inserted by an attacker in the middle of the connection.
-Behind a TLS-terminating proxy, the container therefore has to be told to trust `X-Forwarded-Proto`, or the header never goes out at all.
+Behind a TLS-terminating proxy, the container therefore has to be told to trust `X-Forwarded-Proto`, as xref:server.adoc#behind-a-proxy[Behind a proxy] shows for each server, or the header never goes out at all.
 HSTS is also the one header here that cannot be taken back: a browser told a year holds that for a year, whatever the server says next.
 Set a short duration first, and lengthen it once nothing on the site needs HTTP.
 

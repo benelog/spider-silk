@@ -65,11 +65,13 @@ public class DependencyUpdates {
             mirror("manual/antora.yml", "jib-maven-version: (\\S+)", Source.MAVEN, "com.google.cloud.tools:jib-maven-plugin"),
             mirror("manual/antora.yml", "graalvm-buildtools-version: (\\S+)", Source.GRADLE_PLUGIN, "org.graalvm.buildtools.native"),
             mirror("manual/antora.yml", "otel-agent-version: (\\S+)", Source.MAVEN, "io.opentelemetry.javaagent:opentelemetry-javaagent"),
+            mirror("manual/antora.yml", "jsonb-api-version: (\\S+)", Source.MAVEN, "jakarta.json.bind:jakarta.json.bind-api"),
             mirror("manual-ko/antora.yml", "jte-version: (\\S+)", Source.MAVEN, "gg.jte:jte"),
             mirror("manual-ko/antora.yml", "jib-version: (\\S+)", Source.GRADLE_PLUGIN, "com.google.cloud.tools.jib"),
             mirror("manual-ko/antora.yml", "jib-maven-version: (\\S+)", Source.MAVEN, "com.google.cloud.tools:jib-maven-plugin"),
             mirror("manual-ko/antora.yml", "graalvm-buildtools-version: (\\S+)", Source.GRADLE_PLUGIN, "org.graalvm.buildtools.native"),
-            mirror("manual-ko/antora.yml", "otel-agent-version: (\\S+)", Source.MAVEN, "io.opentelemetry.javaagent:opentelemetry-javaagent"));
+            mirror("manual-ko/antora.yml", "otel-agent-version: (\\S+)", Source.MAVEN, "io.opentelemetry.javaagent:opentelemetry-javaagent"),
+            mirror("manual-ko/antora.yml", "jsonb-api-version: (\\S+)", Source.MAVEN, "jakarta.json.bind:jakarta.json.bind-api"));
 
     /** The repository's own artifacts, which a release moves, not this script. */
     static final String OWN_GROUP = "net.benelog.";

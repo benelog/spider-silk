@@ -106,10 +106,10 @@ app.templates(new JteTemplates(
 
 프로덕션 모드는 https://jte.gg/pre-compiling/[jte Gradle 플러그인]으로 빌드 시점에 모든 템플릿을 사전 컴파일한다:
 
-[source,groovy]
+[source,groovy,subs="attributes+"]
 ----
 plugins {
-    id 'gg.jte.gradle' version '3.2.4'
+    id 'gg.jte.gradle' version '{jte-version}'
 }
 
 jte {

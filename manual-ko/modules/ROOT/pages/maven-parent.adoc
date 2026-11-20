@@ -78,12 +78,12 @@ Jib과 ``native-maven-plugin``에 따로 설정해도 동작은 하지만, 두 �
 컴파일러 플러그인은 모든 빌드에서 실행되므로 선언이 필요 없고, ``@JsonBound``가 붙은 타입이 없는 자식에서는 아무 비용도 들지 않는다.
 ``jakarta.json.bind`` 애너테이션을 쓰는 자식은 API를 ``provided`` 스코프로 직접 더하는데, 애너테이션은 컴파일 시점에만 읽히기 때문이다:
 
-[source,xml]
+[source,xml,subs="attributes+"]
 ----
 <dependency>
   <groupId>jakarta.json.bind</groupId>
   <artifactId>jakarta.json.bind-api</artifactId>
-  <version>3.0.1</version>
+  <version>{jsonb-api-version}</version>
   <scope>provided</scope>
 </dependency>
 ----

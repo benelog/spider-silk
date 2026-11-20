@@ -106,10 +106,10 @@ Saving a `.jte` file and refreshing the browser shows the change.
 
 Production precompiles every template at build time with the https://jte.gg/pre-compiling/[jte Gradle plugin]:
 
-[source,groovy]
+[source,groovy,subs="attributes+"]
 ----
 plugins {
-    id 'gg.jte.gradle' version '3.2.4'
+    id 'gg.jte.gradle' version '{jte-version}'
 }
 
 jte {

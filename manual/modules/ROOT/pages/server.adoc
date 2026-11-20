@@ -47,7 +47,8 @@ Shutdown is graceful out of the box.
 A JVM shutdown hook stops the server on Ctrl-C or SIGTERM, and `stop()` gives requests in flight five seconds to finish before dropping them.
 A second shutdown hook, registered by `App`, closes open SSE streams at the same time, so an open stream does not keep the drain waiting for the whole stop timeout.
 Idle keep-alive connections do not delay the stop, so a stop with no request in flight returns immediately.
-On Tomcat and Undertow, a request that arrives during the drain answers 503.
+On Jetty, a request that arrives during the drain gets no answer: a new connection is refused, and an idle keep-alive connection is closed.
+On Tomcat and Undertow, such a request answers 503.
 `stopTimeout(Duration.ZERO)` turns the drain off entirely.
 
 [#replacing-the-server]
@@ -72,6 +73,37 @@ app.server((a, port) -> new MyOwnServer(a, port)) // implements WebServer
 
 `WebServer` is four methods (`start`, `stop`, `join`, `port`), so another implementation is a small job.
 Two are written already: xref:tomcat.adoc[Tomcat] and xref:undertow.adoc[Undertow], each in a module named after the server it is tied to.
+
+[#behind-a-proxy]
+== Behind a proxy
+
+Behind a proxy that terminates TLS, a server reads the scheme from `X-Forwarded-Proto` only after a customizer adds the class that reads it.
+Without that class, the server reports the plain HTTP connection the proxy opened, so `req.scheme()` answers `http`, `req.isSecure()` answers false, and xref:cors-compression-and-security-headers.adoc[HSTS] is never sent.
+Each server has a class of its own for the header, added through one of that server's customizers:
+
+[source,java]
+----
+// Jetty
+app.server((a, port) -> new JettyServer(a).port(port)
+        .customizeHttpConfiguration(http -> http.addCustomizer(new ForwardedRequestCustomizer())));
+
+// Tomcat
+app.server((a, port) -> new TomcatServer(a).port(port)
+        .customizeTomcat(tomcat -> tomcat.getEngine().getPipeline().addValve(new RemoteIpValve())));
+
+// Undertow
+app.server((a, port) -> new UndertowServer(a).port(port)
+        .customizeDeployment(info -> info.addInitialHandlerChainWrapper(ProxyPeerAddressHandler::new)));
+----
+
+With the class added, a request carrying `X-Forwarded-Proto: https` reads as `https` and secure on all three servers.
+All three read `X-Forwarded-For` as well, so `req.remoteAddress()` answers the client's address rather than the proxy's.
+Jetty's customizer and Undertow's handler also read `X-Forwarded-Host` into `req.host()`, and Tomcat's valve reads it only after `setHostHeader("X-Forwarded-Host")`.
+Tomcat's valve takes the port of a request forwarded as HTTPS to be 443, so `req.host()` answers the name alone, unless `setPortHeader("X-Forwarded-Port")` names a header that carries the port.
+
+A forwarded header is only as trustworthy as the peer that sent it, since a client can send the same header.
+Jetty's customizer and Undertow's handler apply the headers of every request, so add them only where every request arrives through a proxy that overwrites these headers.
+Tomcat's valve applies them only to a request whose peer address it trusts, which by default is a loopback, link-local, private, or shared (`100.64.0.0/10`) address, and `setInternalProxies(...)` changes that list.
 
 [#choosing]
 == Choosing a server
@@ -136,9 +168,9 @@ The servers differ in the embedding: what each one needs from its surroundings, 
 | deployment, builder
 
 | Adapter size
-| 286 lines
-| 430 lines
-| 381 lines
+| 449 lines
+| 571 lines
+| 685 lines
 |===
 
 None of the three is a better server.

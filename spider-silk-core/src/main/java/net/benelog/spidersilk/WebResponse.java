@@ -317,7 +317,7 @@ public final class WebResponse {
      * {@link #sse(SseWriter)}, which flushes per event and reconnects.
      *
      * <p>A value written here must not contain a newline of its own, and none
-     * can: {@code Json} escapes one inside a string as {@code \n} and puts no
+     * can: {@code JsonOutput} escapes one inside a string as {@code \n} and puts no
      * whitespace between members.
      */
     public static WebResponse ndjson(JsonStreamWriter writer) {

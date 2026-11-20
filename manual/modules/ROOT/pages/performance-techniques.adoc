@@ -230,7 +230,7 @@ This took writing the places from 16.5 µs and 35.6 KB to 9.3 µs and 8.5 KB.
 [#templates]
 == Templates
 
-jte, the default engine, compiles a template to Java, so `${deck.title}` becomes a method call in a generated class.
+jte, the default engine, compiles a template to Java, so `${deck.name()}` becomes a method call in a generated class.
 In production the build precompiles the templates, as xref:templates.adoc#production[Development and production] describes.
 The benchmark's page renders about 2.8 times as fast with jte as with Thymeleaf, which interprets the template and reads the model through an expression language.
 

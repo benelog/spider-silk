@@ -78,12 +78,12 @@ The parent puts `silk-json-processor` on the compiler's processor path for every
 The compiler plugin runs in every build, so this needs no declaration, and it costs nothing in a child with no type annotated `@JsonBound`.
 A child that uses the `jakarta.json.bind` annotations adds the API itself, in the `provided` scope, since the annotations are read at compile time only:
 
-[source,xml]
+[source,xml,subs="attributes+"]
 ----
 <dependency>
   <groupId>jakarta.json.bind</groupId>
   <artifactId>jakarta.json.bind-api</artifactId>
-  <version>3.0.1</version>
+  <version>{jsonb-api-version}</version>
   <scope>provided</scope>
 </dependency>
 ----

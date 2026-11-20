@@ -6,7 +6,7 @@ Every response carries an `ETag` and `Last-Modified` derived from the file's mod
 A modification time before 2000 is taken to be a stamp that a reproducible build puts on every file alike.
 Jib, for one, stamps every file of an image with 1970-01-01T00:00:01Z.
 A stamp is the same for every version of a file, so such a file is tagged by a CRC-32 of its content instead, and carries no `Last-Modified`.
-The content is read for that tag once per version of the file, and a version is told by the file's path, modification time, and length, and under a directory root by its change time as well.
+A file outside a jar is read for that tag once per version of the file, and a version is told by the file's path, modification time, and length, and under a directory root by its change time as well.
 The change time is read because a copy such as `cp -a` or `rsync -a` keeps the stamp but cannot keep the change time.
 A one-character edit that leaves the length unchanged therefore still reaches the browser in the next release.
 The default `Cache-Control: no-cache` means "cache it, but check with me first", which is right for a file whose name stays the same when its content changes.
@@ -31,7 +31,7 @@ A xref:filters-and-errors.adoc#response-filters[response filter] does run on a s
 The file is opened only when its body is written, so a filter may replace the response or throw without leaving the file open.
 A HEAD and a 304 likewise open nothing, whether the file sits in a directory, on an exploded classpath, or inside a jar.
 Under `app.gzip()`, a HEAD that would be compressed carries no `Content-Length`, since only compressing the whole file would tell it.
-The first request for a file with a stamped time is the one exception to opening nothing: it reads the file once to work out the tag.
+The first request for a file with a stamped time is the one exception to opening nothing: it reads the file once to work out the tag, unless the file is a jar entry, whose CRC-32 the jar's central directory already holds.
 
 == A directory on disk
 

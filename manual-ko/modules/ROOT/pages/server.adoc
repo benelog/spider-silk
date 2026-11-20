@@ -47,7 +47,8 @@ app.server((a, port) -> new JettyServer(a).port(port).threadPool(pool))
 JVM 셧다운 훅이 Ctrl-C나 SIGTERM에서 서버를 멈추고, ``stop()``은 진행 중인 요청에 5초를 주어 마치게 한 뒤 끊는다.
 ``App``이 등록한 또 하나의 셧다운 훅이 같은 때에 열린 SSE 스트림을 닫으므로, 열린 스트림 때문에 드레인이 중지 타임아웃을 끝까지 기다리는 일은 없다.
 유휴 keep-alive 연결은 중지를 지연시키지 않으므로, 진행 중인 요청이 없으면 중지는 즉시 반환된다.
-Tomcat과 Undertow는 드레인 중에 도착한 요청에 503으로 응답한다.
+Jetty에서는 드레인 중에 도착한 요청이 응답을 받지 못한다: 새 연결은 거부되고, 유휴 keep-alive 연결은 닫힌다.
+Tomcat과 Undertow는 그런 요청에 503으로 응답한다.
 ``stopTimeout(Duration.ZERO)``는 드레인을 완전히 끈다.
 
 [#replacing-the-server]
@@ -72,6 +73,37 @@ app.server((a, port) -> new MyOwnServer(a, port)) // implements WebServer
 
 ``WebServer``는 메서드 네 개(`start`, `stop`, `join`, `port`)로 이루어지므로, 다른 구현체를 만드는 것은 작은 일이다.
 구현체 두 개가 이미 있다: xref:tomcat.adoc[Tomcat]과 xref:undertow.adoc[Undertow]이며, 각각 묶인 서버의 이름을 딴 모듈에 있다.
+
+[#behind-a-proxy]
+== 프록시 뒤에서
+
+TLS를 종료하는 프록시 뒤에서 서버는 ``X-Forwarded-Proto``를 읽는 클래스를 커스터마이저로 추가한 뒤에만 그 헤더에서 스킴을 읽는다.
+그 클래스가 없으면 서버는 프록시가 연 평문 HTTP 연결을 보고하므로, ``req.scheme()``은 ``http``로, ``req.isSecure()``는 false로 답하고, xref:cors-compression-and-security-headers.adoc[HSTS]는 아예 나가지 않는다.
+이 헤더를 읽는 클래스는 서버마다 따로 있으며, 그 서버의 커스터마이저 중 하나로 추가한다:
+
+[source,java]
+----
+// Jetty
+app.server((a, port) -> new JettyServer(a).port(port)
+        .customizeHttpConfiguration(http -> http.addCustomizer(new ForwardedRequestCustomizer())));
+
+// Tomcat
+app.server((a, port) -> new TomcatServer(a).port(port)
+        .customizeTomcat(tomcat -> tomcat.getEngine().getPipeline().addValve(new RemoteIpValve())));
+
+// Undertow
+app.server((a, port) -> new UndertowServer(a).port(port)
+        .customizeDeployment(info -> info.addInitialHandlerChainWrapper(ProxyPeerAddressHandler::new)));
+----
+
+클래스를 추가하면 ``X-Forwarded-Proto: https``를 실은 요청은 세 서버 모두에서 ``https``이자 보안 요청으로 읽힌다.
+세 클래스 모두 ``X-Forwarded-For``도 읽으므로, ``req.remoteAddress()``는 프록시의 주소가 아니라 클라이언트의 주소로 답한다.
+Jetty의 커스터마이저와 Undertow의 핸들러는 ``X-Forwarded-Host``도 ``req.host()``에 반영하며, Tomcat의 밸브는 ``setHostHeader("X-Forwarded-Host")``를 호출한 뒤에만 반영한다.
+Tomcat의 밸브는 HTTPS로 전달된 요청의 포트를 443으로 간주하므로 ``req.host()``는 포트 없이 이름만 답하며, ``setPortHeader("X-Forwarded-Port")``로 포트를 실은 헤더를 지정하면 그 포트를 쓴다.
+
+전달 헤더는 클라이언트도 똑같이 보낼 수 있으므로, 그 헤더를 보낸 피어를 믿을 수 있는 만큼만 믿을 수 있다.
+Jetty의 커스터마이저와 Undertow의 핸들러는 모든 요청의 헤더를 반영하므로, 모든 요청이 이 헤더들을 덮어쓰는 프록시를 거쳐 도착하는 곳에만 추가한다.
+Tomcat의 밸브는 피어 주소를 신뢰하는 요청의 헤더만 반영하고, 기본으로 신뢰하는 주소는 루프백, 링크 로컬, 사설, 공유(`100.64.0.0/10`) 주소이며, ``setInternalProxies(...)``로 그 목록을 바꾼다.
 
 [#choosing]
 == 서버 고르기
@@ -136,9 +168,9 @@ app.server((a, port) -> new MyOwnServer(a, port)) // implements WebServer
 | deployment, builder
 
 | 어댑터 크기
-| 286줄
-| 430줄
-| 381줄
+| 449줄
+| 571줄
+| 685줄
 |===
 
 셋 중 어느 것도 더 나은 서버는 아니다.

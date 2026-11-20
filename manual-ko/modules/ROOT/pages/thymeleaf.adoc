@@ -32,7 +32,7 @@ new App()
 ----
 
 이는 ``classpath:/thymeleaf/deck.html``을 렌더링하며, UTF-8 HTML로 파싱하고 파싱된 템플릿은 캐시한다.
-모델의 키가 템플릿이 읽는 변수이므로, ``${deck.title}``은 ``Model.of("deck", ...)``의 `deck` 항목을 읽는다.
+모델의 키가 템플릿이 읽는 변수이므로, ``${deck.name}``은 ``Model.of("deck", ...)``의 `deck` 항목을 읽는다.
 
 ``th:text``는 이스케이프하고 ``th:utext``는 하지 않는데, 이는 Thymeleaf 자체의 기본값이며 여기서 그것을 위해 설정할 것이 없는 이유다.
 
@@ -78,6 +78,6 @@ app.templates(new ThymeleafTemplates(engine));
 
 == 리플렉션
 
-Thymeleaf는 ``${deck.title}``을 리플렉션을 쓰는 OGNL로 평가한다.
+Thymeleaf는 ``${deck.name}``을 리플렉션을 쓰는 OGNL로 평가한다.
 이는 코어가 아니라 모듈의 리플렉션이다.
 규칙이 적용되는 범위는 xref:reflection-scope.adoc["리플렉션 없음"의 범위]를 참고한다.

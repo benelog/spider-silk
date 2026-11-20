@@ -12,10 +12,10 @@
 네이티브 바이너리는 컴파일러를 싣고 있지 않으므로, 런타임에 템플릿을 컴파일하는 jte의 기본 동작은 선택지가 아니다.
 jte Gradle 플러그인의 ``generate()``는 빌드 시점에 각 템플릿을 Java 클래스로 바꾸고(xref:templates.adoc#production[템플릿]), 플러그인의 ``NativeResourcesExtension``은 jte가 이름으로 로드하는 이 생성 클래스들의 리플렉션 설정을 써낸다:
 +
-[source,groovy]
+[source,groovy,subs="attributes+"]
 ----
 plugins {
-    id 'gg.jte.gradle' version '3.2.4'
+    id 'gg.jte.gradle' version '{jte-version}'
 }
 
 jte {
@@ -26,7 +26,7 @@ jte {
 }
 
 dependencies {
-    jteGenerate 'gg.jte:jte-native-resources:3.2.4'
+    jteGenerate 'gg.jte:jte-native-resources:{jte-version}'
 }
 ----
 +

@@ -4,7 +4,7 @@
 The principle applies to the *framework core* and to xref:json.adoc#silk-json[silk-json], the JSON library core is built on: routing, parameter extraction, and JSON handling use no reflection anywhere.
 
 The default template engine ships in core and uses reflection, so the extent of that reflection is stated exactly here.
-jte compiles every template to a Java class, so `${deck.title}` runs as a compiled method call.
+jte compiles every template to a Java class, so `${deck.name()}` runs as a compiled method call.
 The model is never reflected over, and a typo in that expression is a compile error rather than a silently empty value.
 The engine uses reflection only to load a template: it looks the generated class up by name and invokes its `render` method reflectively.
 That reflection is confined to classes the build generated, and is never applied to a class you wrote.

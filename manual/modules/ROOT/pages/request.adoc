@@ -27,7 +27,7 @@ req.remoteAddress(); // "203.0.113.7", the proxy's address when one is in front
 Without the port, a URL built this way would be wrong on a development server on 8080.
 
 `isSecure()`, `scheme()`, and `host()` report what the container has determined.
-Behind a TLS-terminating proxy that means the container has to be told to trust `X-Forwarded-Proto`, or a request the browser sent over HTTPS still reads as plain HTTP here.
+Behind a TLS-terminating proxy that means the container has to be told to trust `X-Forwarded-Proto`, as xref:server.adoc#behind-a-proxy[Behind a proxy] shows for each server, or a request the browser sent over HTTPS still reads as plain HTTP here.
 
 `raw()` remains for what these do not cover: an async context, a client certificate, a container-specific attribute.
 It is for cases no other method covers, not a shortcut, and the framework does not track what is read through it.
