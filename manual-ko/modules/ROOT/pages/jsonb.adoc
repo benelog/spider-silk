@@ -2,7 +2,7 @@
 :navtitle: Jakarta JSON Binding
 
 ``silk-json-jsonb``는 xref:json.adoc#silk-json[silk-json] 위에서 Jakarta JSON Binding(JSON-B) 중 리플렉션이 필요 없는 부분을 제공한다.
-``SilkJsonb``는 애플리케이션이 지명한 코덱 위의 ``Jsonb``이고, ``JsonbCodecs``는 xref:json-codegen.adoc[생성된 코덱]에 애너테이션으로 지정한 시리얼라이저와 디시리얼라이저를 실행한다.
+``SilkJsonb``는 애플리케이션이 지정한 코덱 위의 ``Jsonb``이고, ``JsonbCodecs``는 xref:json-codegen.adoc[생성된 코덱]에 애너테이션으로 지정한 시리얼라이저와 디시리얼라이저를 실행한다.
 이 모듈은 JSON-B 구현이 아니다: ``JsonbBuilder.create()``는 이것을 찾지 못하고, JSON-B TCK도 통과하지 않는다.
 
 [#setup]

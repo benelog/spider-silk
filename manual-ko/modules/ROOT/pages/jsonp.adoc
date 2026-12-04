@@ -109,7 +109,7 @@ UTF-8 바이트 순서 표시는 건너뛴다.
 
 * 문자열은 UTF-8이며, silk-json이 이스케이프하는 대로 이스케이프된다.
 * ``double``은 ``Double.toString``이 쓰는 대로 ``1.0E10``으로 쓰이며, 이는 Parsson이 쓰는 것과도 같다.
-  JSON-P의 javadoc은 ``BigDecimal.valueOf(value).toString()``인 ``1.0E+10``을 지명하며, 두 텍스트는 같은 double로 읽힌다.
+  JSON-P의 javadoc은 ``BigDecimal.valueOf(value).toString()``인 ``1.0E+10``을 명시하며, 두 텍스트는 같은 double로 읽힌다.
 * ``JsonNumber``는 그 ``toString()``으로 쓰이며, JSON-P는 이것을 그 ``BigDecimal``의 텍스트로 정한다.
 
 키 없이 객체 안에서 부른 ``write(value)``처럼 제자리가 아닌 호출은 아무것도 쓰기 전에 ``JsonGenerationException``이다.
@@ -137,7 +137,7 @@ UTF-8 바이트 순서 표시는 건너뛴다.
 객체는 멤버를 넣거나 파싱한 순서의 불변 ``Map``이고, 배열은 불변 ``List``다.
 모든 변경은 ``UnsupportedOperationException``을 던진다.
 
-* 접근자는 JSON-P가 지명하는 것을 던진다: 없는 키에는 ``NullPointerException``, 다른 종류의 값에는 ``ClassCastException``, 배열을 벗어난 인덱스에는 ``IndexOutOfBoundsException``이다.
+* 접근자는 JSON-P가 명시한 예외를 던진다: 없는 키에는 ``NullPointerException``, 다른 종류의 값에는 ``ClassCastException``, 배열을 벗어난 인덱스에는 ``IndexOutOfBoundsException``이다.
   메시지는 키나 인덱스, 그리고 찾은 종류를 밝힌다.
 * 두 수는 JSON-P가 정한 대로 그 ``BigDecimal``이 같을 때 같으므로, ``1``과 ``1.0``은 서로 다른 수다.
   ``long``에 담기는 정수는 십진수를 요구받을 때까지 ``long``으로 둔다.
@@ -228,6 +228,6 @@ TCK의 시그니처 테스트는 뺀다.
 
 이 모듈에는 리플렉션이 없다.
 유일한 탐색은 ``jakarta.json.Json`` 안의 ``ServiceLoader``이며, 생성자로 만든 프로바이더는 그 탐색을 거치지 않는다.
-xref:native-image.adoc[네이티브 이미지]는 ``jakarta.json.Json``을 포함해 이 모듈을 설정 없이 실행하는데, GraalVM이 services 파일이 지명하는 프로바이더를 등록하기 때문이다.
+xref:native-image.adoc[네이티브 이미지]는 ``jakarta.json.Json``을 포함해 이 모듈을 설정 없이 실행하는데, GraalVM이 services 파일에 적힌 프로바이더를 등록하기 때문이다.
 네이티브 이미지는 모든 문자셋을 넣어 빌드하지 않으면 UTF-32 문자셋을 담지 않으므로, UTF-32는 이 모듈이 직접 디코딩한다.
 xref:reflection-scope.adoc["리플렉션 없음"의 범위]는 이 모듈을 리플렉션을 쓰지 않는 쪽으로 분류한다.

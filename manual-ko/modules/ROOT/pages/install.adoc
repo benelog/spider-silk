@@ -128,7 +128,7 @@ Hello, silk
 | xref:jsonp.adoc[`SilkJsonProvider`]: silk-json 위의 Jakarta JSON Processing, 그리고 핸들러가 받는 ``JsonWriter``와 ``JsonReader`` 뒤의 JSON-P 트리인 `JsonpCodecs`
 
 | `silk-json-jsonb`
-| xref:jsonb.adoc[`SilkJsonb`]: 애플리케이션이 지명한 코덱 위의 ``Jsonb``, 그리고 생성된 코덱에 애너테이션으로 지정한 시리얼라이저와 디시리얼라이저를 실행하는 `JsonbCodecs`
+| xref:jsonb.adoc[`SilkJsonb`]: 애플리케이션이 지정한 코덱 위의 ``Jsonb``, 그리고 생성된 코덱에 애너테이션으로 지정한 시리얼라이저와 디시리얼라이저를 실행하는 `JsonbCodecs`
 
 | `spider-silk-openapi`
 | xref:openapi.adoc[`OpenApi`]: 라우트 목록을 담은 OpenAPI 3.1 문서

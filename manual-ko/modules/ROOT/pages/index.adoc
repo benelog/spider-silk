@@ -150,7 +150,7 @@ Spider Silk는 기본 기술 스택 외에도 많이 쓰이는 기술을 사용�
 | `silk-json`, `jakarta.json-api` 2.1.x
 
 | xref:jsonb.adoc[`silk-json-jsonb`]
-| Jakarta JSON Binding 중 리플렉션이 필요 없는 부분을 제공한다: 애플리케이션이 지명한 코덱 위의 ``Jsonb``, 그리고 생성된 코덱이 부르는 시리얼라이저다.
+| Jakarta JSON Binding 중 리플렉션이 필요 없는 부분을 제공한다: 애플리케이션이 지정한 코덱 위의 ``Jsonb``, 그리고 생성된 코덱이 부르는 시리얼라이저다.
 | `silk-json-jsonp`, `jakarta.json.bind-api` 3.0.x
 
 .2+| 웹 서버
