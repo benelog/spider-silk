@@ -15,7 +15,7 @@ The value of a `json` body is held rather than copied as well, and is read when 
 
 == Bodies
 
-`html`, `text`, `rawJson(text)`, `json(JsonValue)`, `json(value, writer)`, `bytes(contentType, data)`, `template(name)`, `template(name, model)`, `stream(contentType, out -> ...)`, `file(path)`, `sse(stream -> ...)`, `raw((req, res) -> ...)`.
+Each kind of body has a static factory on `WebResponse`: `html`, `text`, `rawJson(text)`, `json(JsonValue)`, `json(value, writer)`, `jsonArray(sink -> ...)`, `ndjson(sink -> ...)`, `bytes(contentType, data)`, `template(name)`, `template(name, model)`, `stream(contentType, out -> ...)`, `file(path)`, `sse(stream -> ...)`, `raw((req, res) -> ...)`.
 The content type is the first argument of every body that takes one.
 A template name carries no extension.
 The engine appends its own, as xref:templates.adoc[Templates] describes.
@@ -130,7 +130,7 @@ return WebResponse.raw((req, res) -> {
 
 == Statuses
 
-`empty()`, `empty(HttpStatus)`, `noContent()`, `redirect(location)`, `redirect(location, HttpStatus)`.
+These factories answer with a status and no body: `empty()`, `empty(HttpStatus)`, `noContent()`, `redirect(location)`, `redirect(location, HttpStatus)`.
 
 A status is an `HttpStatus` constant, so a code that does not exist cannot be written.
 `HttpStatus.of(int)` looks one up when the number arrives only at runtime.

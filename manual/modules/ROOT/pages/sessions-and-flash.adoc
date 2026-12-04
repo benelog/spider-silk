@@ -50,6 +50,9 @@ Everything in the session is gone and the visitor's next request starts a new on
 A request with no session to begin with is left alone, so logging out twice is not an error.
 Return right after invalidating: a session attribute read after the call answers null, and one written after it starts a new session.
 
+[#turning-sessions-off]
+== Turning sessions off
+
 Sessions come from the servlet container and are on by default.
 `JettyServer` turns them off with `sessions(false)`.
 xref:tomcat.adoc[Tomcat] and xref:undertow.adoc[Undertow] always install a session manager, as their pages explain.
@@ -76,7 +79,7 @@ Before the next request is dispatched, everything flashed moves out of the sessi
 Any request after that finds nothing.
 `flashed` answers null for a key nobody flashed, so a template can render the message conditionally.
 `Model.of` takes that null as an entry, as xref:templates.adoc#model[Templates] describes.
-Flash is stored in the session, so it needs sessions on, which they are by default.
+Flash is stored in the session, so it needs sessions on, which they are by default, as <<turning-sessions-off>> describes.
 
 `flash(key, null)` removes the key, the same rule a null session attribute follows.
 A handler withdraws a flash it set earlier in the same request this way:

@@ -96,7 +96,7 @@ java.lang.Throwable: where a handler stands
     at org.eclipse.jetty.ee10.servlet.ServletHolder.handle(ServletHolder.java) // Jetty, from here down
 ----
 
-=== 풋프린트를 최소화하는 기본 기술 스택
+=== 빠른 부팅과 직관적인 흐름을 위한 기본 기술 스택
 Spider Silk는 빠른 부팅과 직관적인 실행 흐름을 기준으로 기본 기술 스택을 골랐다.
 ``spider-silk-core``는 웹 서버로 Jetty를, 템플릿 엔진으로 jte를 기본으로 포함한다.
 의존성 하나만 추가하면 서버와 템플릿 엔진을 갖춘 애플리케이션을 바로 시작할 수 있다.

@@ -102,6 +102,9 @@ Registering a second route that matches exactly the same requests throws `Illega
 That includes the same path registered twice, and the same shape with a variable renamed.
 Such a route could never run, and the exception reports it at registration instead of leaving a dead entry in the table.
 
+[#registration-closes]
+== Registration while serving
+
 Registration closes while an `AppServlet` serves the application, whether `start()`, a server started directly, or an external container runs it.
 The servlet serves a copy of the table taken when it was initialized, so registering a route while it serves throws `IllegalStateException` instead of adding a route that would never answer.
 `stop()` opens registration again, and the next start serves what was registered in between.

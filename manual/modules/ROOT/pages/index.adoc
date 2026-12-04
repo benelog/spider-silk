@@ -96,7 +96,7 @@ java.lang.Throwable: where a handler stands
     at org.eclipse.jetty.ee10.servlet.ServletHolder.handle(ServletHolder.java) // Jetty, from here down
 ----
 
-=== A default stack with a minimal footprint
+=== A default stack for fast startup and an intuitive flow
 Spider Silk chose its default stack for fast startup and an intuitive execution flow.
 `spider-silk-core` includes Jetty as its web server and jte as its template engine by default.
 With one dependency, an application starts with a server and a template engine in place.

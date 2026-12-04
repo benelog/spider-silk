@@ -52,17 +52,20 @@ void createDeckRespondsWith201() {
 No port, no servlet container, and no mock library: `queryParam`, `formParam`, `pathParam`, `header`, `cookie`, `body`/`jsonBody`, `file`, `secure()`, `remoteAddress(addr)`, and `session(key, value)` state what the request carries, and `build()` hands back a `WebRequest`.
 `TestRequest.session(key, value)` puts an attribute in place before the handler runs, and the handler itself writes one with `req.session().set(key, value)`.
 The host that `req.host()` and `req.scheme()` report comes from the `Host` header, so `header("Host", "shop.example.com:8080")` is how a test states it.
-`jsonBody` takes a `JsonValue` tree, a value with the `JsonWriter` the application already declares, or raw text.
-Raw text is the form for a body no writer would produce, such as the malformed one a 400 test sends.
 Path variables are supplied rather than matched, since no route is involved: `pathParam("deckId", "3")` is what the router would have resolved.
 The distinctions a handler sees behind a container hold on a `TestRequest` too: a query parameter and a form field of the same name stay separate, header lookup ignores case, and `req.file(...)` on a request with no upload answers 400 the way a non-multipart request does.
+
+`jsonBody` takes a `JsonValue` tree, a value with the `JsonWriter` the application already declares, or raw text.
+Raw text is the form for a body no writer would produce, such as the malformed one a 400 test sends.
 The body is read the way it is behind a container: a second `req.body()` answers the text the first one kept, and `req.bodyStream()` after it throws `IllegalStateException`.
 A `TestRequest` reads its body under the default xref:request.adoc#body-limits[body size limits], since it has no `App` to take other limits from.
 The `HttpServletRequest` stub that `raw()` answers hands back one reader, already at its end on the second call, so a handler that reads the body twice through `raw()` fails the unit test rather than only failing in production.
+
 `formParam` fields are the body as well, URL-encoded under `application/x-www-form-urlencoded`, so a form cannot also take `body`.
 A `body` under that `Content-Type` is parsed into fields instead, as a container parses it, which is the shape a captured request is ported in.
 An escape that will not decode in the body's charset, such as `%FF` under UTF-8, is a 400 rather than U+FFFD, as Jetty answers it.
 Form fields are read on POST, PUT, and PATCH, as on every server.
 Reading a parameter consumes a form body as a container's form parsing does, so `req.bodyStream()` after it is empty, and a form body read as bytes first leaves no fields.
+
 `file` called twice with one name builds the field that carries several files, which `req.files(name)` reads back.
 An empty file name is the input a browser sends when nothing was chosen, and `req.fileOrNull(name)` answers null for it.

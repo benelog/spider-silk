@@ -27,7 +27,7 @@ Spider Silk is a web framework built on the Jakarta Servlet API.
 
 * *Fast startup.*
 There is no annotation scanning and no proxy generation, so an application starts fast in an autoscaled container, a serverless function, a test run, and a development-server restart alike.
-* *Code traceable from its source.*
+* *An intuitive execution flow.*
 A person and an AI coding agent alike follow the code a request passes through without running it.
 ** *A simple API.*
 A handler is `WebResponse handle(WebRequest request)`, registered as a lambda or a method reference.

@@ -15,7 +15,7 @@
 
 == 본문
 
-`html`, `text`, `rawJson(text)`, `json(JsonValue)`, `json(value, writer)`, `bytes(contentType, data)`, `template(name)`, `template(name, model)`, `stream(contentType, out -> ...)`, `file(path)`, `sse(stream -> ...)`, `raw((req, res) -> ...)`.
+본문의 종류마다 ``WebResponse``에 정적 팩터리가 있다: `html`, `text`, `rawJson(text)`, `json(JsonValue)`, `json(value, writer)`, `jsonArray(sink -> ...)`, `ndjson(sink -> ...)`, `bytes(contentType, data)`, `template(name)`, `template(name, model)`, `stream(contentType, out -> ...)`, `file(path)`, `sse(stream -> ...)`, `raw((req, res) -> ...)`.
 콘텐츠 타입을 받는 모든 본문에서 콘텐츠 타입은 첫 번째 인자이다.
 템플릿 이름에는 확장자가 없다.
 xref:templates.adoc[템플릿]에서 설명하듯이, 엔진이 자신의 확장자를 덧붙인다.
@@ -130,7 +130,7 @@ return WebResponse.raw((req, res) -> {
 
 == 상태
 
-`empty()`, `empty(HttpStatus)`, `noContent()`, `redirect(location)`, `redirect(location, HttpStatus)`.
+다음 팩터리는 본문 없이 상태로 답한다: `empty()`, `empty(HttpStatus)`, `noContent()`, `redirect(location)`, `redirect(location, HttpStatus)`.
 
 상태는 `HttpStatus` 상수이므로, 존재하지 않는 코드는 쓸 수 없다.
 숫자가 런타임에만 도착할 때는 ``HttpStatus.of(int)``로 찾는다.

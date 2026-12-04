@@ -79,6 +79,9 @@ app.templates(new ThymeleafTemplates("thymeleaf")); // classpath:/thymeleaf/deck
 Any other engine plugs in with a one-liner like the Mustache one above.
 A module exists only for an engine that needs something settled beyond `compile(name).render(model)`, as the root, the suffix, and the escaping are for the three modules above.
 
+[#rendering]
+== When a template renders
+
 The handler returns the template's name and model, and `AppServlet` renders them into a buffer before the response is written, while the handler's exception handling still applies.
 A template that throws therefore reaches `app.exception(...)` like any other failure, and a `HEAD` of a rendered page reports the length the `GET` would have sent.
 `AppServlet` calls the `TemplateRenderer`, and the rendered text becomes the body of the response:

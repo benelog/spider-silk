@@ -3,6 +3,10 @@
 
 The example app builds the same features as ch07-jdbc-plus from `spring-jdbc-book` without Spring Boot: decks, cards, tags, spaced-repetition study, smart decks, CSV import and export, and statistics.
 
+Routing::
+There is no `Controller` interface.
+`FlashcardContext.registerRoutes` holds the whole routing table, and handlers are registered as an `Action` class, a public method reference, or a lambda.
+
 DB::
 Repositories use `NamedParameterJdbcTemplate` directly.
 The executed SQL is visible in the code.
@@ -45,10 +49,6 @@ The application logs through the slf4j API, with Logback as the backend and `src
 Jetty's lines and the framework's xref:logging.adoc#servlet-log[servlet log] follow the same configuration, and so do spring-jdbc's, since its commons-logging finds slf4j on the classpath.
 The tests run under `logback-test.xml`, which keeps the console to warnings and errors.
 xref:logging.adoc[Logging] shows the same setup on Log4j and on JDK logging.
-
-Routing::
-There is no `Controller` interface.
-`FlashcardContext.registerRoutes` holds the whole routing table, and handlers are registered as an `Action` class, a public method reference, or a lambda.
 
 == Run
 

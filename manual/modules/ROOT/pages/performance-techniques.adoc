@@ -89,6 +89,7 @@ On a streamed body whose length is known, the writer never runs, so a file is ne
 * A template renders into a `Writer` over a `StringBuilder`, which avoids the synchronized appends of `StringWriter`.
 * The header map is copy-on-write and keyed by the lower-cased name.
 CORS and security headers add their fields in one copy, and a field already present costs no copy.
+* An SSE event's data is split into lines with a pattern compiled once, not per event.
 
 [#lent-buffer]
 === A JSON body written where it is sent
@@ -113,11 +114,14 @@ In the benchmark's `json-list` case, the allocation per request fell from 14.4 K
 === Compression that pays for itself
 
 Gzip is off until `App#gzip` names it, as xref:cors-compression-and-security-headers.adoc[CORS, Compression, and Security] describes.
-Once on, it compresses only what gains from it.
+Once on, it compresses only a body that gains from it.
 
 * A text body is measured against the threshold, 1024 bytes by default, without being encoded.
 A character takes one to three bytes in UTF-8, so the string's length decides most bodies, and the bytes are counted only when the bounds straddle the threshold.
 * A body whose compressed form is not smaller goes out as it was.
+
+A compressed stream costs only the work its response needs.
+
 * A streamed body is compressed as it is written, with a sync flush.
 Array writes pass through as arrays, since `FilterOutputStream` would otherwise write one byte at a time.
 * A `HEAD` request on a compressed stream does not read the file.
@@ -153,7 +157,8 @@ A mapping is a lambda over them or a codec the build generates, and no tree stan
 The first engine filled a `StringBuilder` a character at a time, made a `String`, and had the servlet encode it again.
 A body of 10 KB cost 114 KB of allocation that way.
 Written through the tree of `JsonObject` and `JsonArray` values, the list of 100 records took 12.6 µs and 29.8 KB out and 25.5 µs and 82 KB in.
-Written straight into the output and read straight off the input, it takes 5.2 µs and 11 KB out and 6.0 µs and 18 KB in.
+Written straight into the output and read straight off the input, it took 5.2 µs and 11 KB out and 6.0 µs and 18 KB in once the step in <<swar>> was in.
+The generated codec now writes it in 4.7 µs and 10.7 KB and reads it in 5.6 µs and 17.6 KB.
 
 [#codecs]
 === Codecs generated at compile time
@@ -259,10 +264,10 @@ xref:native-image.adoc[GraalVM Native Image] describes the build.
 Virtual threads are a setting of the server, documented rather than wrapped, as xref:server.adoc#virtual-threads[Virtual threads] describes.
 They pay off only when handlers block.
 On a virtual thread, the JSON writer keeps no buffer between documents, so <<lent-buffer>> saves the copy but not the allocation.
-An SSE stream holds one thread, and the pattern that splits an event's lines is compiled once rather than per call.
+An SSE stream holds one thread for as long as it is open.
 
 [#rejected]
-== Measured and rejected
+== Rejected candidates
 
 The candidates below were rejected: the first and the last for what each would give up, stated in its entry, and the others because they measured no faster.
 `notes/decisions.md` records the rejected candidates not listed here.

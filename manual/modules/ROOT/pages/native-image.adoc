@@ -152,7 +152,7 @@ Write it by hand, or generate it the way the example's build does.
 
 `allDeclaredConstructors` lets `DataClassRowMapper` find the record's canonical constructor, and `allDeclaredMethods` lets `SimplePropertySqlParameterSource` read the accessors.
 Nothing beyond the domain types themselves was needed.
-The example was built and exercised both ways on one machine, through every repository path in the binary:
+The example was built with GraalVM CE 25 both ways, with hand-written mappers and with reflection and its config, on one machine, and exercised through every repository path in the running binary:
 
 [cols="1,1,1",options="header"]
 |===
@@ -210,4 +210,3 @@ sourceSets.main.resources.srcDir(domainReflectConfig)
 Registering the whole package is both the point and the caveat: every type in the package is opened to reflection.
 The task therefore fits a package that holds nothing but the types meant for reflection.
 The task takes each type's name from its file name, so it also assumes one top-level type per source file.
-Both variants on this page were verified the same way: built with GraalVM CE 25 and exercised through every repository code path in the running binary.
