@@ -363,7 +363,7 @@ The Spider Silk modules the application depends on were already compiled and are
 
 `native-image` used all eight CPUs, at a load of 6.5 to 7.1, in every build.
 The PGO build takes about a third less time than Oracle GraalVM's default build, and its binary is about a quarter smaller than GraalVM CE's.
-A PGO image needs the instrumented build and the profiling run first, and the instrumented image is 2.6 times the size of the GraalVM CE image.
+A PGO image needs the instrumented build and the profiling run first, and the instrumented image is 2.6 times the size of the GraalVM CE image for Spider Silk and 2.7 times for Spring Boot.
 The jars a JVM application runs from, its own and its dependencies', come to 9.6 MB for Spider Silk and 21 MB for Spring Boot.
 
 [#json-microbenchmark]
@@ -472,15 +472,17 @@ Each cell is the average time per operation and the bytes allocated per operatio
 | fastjson2 2.0.57 | 5.3 µs | 11.2 KB
 |===
 
-The generated codec writes the list in 40% of Jackson's time and reads it in 24%, with between a third and a half of the allocation, and writes the small object in under a fifth of Jackson's time.
+The generated codec writes the list in 40% of Jackson's time with 54% of its allocation, and reads it in 24% of the time with a third of the allocation.
+It writes the small object in under a fifth of Jackson's time.
 The hand-written writer lands between the tree and the codec: it finds each key among the keys the document has already written, where the codec copies the key from a constant.
 The codec reads the 10 KB document in 92% of fastjson2's time, and writes the small object in 92% of it.
 fastjson2 stays ahead writing the 10 KB document, by 3%.
 Its lead is in writing the strings, and it is wider where no string needs an escape: 1.17 times on the plain records and 1.11 times on the Korean ones.
 fastjson2 reads a ``String``'s own bytes through `sun.misc.Unsafe`, which the JDK is removing and silk-json does not use.
 The codec copies a string's characters out with `getChars` and checks them one at a time.
-Copying a string's bytes with no check at all writes the plain records in 2.7 µs, ahead of fastjson2's 3.7 µs, and is a lower bound no correct writer can reach, since a correct writer has to check.
-Checking that copy eight bytes at a time takes it to 4.0 µs, so all of fastjson2's lead comes from reading the string's internal bytes directly.
+In an earlier run, where fastjson2 wrote the plain records in 3.7 µs, copying a string's bytes with no check at all wrote them in 2.7 µs.
+That copy is a lower bound no correct writer can reach, since a correct writer has to check.
+Checking it eight bytes at a time took it to 4.0 µs in the same run, so all of fastjson2's lead comes from reading the string's internal bytes directly.
 The codec escapes a quote or a backslash in the same loop that writes the plain characters, and compares each character instead of looking it up in a table.
 Before it did, the first quote sent the rest of the string to a slower loop, and writing the 10 KB list took 5.3 µs.
 The JIT compiler of JDK 25 does not vectorize a loop that narrows a `char` to a `byte`, so a pass that checks the whole string before writing it measured slower, not faster.
@@ -558,7 +560,7 @@ That offset is 16, and the image's own is 12.
 `JDKUtils` is one of the classes fastjson2's own settings initialize at build time, so the offset is wrong in any image of it that builds.
 silk-json reads through a `VarHandle` view of the array, which carries no offset.
 
-`json-bench/native-bench.sh` builds six of the cases into a native image with GraalVM CE 25.2.4's defaults, and `NativeBench` measures them with no JMH around them: a warm-up of three seconds, then the median of ten rounds of one second.
+`json-bench/native-bench.sh` builds twelve of the cases, six operations each through the generated codec and through fastjson2, into a native image with GraalVM CE 25.2.4's defaults, and `NativeBench` measures them with no JMH around them: a warm-up of three seconds, then the median of ten rounds of one second.
 The same harness on Temurin 25 gives the JVM column.
 
 [cols="3,>1,>1",options="header"]

@@ -93,7 +93,7 @@ taskset -c 0-3 json-bench/build/install/json-bench/bin/json-bench JsonpBench -jv
 ### In a native image
 
 JMH forks a JVM for each case, so it cannot run in a GraalVM native image.
-`NativeBench` runs twelve of the cases with no JMH around them: a warm-up of three seconds and ten measured rounds of one second each, reporting the median round.
+`NativeBench` runs twelve of the cases, six operations each through the generated codec and through fastjson2, with no JMH around them: a warm-up of three seconds and ten measured rounds of one second each, reporting the median round.
 `native-bench.sh` builds it as a native image, with the reachability metadata fastjson2 needs recorded first by the tracing agent on a quick JVM run:
 
 ```bash

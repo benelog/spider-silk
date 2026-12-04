@@ -171,7 +171,7 @@ The example was built and exercised both ways on one machine, through every repo
 | 60.9MiB (+4.8%)
 |===
 
-The comparison was measured on an earlier version of the example, so both sizes are below the current binary's 65MiB.
+The comparison was measured on an earlier version of the example, so both sizes are below the current binary's 65MiB and both startup times below its 55ms.
 The reflection metadata is baked in when the image is built, so boot pays nothing.
 The costs are the speed of each request and the time at which a mistake fails.
 Reflective mapping does more work per row at request time, which the comparison above did not measure.
