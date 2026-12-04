@@ -76,7 +76,7 @@ The table itself is not public: an application uses it only by answering with a 
 `attachment(name)` sets `Content-Disposition`, so the browser saves the answer under that name.
 A header value is ISO-8859-1 on the wire, and a quote would end the quoted name early.
 A name outside printable ASCII, or one holding a quote or a backslash, therefore also goes out as RFC 6266's `filename*`, percent-encoded UTF-8, beside an ASCII fallback with `"` and `\` escaped.
-Every browser in use reads `filename*` first, so `attachment("덱.csv")` is saved as `덱.csv`.
+RFC 6266 has a browser that understands `filename*` prefer it to `filename`, and Chrome, Edge, Firefox, and Safari all understand it, so `attachment("덱.csv")` is saved as `덱.csv`.
 A control character in the name, a line break included, throws `IllegalArgumentException`.
 
 A path that is not a readable regular file throws `UncheckedIOException` rather than answering 404.
@@ -158,7 +158,7 @@ It throws `IllegalArgumentException` for anything that is not a 3xx.
 A `Location` header on a 200 is not a redirect, and failing at the call is better than shipping a response no client will follow.
 
 Two cases beyond 301 and 302 are worth knowing.
-303 is what a redirect after a POST means.
+303 tells the client to fetch the target with a GET, which is what a redirect after a POST means.
 302 does that job in practice, and 303 says it exactly.
 307 and 308 keep the request method.
 A browser following a 301 or 302 after a POST will usually issue a GET, and those two forbid the change.

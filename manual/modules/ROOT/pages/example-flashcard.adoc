@@ -1,7 +1,8 @@
 = Example: Flashcard
 :navtitle: Example: Flashcard
 
-The example app builds the same features as ch07-jdbc-plus from `spring-jdbc-book` without Spring Boot: decks, cards, tags, spaced-repetition study, smart decks, CSV import and export, and statistics.
+The example app builds the same features as https://github.com/benelog/spring-jdbc-book/tree/main/examples/ch07-jdbc-plus[ch07-jdbc-plus] without Spring Boot: decks, cards, tags, spaced-repetition study, smart decks, CSV import and export, and statistics.
+ch07-jdbc-plus is the finished Flashcard app of chapter 7 of https://github.com/benelog/spring-jdbc-book[spring-jdbc-book], a book in Korean that builds the app on Spring JDBC, Spring Boot, and Spring JDBC Plus.
 
 Routing::
 There is no `Controller` interface.

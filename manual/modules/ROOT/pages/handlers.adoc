@@ -43,7 +43,7 @@ public class StatsAction implements Handler {
 app.get("/stats", statsAction);
 ----
 
-`Action` is the A of the ADR (Action-Domain-Responder) pattern: a web-tier class that answers exactly one request.
+`Action` is the A of the ADR (Action-Domain-Responder) pattern: a web-tier class that answers exactly one route.
 Laravel's single action controllers follow the same convention.
 The framework has no type named `Action`.
 `Handler` is the interface, and `…Action` is a naming convention for the classes that implement it directly.

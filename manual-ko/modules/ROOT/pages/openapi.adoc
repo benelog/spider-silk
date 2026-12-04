@@ -32,7 +32,7 @@ app.get("/openapi.json", req -> {
 ----
 
 제목과 버전이 인자인 이유는 OpenAPI가 `info` 아래에 둘 다를 요구하기 때문이며, 어느 쪽이든 기본값을 두면 이 모듈이 애플리케이션의 API 이름을 대신 정하게 된다.
-``document``는 ``JsonValue``를 반환하므로 xref:json.adoc[JSON API]의 다른 모든 것과 결합된다.
+``document``는 xref:json.adoc[JSON API]의 트리인 ``JsonValue``를 반환하므로, ``WebResponse.json``이 그것을 보내고, 트리를 받는 다른 모든 것도 그것을 받는다.
 빌드 시점에 파일로 쓰는 것도 같은 호출이다.
 
 핸들러는 요청마다 ``app.routes()``를 읽으므로, 이 줄 뒤에 추가된 라우트를 포함해 등록된 것은 무엇이든 나열한다.

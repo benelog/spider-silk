@@ -1,7 +1,8 @@
 = 예제: Flashcard
 :navtitle: 예제: Flashcard
 
-예제 앱은 ``spring-jdbc-book``의 ch07-jdbc-plus와 같은 기능을 Spring Boot 없이 만든다: 덱, 카드, 태그, 간격 반복 학습, 스마트 덱, CSV 임포트와 익스포트, 통계다.
+예제 앱은 https://github.com/benelog/spring-jdbc-book/tree/main/examples/ch07-jdbc-plus[ch07-jdbc-plus]와 같은 기능을 Spring Boot 없이 만든다: 덱, 카드, 태그, 간격 반복 학습, 스마트 덱, CSV 임포트와 익스포트, 통계다.
+ch07-jdbc-plus는 Spring JDBC, Spring Boot, Spring JDBC Plus 위에 이 앱을 만드는 한국어 책 https://github.com/benelog/spring-jdbc-book[spring-jdbc-book]의 7장에서 완성하는 Flashcard 앱이다.
 
 라우팅::
 `Controller` 인터페이스는 없다.

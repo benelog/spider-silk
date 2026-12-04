@@ -70,7 +70,7 @@ A form body is the exception and is held to 2MB, the same value as Tomcat's `max
 Undertow's form parser has no limit of its own and would hold a form of any size in memory, so the module answers a larger form 413 before the app runs.
 
 Undertow's worker threads do not hold the JVM up on their own, so `start()` parks a non-daemon thread that `stop()` releases.
-The Tomcat module needs the same non-daemon thread, and `join()` waits on it.
+The Tomcat module starts the same kind of non-daemon thread, and in both modules `join()` waits on that thread.
 
 There is no `sessions(boolean)`: an Undertow deployment always gets a session manager.
 A method that silently did nothing would be worse than no method.

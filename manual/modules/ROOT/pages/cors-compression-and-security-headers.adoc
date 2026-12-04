@@ -2,7 +2,7 @@
 :navtitle: CORS, Compression, and Security
 
 CORS, compression, and security headers are each turned on by a method of `App` named for it, `cors`, `gzip`, and `securityHeaders`, rather than registered as a filter.
-Almost every deployed application turns all three on:
+The three methods chain, so an application that wants all three turns them on in one statement:
 
 [source,java]
 ----
@@ -121,7 +121,8 @@ app.securityHeaders(SecurityHeaders.defaults()
 ----
 
 HSTS goes out only on a request that already arrived over HTTPS.
-Over plain HTTP the header could have been inserted by an attacker in the middle of the connection.
+A browser ignores an HSTS header that arrives over plain HTTP, as RFC 6797 requires, because an attacker in the middle of the connection could have inserted it.
+Sending the header over plain HTTP would therefore do nothing.
 Behind a TLS-terminating proxy, the container therefore has to be told to trust `X-Forwarded-Proto`, as xref:server.adoc#behind-a-proxy[Behind a proxy] shows for each server, or the header never goes out at all.
 HSTS is also the one header here that cannot be taken back: a browser told a year holds that for a year, whatever the server says next.
 Set a short duration first, and lengthen it once nothing on the site needs HTTP.

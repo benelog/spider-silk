@@ -177,7 +177,8 @@ No request failed in the run.
 | Load generator | wrk 4.1.0 (Ubuntu package `wrk` 4.1.0-4build2)
 |===
 
-The desktop session stayed up during the run, with a terminal, Dropbox, and an idle local text-to-speech server open, which use a few percent of one CPU at rest.
+The desktop session stayed up during the run, with a terminal, Dropbox, and an idle local text-to-speech server open, whose CPU use was not measured on its own.
+The one-minute load average was 0.83 when the run started.
 No web browser window was open.
 
 [#results]
@@ -629,7 +630,8 @@ The G1 collector, which Oracle GraalVM also offers, was not measured.
 
 * Client and server share one laptop and talk over loopback, so there is no network latency and no network bottleneck.
 * The two halves of the CPU differ: the server ran on performance cores and wrk on efficiency cores.
-wrk kept up with the fastest case, so the server, not wrk, set the throughput.
+In the fastest case, `spider-silk-jetty` under `text`, the server used 381% of its four CPUs, so the server, not wrk, set the throughput.
+Every other case answered fewer requests per second, so wrk kept up with those as well.
 * wrk sends the next request on a connection only after the previous response arrives, so its percentiles omit the time a request would have waited behind a slow one (coordinated omission).
 The percentiles compare the targets with each other, not with a service-level objective.
 * The CPU ran under the `powersave` governor and the `performance` profile, so its clock still rose and fell with load and temperature.

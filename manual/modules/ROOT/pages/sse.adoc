@@ -41,7 +41,8 @@ An id or an event name has no such form, so a line break in either throws `Illeg
 stream.retry(Duration.ofSeconds(2));
 ----
 
-A stream that sends no `retry:` line leaves the browser on its own default, which is a few seconds.
+A stream that sends no `retry:` line leaves the browser on its own default, since the HTML standard names no figure.
+WebKit's default, for one, is 3 seconds.
 The application is the one to set the delay, because only a server that closes every stream on deploy knows how soon it wants the browser back.
 
 The `retry:` line goes out when `retry(...)` is called rather than with the next event, because the delay belongs to the stream and not to one event.

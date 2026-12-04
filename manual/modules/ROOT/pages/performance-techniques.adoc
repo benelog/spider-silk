@@ -17,7 +17,7 @@ xref:reflection-scope.adoc[The Scope of "No Reflection"] states where that appli
 A route table, a filter list, a JSON codec, and a template are each prepared once, and a request only reads them.
 * A change stays only when a measurement shows that it pays.
 Each candidate was measured back to back against the build before it.
-A candidate that did not pay is recorded as a Rejected line in `notes/decisions.md`, and <<rejected>> lists the instructive ones.
+A candidate that did not pay is recorded as a Rejected line in `notes/decisions.md`, and <<rejected>> lists the ones that were alternatives to a technique in this appendix.
 
 [#request-path]
 == The request path
@@ -52,7 +52,7 @@ Filters run as flat loops over immutable lists rather than as a nested chain.
 Registering filters, CORS, gzip, security headers, and a request logger therefore adds no frame.
 `CallStackDepthTest` asserts both in the build, and the Tomcat and Undertow modules assert the same against their containers.
 
-The benchmark measures what this saves.
+The benchmark measures the whole framework's cost per request, not the two frames alone.
 On the same container, Tomcat, Spider Silk answers 31% more requests per second than Spring Boot under `text` and 24% more under `json`.
 Spring Web MVC resolves a handler mapping, argument resolvers, return-value handlers, and message converters on every request, as xref:benchmark.adoc#reading[Reading the results] describes.
 

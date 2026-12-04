@@ -194,7 +194,7 @@ An application with a wire format it does not own can bind objects with a librar
 [#silk-json]
 == silk-json on its own
 
-Everything on this page but `req.bodyJson` and `WebResponse.json` is `silk-json`, a JSON library that core is built on and that needs nothing but the JDK at run time.
+Everything on this page but the JDK's types, the methods of `WebRequest` and `WebResponse`, `HttpStatus`, and `HttpException` is `silk-json`, a JSON library that core is built on and that needs nothing but the JDK at run time.
 Its types are in the package `net.benelog.silkjson`, and an application that has core has them too.
 An application that is not a Spider Silk one takes the library alone:
 

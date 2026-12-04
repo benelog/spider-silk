@@ -149,7 +149,7 @@ The answer is one of the strings passed in, so it reads back as a `case` label a
 Quality values and specificity are applied the way the specification asks: `text/html` is matched before `text/*`, which is matched before a bare wildcard, and a type the caller weighted `q=0` is refused even when a wildcard would otherwise cover it.
 An `Accept` sent on several lines is read as the lines joined with commas, as RFC 9110 reads a list field, and so is the `Accept-Encoding` that `app.gzip()` and pre-compressed static files read.
 
-Two edges are worth stating, because they are the ones every hand-written parser gets wrong:
+Two edges are stated here because a handler would otherwise have to branch on each of them:
 
 * A request with no `Accept` at all means the caller has no preference, not that it will take nothing.
   The first candidate wins, so the list is written in the order the handler prefers.

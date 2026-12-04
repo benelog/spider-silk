@@ -17,7 +17,7 @@ xref:reflection-scope.adoc["리플렉션 없음"의 범위]가 그 적용 범위
 라우트 표, 필터 목록, JSON 코덱, 템플릿은 각각 한 번 준비되고, 요청은 그것을 읽기만 한다.
 * 변경은 측정으로 이득이 확인될 때만 남는다.
 각 후보는 직전 빌드와 연달아 측정했다.
-이득이 없던 후보는 ``notes/decisions.md``에 Rejected 줄로 기록되며, <<rejected>>가 그중 참고할 만한 것을 나열한다.
+이득이 없던 후보는 ``notes/decisions.md``에 Rejected 줄로 기록되며, <<rejected>>가 그중 이 부록의 기법을 대신할 후보였던 것을 나열한다.
 
 [#request-path]
 == 요청 경로
@@ -52,7 +52,7 @@ xref:reflection-scope.adoc["리플렉션 없음"의 범위]가 그 적용 범위
 따라서 필터, CORS, gzip, 보안 헤더, 요청 로거를 등록해도 프레임이 늘지 않는다.
 ``CallStackDepthTest``가 빌드에서 두 가지를 모두 확인하며, Tomcat과 Undertow 모듈은 각자의 컨테이너에서 같은 것을 확인한다.
 
-벤치마크는 이것이 아끼는 양을 잰다.
+벤치마크는 프레임 두 개만이 아니라 프레임워크 전체의 요청당 비용을 잰다.
 같은 컨테이너인 Tomcat 위에서 Spider Silk는 Spring Boot보다 ``text``에서 초당 31%, ``json``에서 24% 많은 요청을 처리한다.
 xref:benchmark.adoc#reading[결과 해석]이 기술하듯, Spring Web MVC는 요청마다 핸들러 매핑, 인자 리졸버, 반환값 핸들러, 메시지 컨버터를 거친다.
 

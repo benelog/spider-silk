@@ -100,7 +100,8 @@ new WebSockets().at("/chat", (request, response) -> {
 Returning null refuses the upgrade with 403, or with the status the factory set on the response if that is an error status.
 Jetty's own contract leaves a refused upgrade unanswered.
 Jetty expects its `WebSocketCreator` to write the response and complete the callback itself, and a creator that forgets leaves the client waiting on a handshake that never comes.
-The module writes that error response itself, which is one of the few things it does beyond mapping a path.
+The module writes that error response itself.
+Beyond mapping a path, the module does three things of its own: it answers a refused upgrade, it asks for the next message when a callback returns, and it runs one connection's callbacks one at a time.
 
 == Paths
 

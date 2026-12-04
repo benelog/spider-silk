@@ -181,7 +181,7 @@ It needs no disk, its shutdown and lifecycle are its own rather than assembled h
 For a service deployed as a jar and never touched by an operator, nothing else matters.
 
 **Tomcat is the choice where operations are already built around it.**
-The operational knowledge in most organisations is Tomcat knowledge: the connector attributes, the access log valve, the thread-pool numbers, the JMX beans a dashboard is already scraping.
+Such an organisation already knows Tomcat's connector attributes, the access log valve, the thread-pool numbers, and the JMX beans a dashboard is already scraping.
 It is also the server Spring Boot defaults to, so a service moving off Spring Boot keeps the same runtime behaviour and the same tuning while only the web tier changes.
 Most enterprise processes also already track Tomcat's security advisories.
 

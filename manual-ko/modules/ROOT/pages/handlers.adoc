@@ -43,7 +43,7 @@ public class StatsAction implements Handler {
 app.get("/stats", statsAction);
 ----
 
-``Action``은 ADR(Action-Domain-Responder) 패턴의 A다: 정확히 하나의 요청에 답하는 웹 계층 클래스.
+``Action``은 ADR(Action-Domain-Responder) 패턴의 A다: 정확히 하나의 라우트에 답하는 웹 계층 클래스.
 Laravel의 단일 액션 컨트롤러가 같은 관례를 따른다.
 프레임워크에는 `Action`이라는 타입이 없다.
 ``Handler``가 인터페이스이고, ``…Action``은 ``Handler``를 직접 구현하는 클래스의 이름 관례다.

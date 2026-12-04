@@ -111,7 +111,7 @@ image::dockerfile-stages.svg[The build stage copies the build scripts, runs reso
 The runtime stage then copies Jib's four tiers as four `COPY` instructions, least volatile first: the external jars, the spider-silk jars, the resources, and the application's classes as loose `.class` files rather than a jar.
 Copying the classes without a jar removes the one cause of a layer changing when the code has not.
 An archive repackaged with fresh timestamps reads as new content, while an unchanged `.class` file keeps the same bytes, so a comment-only edit that compiles to identical bytecode leaves even the classes layer cached.
-(Gradle builds reproducible jars by default these days, which reduces that problem.
+(Gradle builds reproducible jars by default since 9.0, which reduces that problem.
 Maven's jar plugin does not, unless `project.build.outputTimestamp` says so, which makes loose classes matter more in a Maven build.)
 In an application of your own, spider-silk's jars belong to the external tier, since they change on a version bump and not on your edits.
 The spider-silk tier then disappears: it exists here only because the framework builds alongside the example.

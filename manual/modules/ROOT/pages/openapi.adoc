@@ -32,7 +32,7 @@ app.get("/openapi.json", req -> {
 ----
 
 The title and version are arguments because OpenAPI requires both under `info`, and a default for either would have this module name the application's API for it.
-`document` returns a `JsonValue`, so it composes with everything else in xref:json.adoc[the JSON API].
+`document` returns a `JsonValue`, the tree of xref:json.adoc[the JSON API], so `WebResponse.json` sends it and anything else that takes a tree takes it too.
 Writing it to a file at build time is the same call.
 
 The handler reads `app.routes()` per request, so it lists whatever was registered, including routes added after this line.
