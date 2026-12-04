@@ -52,6 +52,7 @@ Every rename is a compile error whose fix is the new name, and no deprecated ali
   Every generated codec gains `writeMembers(value, out)`, which a parent type's codec calls.
 - `silk-json-processor`: a generic type can be bound.
   It has no `CODEC` constant, `<Type>Json.of(...)` takes a codec for each type variable, and a property that names the type arguments has the codec built where it is used.
+  A type argument annotated `@Nullable`, as in `Page<@Nullable String>`, reads back the null its codec writes, as a collection's `@Nullable` element does.
 - `silk-json-processor`: `@JsonbTypeAdapter` on a type converts the whole value wherever the type is used, and lets an interface or an abstract class be bound.
 - `silk-json`: `JsonInput.peekOneOf(key, names)` answers which of the names the next object holds under a key, and leaves the input before the object.
 - `silk-json-jsonp`: `JsonpCodecs.generator(out)` is a `JsonGenerator` of the next value in a `JsonOutput`, and `JsonpCodecs.parser(in)` a `JsonParser` of the next value in a `JsonInput`.

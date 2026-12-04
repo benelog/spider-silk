@@ -766,6 +766,27 @@ class JsonProcessorTest {
                 """, "The type variable X cannot be bound");
     }
 
+    /** A {@code @Nullable} type argument reads back the nulls the generic type's codec writes for it, as a collection's element does. */
+    @Test
+    void aNullableTypeArgumentReadsNull() throws Exception {
+        Compilation.Result result = compile(Map.of(
+                "example.Tag", "package example;" + IMPORTS + "@JsonBound public record Tag(String label) { }",
+                "example.Page", "package example;" + IMPORTS + "@JsonBound public record Page<T>(List<T> items, Map<String, T> byName) { }",
+                "example.Holder", "package example;" + IMPORTS + """
+                        @JsonBound
+                        public record Holder(Page<@Nullable String> text, Page<@Nullable Tag> tags, Page<String> strict) {
+                        }
+                        """));
+        JsonCodec<Object> holder = codec(result, "example.HolderJson");
+
+        String document = "{\"text\":{\"items\":[\"a\",null],\"byName\":{\"k\":null}},"
+                + "\"tags\":{\"items\":[null,{\"label\":\"b\"}],\"byName\":{}},"
+                + "\"strict\":{\"items\":[\"c\"],\"byName\":{}}}";
+        assertThat(holder.toJson(holder.fromJson(document))).isEqualTo(document);
+        assertThatThrownBy(() -> holder.fromJson(document.replace("[\"c\"]", "[null]")))
+                .isInstanceOf(JsonException.class).hasMessageContaining("Not a JSON string");
+    }
+
     /** An adapter on the type converts the whole value, wherever the type is used, and an interface can then be bound. */
     @Test
     void anAdapterOnATypeConvertsItWhole() throws Exception {

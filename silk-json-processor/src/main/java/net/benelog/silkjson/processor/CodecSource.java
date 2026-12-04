@@ -1156,16 +1156,28 @@ final class CodecSource {
         return codec + ".of(" + arguments + ")";
     }
 
-    /** The codec a type argument of a generic type takes: a variable's own, a bound type's, or a helper for any other type. */
+    /**
+     * The codec a type argument of a generic type takes: a variable's own, a
+     * bound type's, or a helper for any other type. An argument annotated
+     * {@code @Nullable} takes a helper that writes and reads null, as a
+     * collection's {@code @Nullable} element does.
+     */
     private String argumentCodec(TypeMirror argument) {
         if (argument.getKind() == TypeKind.TYPEVAR) {
             return "$" + TypeNames.variable((TypeVariable) argument);
         }
-        if (argument.getKind() == TypeKind.DECLARED && Annotations.has(((DeclaredType) argument).asElement(), Annotations.JSON_BOUND)) {
+        boolean nullable = Annotations.isNullable(List.of(), argument);
+        if (!nullable && argument.getKind() == TypeKind.DECLARED
+                && Annotations.has(((DeclaredType) argument).asElement(), Annotations.JSON_BOUND)) {
             return boundCodec((DeclaredType) argument);
         }
         String written = writeValue(argument, "$element", null, 3);
         String read = readValue(argument, null);
+        if (nullable) {
+            written = "if ($element == null) {\n                $out.nullValue();\n            } else {\n                "
+                    + written + "\n            }";
+            read = "$in.readNull() ? null : " + read;
+        }
         String helper = "codec_" + ++helperCount;
         String name = TypeNames.of(argument);
         helpers.append(helper()).append(JSON).append("JsonCodec<").append(name).append("> ").append(helper).append("() {\n");

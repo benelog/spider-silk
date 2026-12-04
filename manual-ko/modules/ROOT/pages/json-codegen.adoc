@@ -154,6 +154,7 @@ static final JsonCodec<Page<Deck>> DECK_PAGE = PageJson.of(DeckJson.CODEC);
 
 ``Page<Deck> decks``처럼 타입 인자를 지명한 프로퍼티에는 상수가 필요 없다.
 그 코덱은 값을 읽거나 쓰는 자리에서 만들어지며, 인자는 ``Page<String>``이나 ``Page<List<Deck>>``처럼 코덱이 아는 어떤 타입이든 된다.
+``Page<@Nullable String>``처럼 ``@Nullable``을 붙인 인자는 컬렉션의 ``@Nullable`` 원소처럼 null을 쓰고 읽는다.
 상수는 두 코덱의 정적 초기화를 묶어 두 스레드가 서로의 초기화를 기다리는 교착 상태를 만들 수 있으므로, 생성된 코드는 이를 상수에 두지 않는다.
 ``Node<T>`` 안의 ``Node<T> next``처럼 자신의 인자로 자신을 가리키는 타입은 자신이 들어 있는 코덱을 그대로 쓴다.
 타입 변수의 경계는 코덱에도 그대로 붙는다.

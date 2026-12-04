@@ -154,6 +154,7 @@ static final JsonCodec<Page<Deck>> DECK_PAGE = PageJson.of(DeckJson.CODEC);
 
 A property that names the type arguments, such as `Page<Deck> decks`, needs no constant.
 Its codec is built where the value is read or written, and an argument can be any type the codec knows, such as `Page<String>` or `Page<List<Deck>>`.
+An argument annotated `@Nullable`, as in `Page<@Nullable String>`, writes and reads null, as a collection's `@Nullable` element does.
 The generated code does not keep it in a constant, since a constant would tie the static initialization of two codecs together, and two threads could deadlock, each waiting on the other's initialization.
 A type that refers to itself with its own arguments, such as `Node<T> next` in `Node<T>`, uses the codec it is in.
 The bounds of a type variable are repeated on the codec.
