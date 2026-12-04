@@ -62,7 +62,18 @@ JSON-B API의 일부는 시그니처나 기본 동작 자체가 리플렉션을 
 - **`silk-json-jsonb`**: `Jsonb` 파사드인 `SilkJsonb`, `@JsonbTypeSerializer`와 `@JsonbTypeDeserializer`를 실행하는 `JsonbCodecs`가 있다.
 - **`JsonInput.peekOneOf`**: 판별 키를 찾고 입력을 객체 앞으로 되돌리므로, 하위 타입의 codec은 그대로 객체를 읽는다.
 - **Yasson과 다른 점**: 하위 타입 자신의 codec은 키를 쓰지 않는다.
-  기본 로캘은 JVM의 것이 아니라 `Locale.ROOT`이고, 형식 있는 숫자는 문자열 전체가 숫자여야 읽힌다.
+  숫자의 기본 로캘은 JVM의 것이 아니라 `Locale.ROOT`이고, 형식 있는 숫자는 문자열 전체가 숫자여야 읽힌다.
+  로캘 없는 날짜 패턴은 Yasson처럼 JVM의 기본 로캘을 따른다.
+- **네이티브 이미지**: 2026-12-05에 GraalVM CE 25.2.4로 확인했다.
+  확인 프로그램은 `silk-json-jsonb/native-check/build.sh`이며, 로캘을 넣은 이미지의 출력이 JVM과 다르면 실패한다.
+  `@JsonbNumberFormat`, `TIME_IN_MILLIS`, `@JsonbTypeInfo`, 제네릭 타입과 타입 인자마다 생성되는 `JsonCodec.of` 람다, `SilkJsonb`, `JsonbCodecs`가 부르는 `@JsonbTypeSerializer`와 `@JsonbTypeDeserializer`가 설정 없이 동작한다.
+  빌드가 이름 붙은 로캘을 `-H:IncludeLocales=de-DE,fr-FR`처럼 넣으면, 출력은 JVM과 바이트 단위로 같다.
+  넣지 않은 로캘은 오류도 경고도 없이 `Locale.ROOT`의 데이터로 대체된다.
+  그러면 `de-DE`의 `#,##0.00`은 `1.234.567,89` 대신 `1,234,567.89`를 쓰고, JVM이 쓴 `1.234.567,89`는 읽지 못한다.
+  `@JsonbDateFormat`의 `MMMM`도 `Dezember` 대신 `Dec`가 된다.
+  `DecimalFormatSymbols.getLocale()`은 대체된 뒤에도 `de_DE`를 돌려주고, 로캘이 이미지에 없음은 `getAvailableLocales()`에만 드러난다.
+  같은 확인에서 `Page<@Nullable String>`의 codec이 쓴 null 원소를 다시 읽지 못하는 것을 찾았다.
+  JVM에서도 같았고, 타입 인자의 `@Nullable`을 그 인자의 codec에 반영해 고쳤다.
 - **남은 것**: `DeserializationContext`는 enum과 바운드 타입을 받지 않는다.
   생성 codec은 enum 상수 표를 갖지만 컨텍스트는 `Class`만 받으므로, 찾으려면 리플렉션이나 레지스트리가 필요하다.
 

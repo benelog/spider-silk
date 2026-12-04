@@ -83,10 +83,12 @@ xref:gradle-plugin.adoc#json[Gradle 플러그인]은 ``spiderSilk { json() }``�
 | `@JsonbDateFormat("pattern", locale = "...")`
 | 패키지나 타입 전체, 또는 프로퍼티 하나에서 ``java.time`` 값을 ISO-8601 텍스트 대신 그 패턴으로 포맷하고 파싱한다.
 패턴은 컬렉션의 원소, 맵의 값, ``Optional``의 값에도 적용된다.
+로캘이 없으면 패턴은 ``DateTimeFormatter.ofPattern``처럼 JVM의 기본 로캘을 따르므로, 애너테이션이 로캘을 지정하기 전까지 월과 요일의 이름은 머신에 따라 바뀐다.
 ``Instant``는 UTC로 포맷된다.
 ``JsonbDateFormat.TIME_IN_MILLIS``는 에포크 이후의 밀리초를 JSON 숫자로 쓰고 읽는다.
 이것은 `Instant`, `ZonedDateTime`, `OffsetDateTime`, `LocalDateTime`, ``LocalDate``를 받으며, 그 밖의 타입은 컴파일 에러다.
 이렇게 읽은 값은 UTC에 있고, ``LocalDateTime``과 ``LocalDate``는 UTC 기준으로 다룬다.
+네이티브 이미지는 빌드가 포함한 로캘만 가지며, 빌드가 빠뜨린 로캘에서는 월과 요일을 ``Locale.ROOT``의 말로, 예컨대 ``Dezember``를 ``Dec``로 쓴다.
 
 | `@JsonbNumberFormat("pattern", locale = "...")`
 | 패키지나 타입 전체, 또는 프로퍼티 하나에서 숫자를 그 ``DecimalFormat`` 패턴의 문자열로 쓰고 읽는다.
@@ -94,7 +96,8 @@ xref:gradle-plugin.adoc#json[Gradle 플러그인]은 ``spiderSilk { json() }``�
 JDK가 거부하는 패턴은 컴파일 에러이며, 빈 패턴은 숫자를 그대로 둔다.
 로캘이 없으면 기호는 ``Locale.ROOT``의 것이므로, 와이어 형식은 JVM의 기본 로캘에 따라 바뀌지 않는다.
 문자열은 통째로 읽으며, 패턴의 숫자가 아닌 문자열, 정수 타입에 온 소수, 범위를 벗어난 숫자는 ``JsonException``이다.
-네이티브 이미지는 빌드가 ``-H:IncludeLocales``로 포함한 로캘만 가진다.
+네이티브 이미지는 빌드가 ``-H:IncludeLocales=de-DE``나 ``-H:+IncludeAllLocales``로 포함한 로캘만 가진다.
+빌드가 빠뜨린 로캘은 오류 없이 ``Locale.ROOT``의 기호로 대체되므로, JVM이 ``1.234.567,89``로 쓰는 값을 이미지는 ``1,234,567.89``로 쓰고, JVM이 쓴 문서를 거부한다.
 
 | `@JsonbTypeAdapter(MyAdapter.class)`
 | 프로퍼티나 타입에서, ``new``로 만든 ``JsonbAdapter<Original, Adapted>``를 통해 값을 변환한다.

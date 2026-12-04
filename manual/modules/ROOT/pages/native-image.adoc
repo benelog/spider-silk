@@ -56,8 +56,9 @@ graalvmNative {
 }
 ----
 +
-The xref:gradle-plugin.adoc[spider-silk plugin] supplies the rest of the block: `--no-fallback`, the mostly-static `--static-nolibc` the container section below relies on, and the metadata repository.
-By hand, that is `buildArgs.add('--no-fallback')`, `buildArgs.add('--static-nolibc')`, and `metadataRepository { enabled = true }` under the `org.graalvm.buildtools.native` plugin.
+The xref:gradle-plugin.adoc[spider-silk plugin] supplies the rest of the block: the mostly-static `--static-nolibc` the container section below relies on, and the metadata repository.
+By hand, that is `buildArgs.add('--static-nolibc')` and `metadataRepository { enabled = true }` under the `org.graalvm.buildtools.native` plugin.
+A named locale reaches the binary only through `buildArgs.add('-H:IncludeLocales=de-DE')` or `-H:+IncludeAllLocales`, as xref:json-codegen.adoc[Generated JSON Codecs] describes for the formats that name one.
 
 == Build and run
 
@@ -71,7 +72,8 @@ example-flashcard/build/native/nativeCompile/flashcard
 Built with GraalVM CE 25, the binary comes out at 65MiB and logs its startup line roughly 55ms after the process launches, against roughly 1.2s for the same app on a JVM.
 Everything the example does runs in the binary with no reflection config written by hand: routing, jte templates, static files, sessions and flash, the JSON API, the OpenAPI export, and H2 over spring-jdbc with transactions.
 Every reflection config entry in the image is generated, by the jte plugin for the template classes and by the build itself for the domain package, and not one of them names a framework class.
-`--no-fallback` guarantees that the binary runs without a JVM: it fails the build rather than quietly emitting a binary that still needs one.
+The binary runs without a JVM, since the `native-image` of GraalVM 25 never emits a fallback image that still needs one.
+Its `--no-fallback` option is deprecated and has no effect, so the build does not pass it.
 
 Only the `--dev` template mode stays on the JVM, since hot-reloading a template means compiling it at runtime.
 
@@ -172,8 +174,9 @@ The example was built and exercised both ways on one machine, through every repo
 The comparison was measured on an earlier version of the example, so both sizes are below the current binary's 65MiB.
 The reflection metadata is baked in when the image is built, so boot pays nothing.
 The costs are the speed of each request and the time at which a mistake fails.
-Reflective mapping is slower per row at request time, and, above all, a missing entry fails at runtime rather than at build time.
-A record added without a config entry is not a compile error, and `--no-fallback` cannot catch it: the build succeeds, and the first query against that record answers 500 in production.
+Reflective mapping does more work per row at request time, which the comparison above did not measure.
+Above all, a missing entry fails at runtime rather than at build time.
+A record added without a config entry is not a compile error, and `native-image` cannot catch it either: the build succeeds, and the first query against that record answers 500 in production.
 The tracing agent (`-agentlib:native-image-agent=config-output-dir=...`) can write the config from a JVM run that clicks through the app, but it also records everything else that run touched.
 
 === Deriving the config from a package

@@ -155,16 +155,14 @@
         </plugin>
 
         <!-- Declaring native-maven-plugin opts in to the GraalVM binary.
-             No fallback: a fallback image is a JVM carrying the reflection
-             the framework exists to avoid. The metadata repository supplies
-             reachability metadata for libraries like H2. -->
+             The metadata repository supplies reachability metadata for
+             libraries like H2. -->
         <plugin>
           <groupId>org.graalvm.buildtools</groupId>
           <artifactId>native-maven-plugin</artifactId>
           <version>${native-buildtools.version}</version>
           <configuration>
             <imageName>${spider-silk.native.image-name}</imageName>
-            <fallback>false</fallback>
             <buildArgs>
               <!-- Mostly static: everything but glibc links in, so the binary
                    needs nothing from the distroless/base image beyond glibc —

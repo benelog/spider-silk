@@ -45,8 +45,7 @@ pluginManagement {
 
 * Jib은 `eclipse-temurin:25-jre` 위에 빌드하고 포트 8080을 노출하며, xref:deployment.adoc[배포]가 설명하는 방식으로 레이어를 나눈다.
 * ``targetCompatibility``가 ``options.release``에서 도출되므로, Jib은 툴체인의 버전 대신 release를 읽고 JRE 베이스를 받아들인다.
-* 네이티브 바이너리는 ``--no-fallback``으로 빌드하는데, 폴백 이미지란 프레임워크가 피하려는 리플렉션을 그대로 실은 JVM이기 때문이다.
-  또한 대부분 정적으로(`--static-nolibc`) 빌드하므로, 아래의 `distroless/base` 컨테이너는 glibc 외에는 아무것도 제공할 필요가 없다.
+* 네이티브 바이너리는 대부분 정적으로(`--static-nolibc`) 빌드하므로, 아래의 `distroless/base` 컨테이너는 glibc 외에는 아무것도 제공할 필요가 없다.
   H2 같은 라이브러리를 위해 GraalVM의 도달 가능성 메타데이터 저장소가 활성화된다.
 * `resolveDependencies` 태스크는 xref:deployment.adoc#dockerfile[Dockerfile]의 의존성 캐시 레이어를 위해 외부 런타임 jar만을 내려받는다.
 * ``-Pnative``는 `jib`, `jibBuildTar`, ``jibDockerBuild``의 목표를 GraalVM 바이너리로 돌린다: JRE 대신 `distroless/base` 이미지, JVM 이미지를 덮어쓰지 않도록 설정된 이미지 이름에 태그가 없을 때 덧붙는 `:native`, 그리고 ``nativeCompile``에 대한 태스크 의존성 연결이다.

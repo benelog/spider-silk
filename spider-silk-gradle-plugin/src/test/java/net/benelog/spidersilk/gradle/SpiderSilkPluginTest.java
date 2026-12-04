@@ -76,7 +76,8 @@ class SpiderSilkPluginTest {
         assertThat(output).contains("to=ghcr.io/example/scratch");
         assertThat(output).contains("ports=[8080]");
         assertThat(output).contains("metadataRepository=true");
-        assertThat(output).contains("--no-fallback");
+        // GraalVM 25 builds no fallback image and warns that the option has no effect.
+        assertThat(output).doesNotContain("--no-fallback");
         assertThat(output).contains("--static-nolibc");
         assertThat(output).contains("targetCompatibility=25");
         assertThat(output).contains("jibDependsOnNativeCompile=false");

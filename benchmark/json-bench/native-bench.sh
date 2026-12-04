@@ -18,6 +18,6 @@ rm -rf "$config"
 # so the image does not build without the whole package there. Built that way,
 # fastjson2 keeps the build JVM's byte-array offset for its Unsafe reads, which
 # is not the image's, and NativeBench finds it misreading and leaves it out.
-"$GRAALVM_HOME/bin/native-image" --no-fallback -H:ConfigurationFileDirectories="$config" \
+"$GRAALVM_HOME/bin/native-image" -H:ConfigurationFileDirectories="$config" \
     --initialize-at-build-time=com.alibaba.fastjson2 \
     -cp "$cp" benchmark.json.NativeBench -o json-bench/build/native-bench

@@ -84,7 +84,7 @@ Each module's classes live in a subpackage of the core root: `net.benelog.spider
 
 ## The Gradle plugin (packaging conventions)
 
-The `net.benelog.spidersilk` plugin carries the packaging block an application would otherwise restate: it applies `application`, Jib, and the GraalVM native plugin, with Jib on `eclipse-temurin:25-jre` exposing port 8080 and the native binary built `--no-fallback --static-nolibc`.
+The `net.benelog.spidersilk` plugin carries the packaging block an application would otherwise restate: it applies `application`, Jib, and the GraalVM native plugin, with Jib on `eclipse-temurin:25-jre` exposing port 8080 and the native binary built `--static-nolibc`.
 
 ```groovy
 plugins {

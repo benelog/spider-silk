@@ -1705,7 +1705,8 @@ The processor reads more of the annotations, and `silk-json-jsonb` holds what ru
   - It costs a few allocations per use, and an application that minds keeps one in a constant.
 - **Numbers and times follow Yasson on the wire, and differ where a server's setting would leak in.**
   - `@JsonbNumberFormat` is a string, and `TIME_IN_MILLIS` a number, as Yasson writes them.
-  - The default locale is `Locale.ROOT`, not the JVM's, so a wire format does not change with the machine.
+  - A number's default locale is `Locale.ROOT`, not the JVM's, so its wire format does not change with the machine.
+  - A date pattern with no locale takes the JVM's default locale, as `DateTimeFormatter.ofPattern` and Yasson do, so a month or a day name in it changes with the machine until the annotation names a locale.
   - A number in a format is read whole and exactly, where Yasson's `parse` stops at the first character it cannot read.
 - **A serializer's parser reads a copy of the value's bytes.**
   - The input then moves past the value however little of it the deserializer reads.

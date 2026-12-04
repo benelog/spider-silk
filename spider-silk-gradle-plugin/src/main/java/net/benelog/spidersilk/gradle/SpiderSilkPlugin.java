@@ -22,8 +22,7 @@ import java.util.Map;
  * <p>Applying the plugin applies {@code application}, Jib, and the GraalVM
  * native-image plugin, and sets the conventions the manual's Deployment
  * chapter walks through: a JRE 25 base image, port 8080, the reachability
- * metadata repository, {@code --no-fallback} (a fallback image would reintroduce
- * the reflection the framework exists to avoid), and a {@code resolveDependencies}
+ * metadata repository, a mostly static binary, and a {@code resolveDependencies}
  * task for a Dockerfile's dependency-cache layer. {@code -Pnative} re-aims the
  * same Jib tasks at the native binary. The defaults stay overridable through
  * the plugins' own DSLs, which run after them; the {@code targetCompatibility}
@@ -54,7 +53,6 @@ public class SpiderSilkPlugin implements Plugin<Project> {
                 .getEnabled().set(true);
         graalvm.getBinaries().configureEach(binary -> {
             if (binary.getName().equals("main")) {
-                binary.getBuildArgs().add("--no-fallback");
                 // Mostly static: everything but glibc links in, so the binary
                 // needs nothing from the distroless/base image beyond glibc —
                 // dynamically linked, it would die on the libz that image lacks.

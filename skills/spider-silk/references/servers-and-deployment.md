@@ -136,7 +136,7 @@ The framework repo's `example-flashcard/Dockerfile` is a worked example.
 
 ## GraalVM native image
 
-The Gradle plugin and Maven parent configure the native build: `--no-fallback`, mostly static (`--static-nolibc`), reachability metadata on, so the binary runs on `distroless/base`.
+The Gradle plugin and Maven parent configure the native build: mostly static (`--static-nolibc`), reachability metadata on, so the binary runs on `distroless/base`.
 
 ```bash
 gradle nativeCompile                # the binary

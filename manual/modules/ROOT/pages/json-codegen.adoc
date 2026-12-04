@@ -83,10 +83,12 @@ The creator is not private, since the codec calls it.
 | `@JsonbDateFormat("pattern", locale = "...")`
 | Formats and parses a `java.time` value with that pattern instead of its ISO-8601 text, on the package, on the type, or on one property.
 The pattern applies to the elements of a collection, the values of a map, and the value of an `Optional` too.
+Without a locale the pattern takes the JVM's default locale, as `DateTimeFormatter.ofPattern` does, so a month or a day name changes with the machine until the annotation names a locale.
 An `Instant` is formatted in UTC.
 `JsonbDateFormat.TIME_IN_MILLIS` writes and reads a JSON number of milliseconds since the epoch.
 It takes an `Instant`, a `ZonedDateTime`, an `OffsetDateTime`, a `LocalDateTime`, or a `LocalDate`, and any other type is a compile error.
 A value read this way is in UTC, and a `LocalDateTime` or a `LocalDate` stands in UTC.
+A native image holds a named locale only when its build includes it, and a locale the build leaves out names months and days in `Locale.ROOT`'s words, `Dec` for `Dezember`.
 
 | `@JsonbNumberFormat("pattern", locale = "...")`
 | Writes and reads a number as a string in that `DecimalFormat` pattern, on the package, on the type, or on one property.
@@ -94,7 +96,8 @@ The pattern applies to the elements of a collection, the values of a map, and th
 A pattern the JDK refuses is a compile error, and an empty pattern leaves the number plain.
 Without a locale the symbols are `Locale.ROOT`'s, so the wire format does not change with the JVM's default locale.
 The string is read whole, and a string that is not the number in the pattern, a fraction for an integer type, or a number out of range is a `JsonException`.
-A native image holds a named locale only when its build includes it, with `-H:IncludeLocales`.
+A native image holds a named locale only when its build includes it, with `-H:IncludeLocales=de-DE` or `-H:+IncludeAllLocales`.
+A locale the build leaves out falls back to `Locale.ROOT`'s symbols with no error, so the image writes `1,234,567.89` where the JVM writes `1.234.567,89`, and refuses the JVM's documents.
 
 | `@JsonbTypeAdapter(MyAdapter.class)`
 | Converts the value through a `JsonbAdapter<Original, Adapted>`, created with `new`, on a property or on the type.

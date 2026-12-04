@@ -1,0 +1,21 @@
+// Init script for build.sh: registers nativeCheckClasspath on :silk-json-jsonb,
+// which builds the silk-json jars and prints the two paths the check compiles
+// with, so no jar or version is written down in build.sh.
+gradle.beforeProject { p ->
+    if (p.path != ':silk-json-jsonb') {
+        return
+    }
+    p.afterEvaluate {
+        // The module's own jar, then what it runs with.
+        def runtime = p.files(p.tasks.named('jar')) + p.configurations.runtimeClasspath
+        def processor = p.configurations.testAnnotationProcessor
+        p.tasks.register('nativeCheckClasspath') {
+            inputs.files(runtime)
+            inputs.files(processor)
+            doLast {
+                println 'classpath=' + runtime.asPath
+                println 'processorpath=' + processor.asPath
+            }
+        }
+    }
+}

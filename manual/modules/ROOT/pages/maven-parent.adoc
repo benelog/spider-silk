@@ -68,7 +68,7 @@ The declared plugins inherit the conventions the Gradle plugin sets:
 * `maven.compiler.release` is set to 25, which doubles as where Jib reads the Java version it checks against the base image.
   The `targetCompatibility` mismatch that the Gradle plugin works around therefore does not arise in Maven.
 * jte precompiles every template under `src/main/resources/jte` at build time, native-image resources included, exactly as xref:templates.adoc#production[Templates] describes.
-* The native binary builds with `<fallback>false</fallback>`, mostly static (`--static-nolibc`, so the `distroless/base` container has to supply nothing but glibc), and the reachability metadata repository enabled.
+* The native binary builds mostly static (`--static-nolibc`, so the `distroless/base` container has to supply nothing but glibc), and the reachability metadata repository enabled.
   It is named `${spider-silk.native.image-name}`, which defaults to the artifactId.
 
 [#json]
