@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
@@ -510,9 +512,10 @@ class JettyServerTest {
         }
 
         // Jetty takes 200,000 bytes of form, and names no size refusal the servlet API defines.
-        assertThat(form("/param", "a=" + "x".repeat(300_000)).statusCode())
+        // Jetty refuses on the declared length once the first byte of the body arrives.
+        assertThat(statusLineOfPartialPost("/param", "application/x-www-form-urlencoded", 300_002, "a"))
                 .as("a form body over the container's limit")
-                .isEqualTo(400);
+                .startsWith("HTTP/1.1 400");
     }
 
     private HttpResponse<String> form(String path, String body) throws Exception {
@@ -520,6 +523,25 @@ class JettyServerTest {
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build());
+    }
+
+    /**
+     * Declares a body of {@code contentLength} bytes, sends only the start of
+     * it, and returns the status line. A server that refuses a body for its
+     * size closes the connection without reading the rest, and a client still
+     * writing then fails with a broken pipe before it reads the answer.
+     */
+    private String statusLineOfPartialPost(String path, String contentType, int contentLength, String start)
+            throws IOException {
+        String request = "POST " + path + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n"
+                + "Content-Type: " + contentType + "\r\nContent-Length: " + contentLength + "\r\n\r\n" + start;
+        try (Socket socket = new Socket("localhost", app.port())) {
+            socket.setSoTimeout(10_000);
+            socket.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
+            socket.getOutputStream().flush();
+            return new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII))
+                    .readLine();
+        }
     }
 
     /**

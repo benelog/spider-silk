@@ -6,9 +6,11 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayInputStream;
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
@@ -803,9 +805,9 @@ class UndertowServerTest {
         }
 
         // A form body is held to 2MB, Tomcat's maxPostSize, and Undertow refuses a larger one before the app runs.
-        assertThat(form("/param", "a=" + "x".repeat(3_000_000)).statusCode())
+        assertThat(statusLineOfUnsentPost("/param", "application/x-www-form-urlencoded", 3_000_002))
                 .as("a form body over the container's limit")
-                .isEqualTo(413);
+                .startsWith("HTTP/1.1 413");
     }
 
     private HttpResponse<String> form(String path, String body) throws Exception {
@@ -813,6 +815,33 @@ class UndertowServerTest {
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build());
+    }
+
+    /**
+     * Declares a body of {@code contentLength} bytes, sends none of it, and
+     * returns the status line. Undertow refuses a body for its size on the
+     * declared length and closes the connection, and a client still writing
+     * then fails with a broken pipe before it reads the answer.
+     */
+    private String statusLineOfUnsentPost(String path, String contentType, int contentLength) throws IOException {
+        String request = "POST " + path + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n"
+                + "Content-Type: " + contentType + "\r\nContent-Length: " + contentLength + "\r\n\r\n";
+        try (Socket socket = new Socket("localhost", app.port())) {
+            socket.setSoTimeout(10_000);
+            socket.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
+            socket.getOutputStream().flush();
+            return new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII))
+                    .readLine();
+        }
+    }
+
+    /** {@link #statusLineOfUnsentPost} with the length {@link #uploadOf} would send for these sizes. */
+    private String statusLineOfUnsentUpload(String path, int... sizes) throws IOException {
+        int length = "--spidersilkboundary--\r\n".length();
+        for (int size : sizes) {
+            length += UPLOAD_PART_HEAD.length() + size + "\r\n".length();
+        }
+        return statusLineOfUnsentPost(path, "multipart/form-data; boundary=spidersilkboundary", length);
     }
 
     /**
@@ -1471,13 +1500,13 @@ class UndertowServerTest {
 
         assertThat(uploadOf("/file", tenMegabytes - 1024).body()).isEqualTo((tenMegabytes - 1024) + " bytes");
         for (String path : List.of("/file", "/fileOrNull", "/files", "/param", "/params", "/formParam")) {
-            assertThat(uploadOf(path, tenMegabytes + 1).statusCode())
+            assertThat(statusLineOfUnsentUpload(path, tenMegabytes + 1))
                     .as("a file one byte over the default, through " + path)
-                    .isEqualTo(413);
+                    .startsWith("HTTP/1.1 413");
         }
-        assertThat(uploadOf("/files", tenMegabytes / 2, tenMegabytes / 2).statusCode())
+        assertThat(statusLineOfUnsentUpload("/files", tenMegabytes / 2, tenMegabytes / 2))
                 .as("two files each under the default whose request is over it")
-                .isEqualTo(413);
+                .startsWith("HTTP/1.1 413");
     }
 
     private static final String UPLOAD_PART_HEAD = """
