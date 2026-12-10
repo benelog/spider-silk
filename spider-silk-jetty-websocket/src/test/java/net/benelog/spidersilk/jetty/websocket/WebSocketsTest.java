@@ -108,6 +108,35 @@ class WebSocketsTest {
         });
     }
 
+    /** The wiring the manual shows: the mapping inside the server factory, started by app.start(0). */
+    @Test
+    void theMappingRidesOnTheServerFactory() throws Exception {
+        App app = new App()
+                .get("/", req -> WebResponse.text("hi"))
+                .server((a, port) -> new JettyServer(a, port)
+                        .shutdownHook(false)
+                        .customizeServer(new WebSockets()
+                                .at("/echo", (request, response) -> new EchoSocket())))
+                .start(0);
+        try {
+            assertThat(app.port()).isPositive();
+            HttpResponse<String> page = HttpClient.newHttpClient().send(
+                    HttpRequest.newBuilder(URI.create("http://localhost:" + app.port() + "/")).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(page.body()).isEqualTo("hi");
+
+            Collector collector = new Collector();
+            HttpClient.newHttpClient().newWebSocketBuilder()
+                    .buildAsync(URI.create("ws://localhost:" + app.port() + "/echo"), collector)
+                    .join()
+                    .sendText("hello", true)
+                    .join();
+            assertThat(collector.await(1)).isEqualTo(List.of("hello"));
+        } finally {
+            app.stop();
+        }
+    }
+
     /** The other half of the argument that keeps WebSocket out of core. */
     @Test
     void neitherAFilterNorTheRequestLoggerSeesTheUpgrade() {
@@ -251,7 +280,7 @@ class WebSocketsTest {
                 });
 
         App app = new App();
-        JettyServer server = new JettyServer(app).port(0).shutdownHook(false)
+        JettyServer server = new JettyServer(app, 0).shutdownHook(false)
                 .customizeServer(sockets);
         server.start();
         try {
@@ -335,7 +364,7 @@ class WebSocketsTest {
     }
 
     private static void run(App app, WebSockets sockets, Consumer<JettyServer> body) {
-        JettyServer server = new JettyServer(app).port(0).shutdownHook(false)
+        JettyServer server = new JettyServer(app, 0).shutdownHook(false)
                 .customizeServer(sockets);
         server.start();
         try {

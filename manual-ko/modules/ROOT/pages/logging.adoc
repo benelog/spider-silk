@@ -253,7 +253,7 @@ dependencies {
 SLF4JBridgeHandler.removeHandlersForRootLogger();
 SLF4JBridgeHandler.install();
 
-app.server((a, port) -> new TomcatServer(a).port(port))
+app.server(TomcatServer::new)
    .start(8080);
 ----
 

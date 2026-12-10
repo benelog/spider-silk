@@ -28,7 +28,7 @@ Tomcat 11.0.x is one level above, at Servlet 6.1.
 ----
 new App()
         .get("/hello/{name}", req -> WebResponse.text("Hello " + req.pathParam("name")))
-        .server((app, port) -> new UndertowServer(app).port(port))
+        .server(UndertowServer::new)
         .start(8080);
 ----
 
@@ -36,8 +36,7 @@ The `UndertowServer` surface mirrors `JettyServer` and `TomcatServer`:
 
 [source,java]
 ----
-new UndertowServer(app)
-        .port(8443)
+new UndertowServer(app, 8443)
         .host("127.0.0.1")
         .contextPath("/app")
         .executor(Executors.newVirtualThreadPerTaskExecutor())

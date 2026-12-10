@@ -94,8 +94,10 @@ What each thing *does* is the [manual](https://spider-silk.benelog.net).
 | 78 | `WebResponse.json` answers with a `Json` body, written into the thread's buffer and sent from there | ✅ shipped |
 | 79 | Java 25 is the floor | ✅ shipped |
 | 80 | `silk-json-jsonp`: JSON-P 2.1 on silk-json, a module apart from core | ✅ shipped |
+| 81 | `silk-json-jsonb`: every part of JSON-B that needs no reflection, and the rest left out | ✅ shipped |
+| 83 | Each server takes the port in its constructor, so a factory cannot drop it | ✅ shipped |
 
-Eighty-two of the eighty-three shipped.
+Eighty-four of the eighty-five shipped.
 The exception, 15b, is a decision rather than a gap.
 "WebSocket / SSE" split into 15a–15c because SSE is HTTP and rides through `AppServlet`, while WebSocket is a protocol upgrade that does not.
 
@@ -1716,6 +1718,24 @@ Rejected: a reflection fallback in an opt-in module, Micronaut's way, which make
 Rejected: `Jsonb` looking up a generated class by name, which is `Class.forName` behind a convention.
 Rejected: `@JsonbTypeInfo` reading the object into a tree first, Yasson's way, which costs an allocation per member to find one key.
 Rejected: a key written by the subtype's own codec, which a mixin-bound parent could not reach and which would change `<Subtype>Json.CODEC` for every other use.
+
+## 83 · The port a server factory cannot drop
+
+### 83. Each server takes the port in its constructor, as a breaking 1.2.0
+
+`JettyServer`, `TomcatServer`, and `UndertowServer` take the port in their constructor, and the `port(int)` setter goes, with no deprecated alias, for decision 59's reason.
+A factory received the port and had to pass it on by hand, and one that tuned the server and forgot `.port(port)` compiled and bound 8080 whatever `start(port)` asked for.
+
+- **The constructor is the factory's signature.**
+  `(App, int)` matches `WebServerFactory.create`, so `TomcatServer::new` is a whole factory, and the default is `JettyServer::new`.
+  A tuned factory is `(a, port) -> new JettyServer(a, port).sessions(false)`, with the port in the one call that cannot be left out.
+- **`WebServerFactory` keeps its `(App, int)` shape.**
+  A custom `WebServer` with the same constructor is named the same way.
+- **One default port, on `App`.**
+  Only `app.start()` still needs a default, and it applies to whichever server the factory builds, so `App.DEFAULT_PORT` replaces the three per-server constants that nothing read any more.
+- `port()` still answers the port actually bound, which is how `start(0)` is read back.
+
+Rejected: keeping `port(int)` as a deprecated alias, and keeping `JettyServer.DEFAULT_PORT` as the default for every server.
 
 ## Rejected — decisions, with the reason
 

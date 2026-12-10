@@ -1,13 +1,12 @@
 = The Server
 :navtitle: The Server
 
-`JettyServer` has a method for each setting an application usually tunes.
+`JettyServer` takes the application and the port in its constructor, and has a method for each setting an application usually tunes.
 Customizers reach every other setting, running against the real Jetty objects just before startup:
 
 [source,java]
 ----
-new JettyServer(app)
-        .port(8443)
+new JettyServer(app, 8443)
         .host("127.0.0.1")
         .contextPath("/app")
         .sessions(false)
@@ -33,7 +32,7 @@ Platform threads keep running the selectors, and the handlers get the virtual on
 QueuedThreadPool pool = new QueuedThreadPool();
 pool.setVirtualThreadsExecutor(VirtualThreads.getDefaultVirtualThreadsExecutor());
 
-app.server((a, port) -> new JettyServer(a).port(port).threadPool(pool))
+app.server((a, port) -> new JettyServer(a, port).threadPool(pool))
    .start(8080);
 ----
 
@@ -58,18 +57,23 @@ Replace the factory to configure the server while keeping `app.start(port)` as t
 
 [source,java]
 ----
-app.server((a, port) -> new JettyServer(a).port(port).sessions(false))
+app.server((a, port) -> new JettyServer(a, port).sessions(false))
    .start(9000);
 
-app.server((a, port) -> new TomcatServer(a).port(port)) // spider-silk-tomcat
+app.server(TomcatServer::new) // spider-silk-tomcat
    .start(9000);
 
-app.server((a, port) -> new UndertowServer(a).port(port)) // spider-silk-undertow
+app.server(UndertowServer::new) // spider-silk-undertow
    .start(9000);
 
-app.server((a, port) -> new MyOwnServer(a, port)) // implements WebServer
+app.server(MyOwnServer::new) // implements WebServer
    .start(9000);
 ----
+
+A factory receives the application and the port that `app.start(port)` was given.
+Each of the three servers takes the same two values in its constructor, so a constructor reference such as `TomcatServer::new` is a whole factory.
+A server of your own with an `(App, int)` constructor is named the same way.
+A factory that tunes the server passes the port in the same constructor call, so the server binds the port `app.start(port)` asked for.
 
 `WebServer` is four methods (`start`, `stop`, `join`, `port`), so another implementation is a small job.
 Two are written already: xref:tomcat.adoc[Tomcat] and xref:undertow.adoc[Undertow], each in a module named after the server it is tied to.
@@ -84,15 +88,15 @@ Each server has a class of its own for the header, added through one of that ser
 [source,java]
 ----
 // Jetty
-app.server((a, port) -> new JettyServer(a).port(port)
+app.server((a, port) -> new JettyServer(a, port)
         .customizeHttpConfiguration(http -> http.addCustomizer(new ForwardedRequestCustomizer())));
 
 // Tomcat
-app.server((a, port) -> new TomcatServer(a).port(port)
+app.server((a, port) -> new TomcatServer(a, port)
         .customizeTomcat(tomcat -> tomcat.getEngine().getPipeline().addValve(new RemoteIpValve())));
 
 // Undertow
-app.server((a, port) -> new UndertowServer(a).port(port)
+app.server((a, port) -> new UndertowServer(a, port)
         .customizeDeployment(info -> info.addInitialHandlerChainWrapper(ProxyPeerAddressHandler::new)));
 ----
 
@@ -191,4 +195,4 @@ Its graceful shutdown is a handler Undertow ships, `GracefulShutdownHandler`, wh
 The catch is its smaller user base: it is a WildFly component rather than a standalone product, so the operational familiarity and the tooling around it are thinner than Tomcat's.
 
 The choice is easy to reverse.
-Switching servers in either direction is the same one line at the factory.
+Switching servers in either direction is the same one line at the factory, such as `app.server(UndertowServer::new)`.

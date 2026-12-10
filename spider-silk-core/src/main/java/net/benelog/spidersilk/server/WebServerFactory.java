@@ -4,14 +4,16 @@ import net.benelog.spidersilk.App;
 
 /**
  * Creates the server that {@link App#start(int)} runs.
- * The default is {@code (app, port) -> new JettyServer(app).port(port)}.
+ * The default is {@code JettyServer::new}.
  *
- * <p>Replace it to swap the server implementation, or to keep Jetty while
- * reaching into its settings:
+ * <p>Each bundled server takes the app and the port in its constructor, so a
+ * constructor reference is a whole factory, and a factory that tunes the server
+ * cannot leave the port out:
  *
  * <pre>{@code
- * app.server((a, port) -> new JettyServer(a)
- *                 .port(port)
+ * app.server(TomcatServer::new).start(8080);
+ *
+ * app.server((a, port) -> new JettyServer(a, port)
  *                 .customizeServer(server -> server.setStopTimeout(5_000)))
  *    .start(8080);
  * }</pre>

@@ -44,8 +44,7 @@ import net.benelog.spidersilk.AppServlet;
  * Jetty objects just before startup:
  *
  * <pre>{@code
- * new JettyServer(app)
- *         .port(8443)
+ * new JettyServer(app, 8443)
  *         .host("127.0.0.1")
  *         .threadPool(new QueuedThreadPool(200, 8))
  *         .multipart(new MultipartConfigElement(tmp, 10_485_760L, 10_485_760L, 1_048_576))
@@ -58,9 +57,6 @@ import net.benelog.spidersilk.AppServlet;
  * <p>Customizers accumulate: calling one twice runs both, in registration order.
  */
 public final class JettyServer implements WebServer {
-
-    /** The port used when none is given. */
-    public static final int DEFAULT_PORT = 8080;
 
     private final App app;
     private final List<Consumer<Server>> serverCustomizers = new ArrayList<>();
@@ -96,7 +92,7 @@ public final class JettyServer implements WebServer {
 
     private static final System.Logger LOG = System.getLogger(JettyServer.class.getName());
 
-    private int port = DEFAULT_PORT;
+    private final int port;
     private @Nullable String host;
     private String contextPath = "/";
     private boolean sessions = true;
@@ -108,18 +104,20 @@ public final class JettyServer implements WebServer {
     private @Nullable Server server;
     private @Nullable ServerConnector connector;
 
-    /** A server for the app, on the defaults above until the setters say otherwise. */
-    public JettyServer(App app) {
+    /**
+     * A server for the app on the given port, on the defaults above until the
+     * setters say otherwise. The signature is a {@link WebServerFactory}'s, so
+     * {@code JettyServer::new} is a whole factory.
+     *
+     * @param app  the application to serve
+     * @param port the port to bind; 0 picks a free one, which {@link #port()} reports back
+     */
+    public JettyServer(App app, int port) {
         this.app = Objects.requireNonNull(app, "app");
+        this.port = port;
     }
 
     // ---- Settings ----
-
-    /** The port to bind. 0 picks a free one, which {@link #port()} reports back. */
-    public JettyServer port(int port) {
-        this.port = port;
-        return this;
-    }
 
     /** The interface to bind. The default, null, binds all of them. */
     public JettyServer host(@Nullable String host) {
@@ -156,7 +154,7 @@ public final class JettyServer implements WebServer {
      * <pre>{@code
      * QueuedThreadPool pool = new QueuedThreadPool();
      * pool.setVirtualThreadsExecutor(VirtualThreads.getDefaultVirtualThreadsExecutor());
-     * app.server((a, port) -> new JettyServer(a).port(port).threadPool(pool)).start(8080);
+     * app.server((a, port) -> new JettyServer(a, port).threadPool(pool)).start(8080);
      * }</pre>
      *
      * <p>A recipe rather than a method of ours: it is two lines of Jetty's own

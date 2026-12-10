@@ -196,7 +196,7 @@ Undertow의 정상 종료는 요청을 세므로, 가상 스레드 executor에�
 |===
 
 라우팅, 필터, 상태 페이지, JSON, 템플릿, 정적 파일, SSE, 멀티파트 업로드, 세션은 세 서버에서 같게 동작한다.
-``TomcatServer``와 ``UndertowServer``의 API는 ``JettyServer``를 그대로 따르므로, 서버를 바꾸려면 ``App.server(...)``에 넘기는 팩토리 한 줄만 고치면 된다.
+``TomcatServer``와 ``UndertowServer``의 API는 ``JettyServer``를 그대로 따르므로, 서버를 바꾸려면 ``app.server(TomcatServer::new)``처럼 ``App.server(...)``에 넘기는 팩토리 한 줄만 고치면 된다.
 
 템플릿 엔진은 ``App.templates(...)``로 바꾼다.
 엔진을 바꿔도 핸들러의 `WebResponse.template(name, model)` 호출은 그대로다.

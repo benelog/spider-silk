@@ -11,6 +11,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -78,7 +79,7 @@ class UndertowServerTest {
     }
 
     private App startOnUndertow(App app) {
-        this.app = app.server((a, port) -> new UndertowServer(a).port(port)).start(0);
+        this.app = app.server(UndertowServer::new).start(0);
         return this.app;
     }
 
@@ -109,6 +110,50 @@ class UndertowServerTest {
         startOnUndertow(new App());
 
         assertThat(app.port()).as("port 0 should be replaced by the bound port").isPositive();
+    }
+
+    /** The constructor's signature is the factory's, so the constructor reference is the whole factory. */
+    @Test
+    void theConstructorReferenceBindsThePortStartWasGiven() throws Exception {
+        int free = freePort();
+        app = new App()
+                .get("/", req -> WebResponse.text("ok"))
+                .server(UndertowServer::new)
+                .start(free);
+
+        assertThat(app.port()).isEqualTo(free);
+        assertThat(get("/").body()).isEqualTo("ok");
+    }
+
+    /**
+     * A factory that tunes the server binds the port start was given, 0
+     * included, so two such apps started on 0 each get a free port of their
+     * own. Before the port moved into the constructor, a factory could leave
+     * {@code .port(port)} out, and both bound 8080.
+     */
+    @Test
+    void aTunedFactoryBindsThePortStartWasGiven() throws Exception {
+        app = new App()
+                .get("/", req -> WebResponse.text("first"))
+                .server((a, port) -> new UndertowServer(a, port).stopTimeout(Duration.ofSeconds(1)))
+                .start(0);
+        App second = new App()
+                .get("/", req -> WebResponse.text("second"))
+                .server((a, port) -> new UndertowServer(a, port).stopTimeout(Duration.ofSeconds(1)))
+                .start(0);
+        try {
+            assertThat(app.port()).isPositive().isNotEqualTo(second.port());
+            assertThat(get("/").body()).isEqualTo("first");
+            assertThat(getFrom(second.port(), "/").body()).isEqualTo("second");
+        } finally {
+            second.stop();
+        }
+    }
+
+    private static int freePort() throws IOException {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        }
     }
 
     @Test
@@ -276,7 +321,7 @@ class UndertowServerTest {
                 .post("/file", req -> WebResponse.text(req.file("csv").fileName()))
                 .post("/fileOrNull", req -> WebResponse.text(req.fileOrNull("csv") == null ? "none" : "one"))
                 .post("/files", req -> WebResponse.text(req.files("csv").size() + " files"))
-                .server((a, port) -> new UndertowServer(a).port(port).multipart(tenBytes))
+                .server((a, port) -> new UndertowServer(a, port).multipart(tenBytes))
                 .start(0);
 
         for (String path : List.of("/file", "/fileOrNull", "/files")) {
@@ -581,7 +626,7 @@ class UndertowServerTest {
         AtomicInteger sent = new AtomicInteger();
         String event = "x".repeat(64 * 1024);
         this.app = new App()
-                .server((a, port) -> new UndertowServer(a).port(port).stopTimeout(Duration.ofSeconds(1)))
+                .server((a, port) -> new UndertowServer(a, port).stopTimeout(Duration.ofSeconds(1)))
                 .get("/events", req -> WebResponse.sse(stream -> {
                     while (stream.isOpen()) {
                         stream.send(event);
@@ -683,7 +728,7 @@ class UndertowServerTest {
                 .post("/param", req -> WebResponse.text(req.param("a")))
                 .post("/params", req -> WebResponse.text(req.params("a").toString()))
                 .post("/formParam", req -> WebResponse.text(req.formParam("a")))
-                .server((a, port) -> new UndertowServer(a).port(port).multipart(tenBytes))
+                .server((a, port) -> new UndertowServer(a, port).multipart(tenBytes))
                 .start(0);
 
         for (String path : List.of("/param", "/params", "/formParam")) {
@@ -731,8 +776,7 @@ class UndertowServerTest {
 
     @Test
     void aContextPathMountsTheAppUnderIt() throws Exception {
-        server = new UndertowServer(new App().get("/", req -> WebResponse.text("ok")))
-                .port(0)
+        server = new UndertowServer(new App().get("/", req -> WebResponse.text("ok")), 0)
                 .contextPath("/app");
         server.start();
 
@@ -744,8 +788,7 @@ class UndertowServerTest {
     void customizersReachTheRealUndertowObjects() throws Exception {
         AtomicReference<DeploymentInfo> customizedDeployment = new AtomicReference<>();
         AtomicReference<Undertow.Builder> customizedBuilder = new AtomicReference<>();
-        server = new UndertowServer(new App().get("/", req -> WebResponse.text("ok")))
-                .port(0)
+        server = new UndertowServer(new App().get("/", req -> WebResponse.text("ok")), 0)
                 .customizeDeployment(customizedDeployment::set)
                 .customizeBuilder(builder -> {
                     customizedBuilder.set(builder);
@@ -860,8 +903,7 @@ class UndertowServerTest {
     /** A suite that starts a server per test would rather not wait for the drain. */
     @Test
     void aZeroStopTimeoutStopsImmediately() throws Exception {
-        server = new UndertowServer(new App().get("/", req -> WebResponse.text("ok")))
-                .port(0)
+        server = new UndertowServer(new App().get("/", req -> WebResponse.text("ok")), 0)
                 .stopTimeout(Duration.ZERO);
         server.start();
         assertThat(getFrom(server.port(), "/").statusCode()).isEqualTo(200);
@@ -877,7 +919,7 @@ class UndertowServerTest {
     /** Ctrl-C stops the server, and the hook goes away again with it. */
     @Test
     void theShutdownHookIsRemovedOnStop() {
-        server = new UndertowServer(new App()).port(0);
+        server = new UndertowServer(new App(), 0);
         server.start();
         Thread registered = server.shutdownHookThread();
         assertThat(registered).as("a shutdown hook should be registered by default").isNotNull();
@@ -892,7 +934,7 @@ class UndertowServerTest {
 
     @Test
     void theShutdownHookCanBeTurnedOff() {
-        server = new UndertowServer(new App()).port(0).shutdownHook(false);
+        server = new UndertowServer(new App(), 0).shutdownHook(false);
         server.start();
 
         assertThat(server.shutdownHookThread()).isNull();
@@ -908,8 +950,7 @@ class UndertowServerTest {
                 .get("/",
                         req -> WebResponse.text(
                                 Thread.currentThread().isVirtual() ? "virtual" : "platform"))
-                .server((a, port) -> new UndertowServer(a)
-                        .port(port)
+                .server((a, port) -> new UndertowServer(a, port)
                         .executor(Executors.newVirtualThreadPerTaskExecutor()))
                 .start(0);
 
@@ -919,11 +960,10 @@ class UndertowServerTest {
     /** Two servers in one JVM: the deployment name must not collide. */
     @Test
     void twoServersCanRunAtOnce() throws Exception {
-        server = new UndertowServer(new App().get("/", req -> WebResponse.text("first")))
-                .port(0);
+        server = new UndertowServer(new App().get("/", req -> WebResponse.text("first")), 0);
         server.start();
         UndertowServer second =
-                new UndertowServer(new App().get("/", req -> WebResponse.text("second"))).port(0);
+                new UndertowServer(new App().get("/", req -> WebResponse.text("second")), 0);
         second.start();
         try {
             assertThat(getFrom(server.port(), "/").body()).isEqualTo("first");
@@ -935,7 +975,7 @@ class UndertowServerTest {
 
     @Test
     void theRunningUndertowIsReachable() {
-        server = new UndertowServer(new App()).port(0);
+        server = new UndertowServer(new App(), 0);
         server.start();
 
         assertThat(server.undertow())
@@ -954,7 +994,7 @@ class UndertowServerTest {
     @Test
     void aStartThatFailsAfterDeployingOpensRegistrationAgain() {
         App app = new App();
-        UndertowServer failing = new UndertowServer(app).port(0)
+        UndertowServer failing = new UndertowServer(app, 0)
                 .customizeBuilder(builder -> {
                     throw new IllegalArgumentException("bad setting");
                 });
@@ -972,7 +1012,7 @@ class UndertowServerTest {
     @Test
     void anEmptyContextPathIsTheRoot() throws Exception {
         this.app = new App().get("/hello", req -> WebResponse.text("root"))
-                .server((a, port) -> new UndertowServer(a).port(port).contextPath(""))
+                .server((a, port) -> new UndertowServer(a, port).contextPath(""))
                 .start(0);
 
         assertThat(get("/hello").body()).isEqualTo("root");
@@ -985,12 +1025,12 @@ class UndertowServerTest {
      */
     @Test
     void aFailedStartDoesNotHoldThePort() throws Exception {
-        server = new UndertowServer(new App().get("/", req -> WebResponse.text("first"))).port(0);
+        server = new UndertowServer(new App().get("/", req -> WebResponse.text("first")), 0);
         server.start();
         int taken = server.port();
 
         App refused = new App();
-        UndertowServer second = new UndertowServer(refused).port(taken);
+        UndertowServer second = new UndertowServer(refused, taken);
         assertThatThrownBy(second::start)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Failed to start Undertow on port " + taken);
@@ -1002,7 +1042,7 @@ class UndertowServerTest {
         server = null;
 
         UndertowServer third = new UndertowServer(
-                new App().get("/", req -> WebResponse.text("third"))).port(taken);
+                new App().get("/", req -> WebResponse.text("third")), taken);
         third.start();
         try {
             assertThat(getFrom(third.port(), "/").body()).isEqualTo("third");
@@ -1019,7 +1059,7 @@ class UndertowServerTest {
     @Test
     void registrationClosesWhileTheServerServesTheApp() throws Exception {
         App served = new App().get("/", req -> WebResponse.text("ok"));
-        server = new UndertowServer(served).port(0);
+        server = new UndertowServer(served, 0);
         server.start();
 
         assertThatIllegalStateException()
@@ -1265,7 +1305,7 @@ class UndertowServerTest {
                     req.session().set("k", "v");
                     return WebResponse.text("set");
                 })
-                .server((a, port) -> new UndertowServer(a).port(port).contextPath("/app"))
+                .server((a, port) -> new UndertowServer(a, port).contextPath("/app"))
                 .start(0);
 
         assertThat(get("/app/session").headers().allValues("Set-Cookie"))
@@ -1307,7 +1347,7 @@ class UndertowServerTest {
     void aContextPathWithoutItsLeadingSlashIsMountedUnderIt() throws Exception {
         app = new App()
                 .get("/", req -> WebResponse.text("root"))
-                .server((a, port) -> new UndertowServer(a).port(port).contextPath("app"))
+                .server((a, port) -> new UndertowServer(a, port).contextPath("app"))
                 .start(0);
 
         assertThat(get("/app/").body()).isEqualTo("root");
@@ -1398,7 +1438,7 @@ class UndertowServerTest {
     void aHandlerBlockedOnOtherWorkDelaysTheStopNoLongerThanTheStopTimeout() throws Exception {
         CountDownLatch handlerEntered = new CountDownLatch(1);
         this.app = new App()
-                .server((a, port) -> new UndertowServer(a).port(port).stopTimeout(Duration.ofSeconds(1)))
+                .server((a, port) -> new UndertowServer(a, port).stopTimeout(Duration.ofSeconds(1)))
                 .get("/slow", req -> {
                     handlerEntered.countDown();
                     Thread.sleep(15_000);
@@ -1426,7 +1466,7 @@ class UndertowServerTest {
     void aClientThatStallsMidBodyIsCutOffByTheReadTimeout() throws Exception {
         CountDownLatch readFailed = new CountDownLatch(1);
         this.app = new App()
-                .server((a, port) -> new UndertowServer(a).port(port)
+                .server((a, port) -> new UndertowServer(a, port)
                         .customizeBuilder(builder -> builder.setSocketOption(Options.READ_TIMEOUT, 500)))
                 .post("/echo", req -> {
                     try {
@@ -1459,7 +1499,7 @@ class UndertowServerTest {
         CountDownLatch streamEnded = new CountDownLatch(1);
         String event = "x".repeat(64 * 1024);
         this.app = new App()
-                .server((a, port) -> new UndertowServer(a).port(port)
+                .server((a, port) -> new UndertowServer(a, port)
                         .customizeBuilder(builder -> builder
                                 .setSocketOption(Options.READ_TIMEOUT, 500)
                                 .setSocketOption(Options.WRITE_TIMEOUT, 500)))
@@ -1500,7 +1540,7 @@ class UndertowServerTest {
     @Test
     void aStartThatFailsWhileTheDeploymentStartsOpensRegistrationAgain() {
         App app = new App();
-        UndertowServer failing = new UndertowServer(app).port(0)
+        UndertowServer failing = new UndertowServer(app, 0)
                 .customizeDeployment(info -> info.addServlet(Servlets
                         .servlet("broken", HttpServlet.class, new ImmediateInstanceFactory<>(new HttpServlet() {
                             @Override
@@ -1526,7 +1566,7 @@ class UndertowServerTest {
     @Test
     void theSessionCookieIsSecureOverHttps() throws Exception {
         this.app = new App()
-                .server((a, port) -> new UndertowServer(a).port(port)
+                .server((a, port) -> new UndertowServer(a, port)
                         .customizeDeployment(info -> info.addInitialHandlerChainWrapper(ProxyPeerAddressHandler::new)))
                 .get("/session", req -> {
                     req.session().set("k", "v");

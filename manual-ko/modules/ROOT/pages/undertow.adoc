@@ -28,7 +28,7 @@ Tomcat 11.0.x는 한 단계 위인 Servlet 6.1이다.
 ----
 new App()
         .get("/hello/{name}", req -> WebResponse.text("Hello " + req.pathParam("name")))
-        .server((app, port) -> new UndertowServer(app).port(port))
+        .server(UndertowServer::new)
         .start(8080);
 ----
 
@@ -36,8 +36,7 @@ new App()
 
 [source,java]
 ----
-new UndertowServer(app)
-        .port(8443)
+new UndertowServer(app, 8443)
         .host("127.0.0.1")
         .contextPath("/app")
         .executor(Executors.newVirtualThreadPerTaskExecutor())

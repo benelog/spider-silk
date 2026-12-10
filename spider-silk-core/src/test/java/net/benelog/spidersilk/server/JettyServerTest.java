@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -105,7 +106,7 @@ class JettyServerTest {
     @Test
     void withMultipartOffAQueryParameterOfAMultipartRequestStillReads() throws Exception {
         app = new App()
-                .server((a, port) -> new JettyServer(a).port(port).multipart(null))
+                .server((a, port) -> new JettyServer(a, port).multipart(null))
                 .post("/up", req -> WebResponse.text(req.param("page")))
                 .start(0);
 
@@ -312,7 +313,7 @@ class JettyServerTest {
                 .post("/file", req -> WebResponse.text(req.file("csv").fileName()))
                 .post("/fileOrNull", req -> WebResponse.text(req.fileOrNull("csv") == null ? "none" : "one"))
                 .post("/files", req -> WebResponse.text(req.files("csv").size() + " files"))
-                .server((a, port) -> new JettyServer(a).port(port).multipart(tenBytes))
+                .server((a, port) -> new JettyServer(a, port).multipart(tenBytes))
                 .start(0);
 
         for (String path : List.of("/file", "/fileOrNull", "/files")) {
@@ -434,7 +435,7 @@ class JettyServerTest {
                 .post("/param", req -> WebResponse.text(req.param("a")))
                 .post("/params", req -> WebResponse.text(req.params("a").toString()))
                 .post("/formParam", req -> WebResponse.text(req.formParam("a")))
-                .server((a, port) -> new JettyServer(a).port(port).multipart(tenBytes))
+                .server((a, port) -> new JettyServer(a, port).multipart(tenBytes))
                 .start(0);
 
         for (String path : List.of("/param", "/params", "/formParam")) {
@@ -603,8 +604,7 @@ class JettyServerTest {
 
     @Test
     void customizersReachTheRealJettyObjects() throws Exception {
-        JettyServer jetty = new JettyServer(new App().get("/", req -> WebResponse.text("ok")))
-                .port(0)
+        JettyServer jetty = new JettyServer(new App().get("/", req -> WebResponse.text("ok")), 0)
                 .customizeHttpConfiguration(http -> http.setSendServerVersion(false))
                 .customizeServer(server -> server.setAttribute("customized", true));
         jetty.start();
@@ -653,7 +653,7 @@ class JettyServerTest {
 
     @Test
     void gracefulShutdownIsOnByDefault() {
-        JettyServer jetty = new JettyServer(new App()).port(0);
+        JettyServer jetty = new JettyServer(new App(), 0);
         jetty.start();
         try {
             assertThat(jetty.jetty().getStopTimeout())
@@ -666,7 +666,7 @@ class JettyServerTest {
     /** A suite that starts a server per test would rather not wait for the drain. */
     @Test
     void aZeroStopTimeoutTurnsGracefulShutdownOff() {
-        JettyServer jetty = new JettyServer(new App()).port(0).stopTimeout(Duration.ZERO);
+        JettyServer jetty = new JettyServer(new App(), 0).stopTimeout(Duration.ZERO);
         jetty.start();
         try {
             assertThat(jetty.jetty().getStopTimeout()).isEqualTo(0);
@@ -678,8 +678,7 @@ class JettyServerTest {
     /** Customizers run last, so they can still overrule a setting method. */
     @Test
     void customizeServerOverrulesTheStopTimeout() {
-        JettyServer jetty = new JettyServer(new App())
-                .port(0)
+        JettyServer jetty = new JettyServer(new App(), 0)
                 .stopTimeout(Duration.ofSeconds(2))
                 .customizeServer(server -> server.setStopTimeout(7_000));
         jetty.start();
@@ -693,7 +692,7 @@ class JettyServerTest {
     /** Ctrl-C stops the server: Jetty's own hook, one per JVM rather than one per server. */
     @Test
     void aShutdownHookIsRegisteredByDefault() {
-        JettyServer jetty = new JettyServer(new App()).port(0);
+        JettyServer jetty = new JettyServer(new App(), 0);
         jetty.start();
         try {
             assertThat(jetty.jetty().getStopAtShutdown()).isTrue();
@@ -704,7 +703,7 @@ class JettyServerTest {
 
     @Test
     void theShutdownHookCanBeTurnedOff() {
-        JettyServer jetty = new JettyServer(new App()).port(0).shutdownHook(false);
+        JettyServer jetty = new JettyServer(new App(), 0).shutdownHook(false);
         jetty.start();
         try {
             assertThat(jetty.jetty().getStopAtShutdown()).isFalse();
@@ -741,7 +740,7 @@ class JettyServerTest {
                 .get("/",
                         req -> WebResponse.text(
                                 Thread.currentThread().isVirtual() ? "virtual" : "platform"))
-                .server((a, port) -> new JettyServer(a).port(port).threadPool(threadPool))
+                .server((a, port) -> new JettyServer(a, port).threadPool(threadPool))
                 .start(0);
 
         assertThat(get("/").body()).isEqualTo("virtual");
@@ -756,6 +755,63 @@ class JettyServerTest {
         assertThat(app.port()).isEqualTo(1234);
     }
 
+    /** {@code start()} hands the factory {@link App#DEFAULT_PORT}, whichever server it builds. */
+    @Test
+    void startWithNoPortHandsTheFactoryTheDefault() {
+        RecordingServer recording = new RecordingServer();
+        int[] given = {-1};
+        app = new App().server((a, port) -> {
+            given[0] = port;
+            return recording;
+        }).start();
+
+        assertThat(given[0]).isEqualTo(App.DEFAULT_PORT).isEqualTo(8080);
+    }
+
+    /** The constructor's signature is the factory's, so the constructor reference is the whole factory. */
+    @Test
+    void theConstructorReferenceBindsThePortStartWasGiven() throws Exception {
+        int free = freePort();
+        app = new App()
+                .get("/", req -> WebResponse.text("ok"))
+                .server(JettyServer::new)
+                .start(free);
+
+        assertThat(app.port()).isEqualTo(free);
+        assertThat(get("/").body()).isEqualTo("ok");
+    }
+
+    /**
+     * A factory that tunes the server binds the port start was given, 0
+     * included, so two such apps started on 0 each get a free port of their
+     * own. Before the port moved into the constructor, a factory could leave
+     * {@code .port(port)} out, and both bound 8080.
+     */
+    @Test
+    void aTunedFactoryBindsThePortStartWasGiven() throws Exception {
+        app = new App()
+                .get("/", req -> WebResponse.text("first"))
+                .server((a, port) -> new JettyServer(a, port).sessions(false))
+                .start(0);
+        App second = new App()
+                .get("/", req -> WebResponse.text("second"))
+                .server((a, port) -> new JettyServer(a, port).sessions(false))
+                .start(0);
+        try {
+            assertThat(app.port()).isPositive().isNotEqualTo(second.port());
+            assertThat(get("/").body()).isEqualTo("first");
+            assertThat(getFrom(second.port(), "/").body()).isEqualTo("second");
+        } finally {
+            second.stop();
+        }
+    }
+
+    private static int freePort() throws IOException {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        }
+    }
+
     @Test
     void portBeforeStartIsRejected() {
         assertThatThrownBy(() -> new App().port()).isInstanceOf(IllegalStateException.class);
@@ -768,14 +824,13 @@ class JettyServerTest {
      */
     @Test
     void aFailedStartHoldsNeitherThePortNorItsThreads() throws Exception {
-        JettyServer first = new JettyServer(new App().get("/", req -> WebResponse.text("first")))
-                .port(0);
+        JettyServer first = new JettyServer(new App().get("/", req -> WebResponse.text("first")), 0);
         first.start();
         int taken = first.port();
 
         QueuedThreadPool pool = new QueuedThreadPool();
         pool.setName("failed-start");
-        JettyServer second = new JettyServer(new App()).port(taken).threadPool(pool);
+        JettyServer second = new JettyServer(new App(), taken).threadPool(pool);
         assertThatThrownBy(second::start)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Failed to start Jetty on port " + taken);
@@ -785,8 +840,7 @@ class JettyServerTest {
 
         first.stop();
 
-        JettyServer third = new JettyServer(new App().get("/", req -> WebResponse.text("third")))
-                .port(taken);
+        JettyServer third = new JettyServer(new App().get("/", req -> WebResponse.text("third")), taken);
         third.start();
         try {
             assertThat(getFrom(third.port(), "/").body()).isEqualTo("third");
@@ -802,15 +856,14 @@ class JettyServerTest {
      */
     @Test
     void aFailedStartLeavesTheCallersThreadPoolUsable() throws Exception {
-        JettyServer first = new JettyServer(new App()).port(0);
+        JettyServer first = new JettyServer(new App(), 0);
         first.start();
         QueuedThreadPool pool = new QueuedThreadPool();
-        JettyServer second = new JettyServer(new App()).port(first.port()).threadPool(pool);
+        JettyServer second = new JettyServer(new App(), first.port()).threadPool(pool);
         assertThatThrownBy(second::start).isInstanceOf(IllegalStateException.class);
         first.stop();
 
-        JettyServer retry = new JettyServer(new App().get("/", req -> WebResponse.text("retry")))
-                .port(0)
+        JettyServer retry = new JettyServer(new App().get("/", req -> WebResponse.text("retry")), 0)
                 .threadPool(pool);
         retry.start();
         try {
@@ -835,7 +888,7 @@ class JettyServerTest {
                     release.await(5, TimeUnit.SECONDS);
                     return WebResponse.text("late");
                 })
-                .server((a, port) -> new JettyServer(a).port(port).stopTimeout(Duration.ofMillis(200)))
+                .server((a, port) -> new JettyServer(a, port).stopTimeout(Duration.ofMillis(200)))
                 .start(0);
         CompletableFuture<HttpResponse<String>> dropped = client.sendAsync(
                 HttpRequest.newBuilder(URI.create("http://localhost:" + app.port() + "/slow")).build(),
@@ -1117,7 +1170,7 @@ class JettyServerTest {
                     req.session().set("k", "v");
                     return WebResponse.text("set");
                 })
-                .server((a, port) -> new JettyServer(a).port(port).contextPath("/app"))
+                .server((a, port) -> new JettyServer(a, port).contextPath("/app"))
                 .start(0);
 
         assertThat(get("/app/session").headers().allValues("Set-Cookie"))
@@ -1159,7 +1212,7 @@ class JettyServerTest {
     void aContextPathWithoutItsLeadingSlashIsMountedUnderIt() throws Exception {
         app = new App()
                 .get("/", req -> WebResponse.text("root"))
-                .server((a, port) -> new JettyServer(a).port(port).contextPath("app"))
+                .server((a, port) -> new JettyServer(a, port).contextPath("app"))
                 .start(0);
 
         assertThat(get("/app/").body()).isEqualTo("root");

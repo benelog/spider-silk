@@ -38,11 +38,11 @@ class ServerCompatibilityTest {
     static Object[][] servers() {
         return new Object[][] {
             {"Jetty", (WebServerFactory) (a, port) ->
-                    new JettyServer(a).port(port).multipart(uploadLimits())},
+                    new JettyServer(a, port).multipart(uploadLimits())},
             {"Tomcat", (WebServerFactory) (a, port) ->
-                    new TomcatServer(a).port(port).multipart(uploadLimits())},
+                    new TomcatServer(a, port).multipart(uploadLimits())},
             {"Undertow", (WebServerFactory) (a, port) ->
-                    new UndertowServer(a).port(port).multipart(uploadLimits())},
+                    new UndertowServer(a, port).multipart(uploadLimits())},
         };
     }
 

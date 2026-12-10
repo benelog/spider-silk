@@ -1,5 +1,5 @@
 ---
-description: 'Add spider-silk-tomcat, optionally exclude the Jetty group, and set app.server((app, port) -> new TomcatServer(app).port(port)).'
+description: 'Add spider-silk-tomcat, optionally exclude the Jetty group, and set app.server(TomcatServer::new), or a lambda that passes the port to new TomcatServer(app, port).'
 tags: [task]
 max_turns: 30
 timeout_seconds: 600

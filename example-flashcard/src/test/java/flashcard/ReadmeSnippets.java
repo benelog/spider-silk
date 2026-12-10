@@ -5,11 +5,16 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.Executors;
 
 import jakarta.servlet.MultipartConfigElement;
 
+import io.undertow.server.handlers.ProxyPeerAddressHandler;
+
+import org.apache.catalina.valves.RemoteIpValve;
 import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
 import org.eclipse.jetty.ee10.servlet.ServletHolder;
+import org.eclipse.jetty.server.ForwardedRequestCustomizer;
 import org.eclipse.jetty.util.VirtualThreads;
 import org.eclipse.jetty.util.thread.QueuedThreadPool;
 
@@ -30,6 +35,8 @@ import net.benelog.spidersilk.openapi.OpenApi;
 import net.benelog.spidersilk.server.JettyServer;
 import net.benelog.spidersilk.server.WebServer;
 import net.benelog.spidersilk.test.TestRequest;
+import net.benelog.spidersilk.tomcat.TomcatServer;
+import net.benelog.spidersilk.undertow.UndertowServer;
 
 import flashcard.web.ApiController;
 import flashcard.web.DeckController;
@@ -98,9 +105,9 @@ class ReadmeSnippets {
     static final class NoSuchDeckException extends DeckException {
     }
 
-    static final class MyUndertowServer implements WebServer {
+    static final class MyOwnServer implements WebServer {
 
-        MyUndertowServer(App app, int port) {
+        MyOwnServer(App app, int port) {
         }
 
         @Override
@@ -287,8 +294,7 @@ class ReadmeSnippets {
     // ---- blocks 20, 21, 22, 23: the server ----
 
     void server(App app, String tmp) {
-        new JettyServer(app)
-                .port(8443)
+        new JettyServer(app, 8443)
                 .host("127.0.0.1")
                 .contextPath("/app")
                 .sessions(false)
@@ -303,15 +309,58 @@ class ReadmeSnippets {
         QueuedThreadPool pool = new QueuedThreadPool();
         pool.setVirtualThreadsExecutor(VirtualThreads.getDefaultVirtualThreadsExecutor());
 
-        app.server((a, port) -> new JettyServer(a).port(port).threadPool(pool));
+        app.server((a, port) -> new JettyServer(a, port).threadPool(pool));
 
-        app.server((a, port) -> new JettyServer(a).port(port).sessions(false));
-        app.server((a, port) -> new MyUndertowServer(a, port)); // implements WebServer
+        app.server((a, port) -> new JettyServer(a, port).sessions(false));
+        app.server(TomcatServer::new); // spider-silk-tomcat
+        app.server(UndertowServer::new); // spider-silk-undertow
+        app.server(MyOwnServer::new); // implements WebServer
+
+        app.server((a, port) -> new JettyServer(a, port)
+                .customizeHttpConfiguration(http -> http.addCustomizer(new ForwardedRequestCustomizer())));
+        app.server((a, port) -> new TomcatServer(a, port)
+                .customizeTomcat(tomcat -> tomcat.getEngine().getPipeline().addValve(new RemoteIpValve())));
+        app.server((a, port) -> new UndertowServer(a, port)
+                .customizeDeployment(info -> info.addInitialHandlerChainWrapper(ProxyPeerAddressHandler::new)));
 
         ServletContextHandler context = new ServletContextHandler(ServletContextHandler.SESSIONS);
         ServletHolder holder = new ServletHolder(new AppServlet(app));
         holder.setInitOrder(0); // initialize while the context starts
         context.addServlet(holder, "/*");
+    }
+
+    // ---- the Tomcat and Undertow pages ----
+
+    void otherServers(App app, String tmp) {
+        new App()
+                .get("/hello/{name}", req -> WebResponse.text("Hello " + req.pathParam("name")))
+                .server(TomcatServer::new);
+
+        new TomcatServer(app, 8443)
+                .host("127.0.0.1")
+                .contextPath("/app")
+                .baseDir(Path.of("/var/tmp/tomcat")) // default: a temp dir, deleted on stop
+                .executor(Executors.newVirtualThreadPerTaskExecutor())
+                .multipart(new MultipartConfigElement(tmp, 10_485_760L, 10_485_760L, 1_048_576))
+                .stopTimeout(Duration.ofSeconds(20))
+                .shutdownHook(false)
+                .customizeConnector(connector -> connector.setProperty("maxThreads", "400"))
+                .customizeContext(context -> context.addParameter("mode", "production"))
+                .customizeTomcat(tomcat -> tomcat.getHost().setAutoDeploy(false));
+
+        new App()
+                .get("/hello/{name}", req -> WebResponse.text("Hello " + req.pathParam("name")))
+                .server(UndertowServer::new);
+
+        new UndertowServer(app, 8443)
+                .host("127.0.0.1")
+                .contextPath("/app")
+                .executor(Executors.newVirtualThreadPerTaskExecutor())
+                .multipart(new MultipartConfigElement(tmp, 10_485_760L, 10_485_760L, 1_048_576))
+                .stopTimeout(Duration.ofSeconds(20))
+                .shutdownHook(false)
+                .customizeDeployment(deployment -> deployment.setDefaultEncoding("UTF-8"))
+                .customizeBuilder(builder -> builder.setIoThreads(4).setWorkerThreads(64));
     }
 
     abstract static class MyFilter implements jakarta.servlet.Filter {

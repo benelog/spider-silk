@@ -55,7 +55,7 @@ import net.benelog.spidersilk.server.WebServer;
  *
  * <pre>{@code
  * new App().get("/", req -> WebResponse.text("hi"))
- *          .server((app, port) -> new UndertowServer(app).port(port))
+ *          .server(UndertowServer::new)
  *          .start(8080);
  * }</pre>
  *
@@ -70,9 +70,6 @@ import net.benelog.spidersilk.server.WebServer;
  * one for the servlet deployment, one for the server itself.
  */
 public final class UndertowServer implements WebServer {
-
-    /** The port used when none is given. */
-    public static final int DEFAULT_PORT = 8080;
 
     /** How long {@link #stop()} lets requests in flight finish. */
     public static final Duration DEFAULT_STOP_TIMEOUT = Duration.ofSeconds(5);
@@ -111,7 +108,7 @@ public final class UndertowServer implements WebServer {
     private final List<Consumer<DeploymentInfo>> deploymentCustomizers = new ArrayList<>();
     private final List<Consumer<Undertow.Builder>> builderCustomizers = new ArrayList<>();
 
-    private int port = DEFAULT_PORT;
+    private final int port;
     private @Nullable String host;
     private String contextPath = "/";
     private @Nullable Executor executor;
@@ -126,15 +123,17 @@ public final class UndertowServer implements WebServer {
     private @Nullable Thread awaitThread;
     private @Nullable Thread hook;
 
-    /** A server for the app, on the defaults above until the setters say otherwise. */
-    public UndertowServer(App app) {
+    /**
+     * A server for the app on the given port, on the defaults above until the
+     * setters say otherwise. The signature is a {@code WebServerFactory}'s, so
+     * {@code UndertowServer::new} is a whole factory.
+     *
+     * @param app  the application to serve
+     * @param port the port to bind; 0 picks a free one, which {@link #port()} reports back
+     */
+    public UndertowServer(App app, int port) {
         this.app = Objects.requireNonNull(app, "app");
-    }
-
-    /** The port to bind. 0 picks a free one, which {@link #port()} reports back. */
-    public UndertowServer port(int port) {
         this.port = port;
-        return this;
     }
 
     /** The interface to bind. The default, null, binds all of them. */
@@ -161,8 +160,7 @@ public final class UndertowServer implements WebServer {
      * stay Undertow's either way.
      *
      * <pre>{@code
-     * app.server((a, port) -> new UndertowServer(a)
-     *                 .port(port)
+     * app.server((a, port) -> new UndertowServer(a, port)
      *                 .executor(Executors.newVirtualThreadPerTaskExecutor()))
      *    .start(8080);
      * }</pre>

@@ -95,7 +95,10 @@ public final class App {
      */
     private @Nullable Thread streamCloser;
 
-    private WebServerFactory serverFactory = (app, port) -> new JettyServer(app).port(port);
+    /** The port {@link #start()} binds, whichever server the factory builds. */
+    public static final int DEFAULT_PORT = 8080;
+
+    private WebServerFactory serverFactory = JettyServer::new;
     private @Nullable WebServer server;
 
     public App get(String path, Handler handler) {
@@ -566,7 +569,7 @@ public final class App {
      * Jetty tuned beyond the defaults.
      *
      * <pre>{@code
-     * app.server((a, port) -> new JettyServer(a).port(port).sessions(false))
+     * app.server((a, port) -> new JettyServer(a, port).sessions(false))
      *    .start(9000);
      * }</pre>
      */
@@ -575,9 +578,9 @@ public final class App {
         return this;
     }
 
-    /** Starts on {@link JettyServer#DEFAULT_PORT}. */
+    /** Starts on {@link #DEFAULT_PORT}. */
     public App start() {
-        return start(JettyServer.DEFAULT_PORT);
+        return start(DEFAULT_PORT);
     }
 
     /** Starts the server. Port 0 picks a free port, readable through {@link #port()}. */

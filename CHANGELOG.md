@@ -72,6 +72,7 @@ Every rename is a compile error whose fix is the new name, and no deprecated ali
 - `spider-silk-opentelemetry-agent`: an extension of the OpenTelemetry Java agent that reports the route a request matched as the server span's `http.route`.
   A span is named `GET /decks/{deckId}` where the agent named every request `GET /*`.
 - `spider-silk-test`: `TestClient.putJson(path, json)` and `patchJson(path, json)` send JSON as `postJson` does, and all three take a `String` or a `JsonValue`.
+- `spider-silk-core`: `App.DEFAULT_PORT`, the port `app.start()` binds, whichever server the factory builds.
 
 ### Changed
 
@@ -147,11 +148,16 @@ Every rename is a compile error whose fix is the new name, and no deprecated ali
 - `spider-silk-undertow`: a read waits at most 30 seconds for the client, and a write at most 30 seconds for the client to take it, as on Jetty; `customizeBuilder(...)` can change both.
   Undertow had no timeout, so a client that stalled mid-body or stopped reading held a worker thread for good.
 - `silk-json-processor`: the generated parameters and locals start with `$`, so a codec in a package whose first segment is `in`, `out`, `value`, `key`, `result`, `values`, `element`, or `entry` compiles.
+- `spider-silk-core`, `spider-silk-tomcat`, `spider-silk-undertow`: `JettyServer`, `TomcatServer`, and `UndertowServer` take the port in their constructor, `new JettyServer(app, port)`, so a server factory cannot leave out the port `app.start(port)` was given.
+  A factory that tuned the server and left out `.port(port)` compiled, and the server bound 8080 whatever `start(port)` asked for, so two such applications tested with `start(0)` collided.
+  The constructor has the `WebServerFactory` signature, so `app.server(TomcatServer::new)` is a whole factory, a tuned one is `(a, port) -> new JettyServer(a, port).sessions(false)`, and the default factory is `JettyServer::new`.
 
 ### Removed
 
 - `spider-silk-core`: `WebRequest.sessionAttr`, `setSessionAttr`, `removeSessionAttr`, and `invalidateSession`, replaced by `req.session()`.
 - `silk-json`: `JsonObject.optString`, `optLong`, `optDouble`, `optBoolean`, `optObject`, and `optArray`, replaced by the getters above.
+- `spider-silk-core`, `spider-silk-tomcat`, `spider-silk-undertow`: the one-argument constructors `JettyServer(App)`, `TomcatServer(App)`, and `UndertowServer(App)`, and their `port(int)` setters, replaced by the `(App, int)` constructors.
+- `spider-silk-core`, `spider-silk-tomcat`, `spider-silk-undertow`: `JettyServer.DEFAULT_PORT`, `TomcatServer.DEFAULT_PORT`, and `UndertowServer.DEFAULT_PORT`, replaced by `App.DEFAULT_PORT`.
 
 ### Fixed
 

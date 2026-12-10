@@ -294,7 +294,7 @@ class SessionAttributesTest {
                     return WebResponse.noContent();
                 })
                 .get("/home", req -> WebResponse.text(String.valueOf(req.flashed("message"))))
-                .server((a, port) -> new JettyServer(a).port(port).customizeContext(context ->
+                .server((a, port) -> new JettyServer(a, port).customizeContext(context ->
                         context.addFilter((request, response, chain) -> chain.doFilter(
                                 new SessionObjectPerRequest((HttpServletRequest) request), response),
                                 "/*", EnumSet.of(DispatcherType.REQUEST))));

@@ -312,7 +312,7 @@ import net.benelog.spidersilk.jetty.websocket.*;
 
 new App()
         .get("/", req -> WebResponse.text("hi"))
-        .server((app, port) -> new JettyServer(app).port(port)
+        .server((app, port) -> new JettyServer(app, port)
                 .customizeServer(new WebSockets()
                         .at("/echo", (request, response) -> new EchoSocket())
                         .idleTimeout(Duration.ofMinutes(5))))

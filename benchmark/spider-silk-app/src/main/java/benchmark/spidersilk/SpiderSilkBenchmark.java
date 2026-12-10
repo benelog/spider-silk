@@ -53,7 +53,7 @@ public final class SpiderSilkBenchmark {
             app.templates(new JteTemplates(TemplateEngine.createPrecompiled(ContentType.Html)));
         }
         if (server.equals("tomcat")) {
-            app.server((a, port) -> new TomcatServer(a).port(port));
+            app.server(TomcatServer::new);
         }
         app.start(8080);
     }

@@ -47,7 +47,7 @@ import net.benelog.spidersilk.server.WebServer;
  *
  * <pre>{@code
  * new App().get("/", req -> WebResponse.text("hi"))
- *          .server((app, port) -> new TomcatServer(app).port(port))
+ *          .server(TomcatServer::new)
  *          .start(8080);
  * }</pre>
  *
@@ -67,9 +67,6 @@ import net.benelog.spidersilk.server.WebServer;
  */
 public final class TomcatServer implements WebServer {
 
-    /** The port used when none is given. */
-    public static final int DEFAULT_PORT = 8080;
-
     /** How long {@link #stop()} lets requests in flight finish. */
     public static final Duration DEFAULT_STOP_TIMEOUT = Duration.ofSeconds(5);
 
@@ -86,7 +83,7 @@ public final class TomcatServer implements WebServer {
     private final List<Consumer<Context>> contextCustomizers = new ArrayList<>();
     private final List<Consumer<Connector>> connectorCustomizers = new ArrayList<>();
 
-    private int port = DEFAULT_PORT;
+    private final int port;
     private @Nullable String host;
     private String contextPath = "/";
     private @Nullable Path baseDir;
@@ -102,15 +99,17 @@ public final class TomcatServer implements WebServer {
     private @Nullable Thread hook;
     private @Nullable Path temporaryBaseDir;
 
-    /** A server for the app, on the defaults above until the setters say otherwise. */
-    public TomcatServer(App app) {
+    /**
+     * A server for the app on the given port, on the defaults above until the
+     * setters say otherwise. The signature is a {@code WebServerFactory}'s, so
+     * {@code TomcatServer::new} is a whole factory.
+     *
+     * @param app  the application to serve
+     * @param port the port to bind; 0 picks a free one, which {@link #port()} reports back
+     */
+    public TomcatServer(App app, int port) {
         this.app = Objects.requireNonNull(app, "app");
-    }
-
-    /** The port to bind. 0 picks a free one, which {@link #port()} reports back. */
-    public TomcatServer port(int port) {
         this.port = port;
-        return this;
     }
 
     /** The interface to bind. The default, null, binds all of them. */
@@ -148,8 +147,7 @@ public final class TomcatServer implements WebServer {
      * <p>This is also where virtual threads come in:
      *
      * <pre>{@code
-     * app.server((a, port) -> new TomcatServer(a)
-     *                 .port(port)
+     * app.server((a, port) -> new TomcatServer(a, port)
      *                 .executor(Executors.newVirtualThreadPerTaskExecutor()))
      *    .start(8080);
      * }</pre>

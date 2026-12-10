@@ -16,7 +16,7 @@ public final class TracedApplication {
         app.path("/api", api -> api.get("/cards/{cardId}", req -> WebResponse.text("card")));
         String contextPath = System.getProperty("test.contextPath");
         if (contextPath != null) {
-            app.server((application, port) -> new JettyServer(application).port(port)
+            app.server((application, port) -> new JettyServer(application, port)
                     .contextPath(contextPath));
         }
         app.start(0);

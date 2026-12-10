@@ -90,7 +90,7 @@ class RegistrationAfterStartTest {
     /** No App.start at all: the servlet closes registration whoever started the server. */
     @Test
     void aServerStartedDirectlyClosesRegistrationToo() {
-        JettyServer server = new JettyServer(app).port(0);
+        JettyServer server = new JettyServer(app, 0);
         server.start();
         try {
             assertThatIllegalStateException()

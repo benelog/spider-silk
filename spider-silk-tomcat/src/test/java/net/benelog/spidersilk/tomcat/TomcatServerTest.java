@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -75,7 +76,7 @@ class TomcatServerTest {
     }
 
     private App startOnTomcat(App app) {
-        this.app = app.server((a, port) -> new TomcatServer(a).port(port)).start(0);
+        this.app = app.server(TomcatServer::new).start(0);
         return this.app;
     }
 
@@ -106,6 +107,50 @@ class TomcatServerTest {
         startOnTomcat(new App());
 
         assertThat(app.port()).as("port 0 should be replaced by the bound port").isPositive();
+    }
+
+    /** The constructor's signature is the factory's, so the constructor reference is the whole factory. */
+    @Test
+    void theConstructorReferenceBindsThePortStartWasGiven() throws Exception {
+        int free = freePort();
+        app = new App()
+                .get("/", req -> WebResponse.text("ok"))
+                .server(TomcatServer::new)
+                .start(free);
+
+        assertThat(app.port()).isEqualTo(free);
+        assertThat(get("/").body()).isEqualTo("ok");
+    }
+
+    /**
+     * A factory that tunes the server binds the port start was given, 0
+     * included, so two such apps started on 0 each get a free port of their
+     * own. Before the port moved into the constructor, a factory could leave
+     * {@code .port(port)} out, and both bound 8080.
+     */
+    @Test
+    void aTunedFactoryBindsThePortStartWasGiven() throws Exception {
+        app = new App()
+                .get("/", req -> WebResponse.text("first"))
+                .server((a, port) -> new TomcatServer(a, port).stopTimeout(Duration.ofSeconds(1)))
+                .start(0);
+        App second = new App()
+                .get("/", req -> WebResponse.text("second"))
+                .server((a, port) -> new TomcatServer(a, port).stopTimeout(Duration.ofSeconds(1)))
+                .start(0);
+        try {
+            assertThat(app.port()).isPositive().isNotEqualTo(second.port());
+            assertThat(get("/").body()).isEqualTo("first");
+            assertThat(getFrom(second.port(), "/").body()).isEqualTo("second");
+        } finally {
+            second.stop();
+        }
+    }
+
+    private static int freePort() throws IOException {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        }
     }
 
     @Test
@@ -273,7 +318,7 @@ class TomcatServerTest {
                 .post("/file", req -> WebResponse.text(req.file("csv").fileName()))
                 .post("/fileOrNull", req -> WebResponse.text(req.fileOrNull("csv") == null ? "none" : "one"))
                 .post("/files", req -> WebResponse.text(req.files("csv").size() + " files"))
-                .server((a, port) -> new TomcatServer(a).port(port).multipart(tenBytes))
+                .server((a, port) -> new TomcatServer(a, port).multipart(tenBytes))
                 .start(0);
 
         for (String path : List.of("/file", "/fileOrNull", "/files")) {
@@ -572,7 +617,7 @@ class TomcatServerTest {
         AtomicInteger sent = new AtomicInteger();
         String event = "x".repeat(64 * 1024);
         this.app = new App()
-                .server((a, port) -> new TomcatServer(a).port(port).stopTimeout(Duration.ofSeconds(1)))
+                .server((a, port) -> new TomcatServer(a, port).stopTimeout(Duration.ofSeconds(1)))
                 .get("/events", req -> WebResponse.sse(stream -> {
                     while (stream.isOpen()) {
                         stream.send(event);
@@ -676,7 +721,7 @@ class TomcatServerTest {
                 .post("/param", req -> WebResponse.text(req.param("a")))
                 .post("/params", req -> WebResponse.text(req.params("a").toString()))
                 .post("/formParam", req -> WebResponse.text(req.formParam("a")))
-                .server((a, port) -> new TomcatServer(a).port(port).multipart(tenBytes))
+                .server((a, port) -> new TomcatServer(a, port).multipart(tenBytes))
                 .start(0);
 
         for (String path : List.of("/param", "/params", "/formParam")) {
@@ -723,8 +768,7 @@ class TomcatServerTest {
 
     @Test
     void aContextPathMountsTheAppUnderIt() throws Exception {
-        server = new TomcatServer(new App().get("/", req -> WebResponse.text("ok")))
-                .port(0)
+        server = new TomcatServer(new App().get("/", req -> WebResponse.text("ok")), 0)
                 .contextPath("/app");
         server.start();
 
@@ -736,8 +780,7 @@ class TomcatServerTest {
     void customizersReachTheRealTomcatObjects() throws Exception {
         AtomicReference<Tomcat> customizedTomcat = new AtomicReference<>();
         AtomicReference<Context> customizedContext = new AtomicReference<>();
-        server = new TomcatServer(new App().get("/", req -> WebResponse.text("ok")))
-                .port(0)
+        server = new TomcatServer(new App().get("/", req -> WebResponse.text("ok")), 0)
                 .customizeConnector(connector -> connector.setProperty("server", "silk"))
                 .customizeContext(customizedContext::set)
                 .customizeTomcat(customizedTomcat::set);
@@ -858,8 +901,7 @@ class TomcatServerTest {
     /** A suite that starts a server per test would rather not wait for the drain. */
     @Test
     void aZeroStopTimeoutStopsImmediately() throws Exception {
-        server = new TomcatServer(new App().get("/", req -> WebResponse.text("ok")))
-                .port(0)
+        server = new TomcatServer(new App().get("/", req -> WebResponse.text("ok")), 0)
                 .stopTimeout(Duration.ZERO);
         server.start();
         assertThat(getFrom(server.port(), "/").statusCode()).isEqualTo(200);
@@ -875,7 +917,7 @@ class TomcatServerTest {
     /** Ctrl-C stops the server, and the hook goes away again with it. */
     @Test
     void theShutdownHookIsRemovedOnStop() {
-        server = new TomcatServer(new App()).port(0);
+        server = new TomcatServer(new App(), 0);
         server.start();
         Thread registered = server.shutdownHookThread();
         assertThat(registered).as("a shutdown hook should be registered by default").isNotNull();
@@ -890,7 +932,7 @@ class TomcatServerTest {
 
     @Test
     void theShutdownHookCanBeTurnedOff() {
-        server = new TomcatServer(new App()).port(0).shutdownHook(false);
+        server = new TomcatServer(new App(), 0).shutdownHook(false);
         server.start();
 
         assertThat(server.shutdownHookThread()).isNull();
@@ -899,7 +941,7 @@ class TomcatServerTest {
     /** The default base directory is temporary, so nothing lands next to the build. */
     @Test
     void nothingIsWrittenToTheWorkingDirectory() {
-        server = new TomcatServer(new App()).port(0);
+        server = new TomcatServer(new App(), 0);
         server.start();
 
         String base = server.tomcat().getServer().getCatalinaBase().getAbsolutePath();
@@ -925,7 +967,7 @@ class TomcatServerTest {
                         Thread.sleep(500);
                         return WebResponse.text("finished");
                     })
-                    .server((a, port) -> new TomcatServer(a).port(port).executor(pool))
+                    .server((a, port) -> new TomcatServer(a, port).executor(pool))
                     .start(0);
             assertThat(get("/").statusCode()).isEqualTo(200);
 
@@ -955,8 +997,7 @@ class TomcatServerTest {
                 .get("/",
                         req -> WebResponse.text(
                                 Thread.currentThread().isVirtual() ? "virtual" : "platform"))
-                .server((a, port) -> new TomcatServer(a)
-                        .port(port)
+                .server((a, port) -> new TomcatServer(a, port)
                         .executor(Executors.newVirtualThreadPerTaskExecutor()))
                 .start(0);
 
@@ -977,8 +1018,7 @@ class TomcatServerTest {
                     Thread.sleep(2_500);
                     return WebResponse.text("finished");
                 })
-                .server((a, port) -> new TomcatServer(a)
-                        .port(port)
+                .server((a, port) -> new TomcatServer(a, port)
                         .executor(Executors.newVirtualThreadPerTaskExecutor()))
                 .start(0);
 
@@ -994,7 +1034,7 @@ class TomcatServerTest {
 
     @Test
     void theRunningTomcatIsReachable() {
-        server = new TomcatServer(new App()).port(0);
+        server = new TomcatServer(new App(), 0);
         server.start();
 
         assertThat(server.tomcat()).as("tomcat() should hand out the running server").isNotNull();
@@ -1008,12 +1048,12 @@ class TomcatServerTest {
      */
     @Test
     void aFailedStartDoesNotHoldThePort() throws Exception {
-        server = new TomcatServer(new App().get("/", req -> WebResponse.text("first"))).port(0);
+        server = new TomcatServer(new App().get("/", req -> WebResponse.text("first")), 0);
         server.start();
         int taken = server.port();
 
         App refused = new App();
-        TomcatServer second = new TomcatServer(refused).port(taken);
+        TomcatServer second = new TomcatServer(refused, taken);
         assertThatThrownBy(second::start)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Failed to start Tomcat on port " + taken);
@@ -1025,7 +1065,7 @@ class TomcatServerTest {
         server = null;
 
         TomcatServer third =
-                new TomcatServer(new App().get("/", req -> WebResponse.text("third"))).port(taken);
+                new TomcatServer(new App().get("/", req -> WebResponse.text("third")), taken);
         third.start();
         try {
             assertThat(getFrom(third.port(), "/").body()).isEqualTo("third");
@@ -1042,7 +1082,7 @@ class TomcatServerTest {
     @Test
     void registrationClosesWhileTheServerServesTheApp() throws Exception {
         App served = new App().get("/", req -> WebResponse.text("ok"));
-        server = new TomcatServer(served).port(0);
+        server = new TomcatServer(served, 0);
         server.start();
 
         assertThatIllegalStateException()
@@ -1287,7 +1327,7 @@ class TomcatServerTest {
                     req.session().set("k", "v");
                     return WebResponse.text("set");
                 })
-                .server((a, port) -> new TomcatServer(a).port(port).contextPath("/app"))
+                .server((a, port) -> new TomcatServer(a, port).contextPath("/app"))
                 .start(0);
 
         assertThat(get("/app/session").headers().allValues("Set-Cookie"))
@@ -1329,7 +1369,7 @@ class TomcatServerTest {
     void aContextPathWithoutItsLeadingSlashIsMountedUnderIt() throws Exception {
         app = new App()
                 .get("/", req -> WebResponse.text("root"))
-                .server((a, port) -> new TomcatServer(a).port(port).contextPath("app"))
+                .server((a, port) -> new TomcatServer(a, port).contextPath("app"))
                 .start(0);
 
         assertThat(get("/app/").body()).isEqualTo("root");
@@ -1391,7 +1431,7 @@ class TomcatServerTest {
     @Test
     void aFilterThatFailsToInitializeFailsTheStart() throws Exception {
         App refused = new App().get("/", req -> WebResponse.text("ok"));
-        TomcatServer failing = new TomcatServer(refused).port(0).customizeContext(context -> {
+        TomcatServer failing = new TomcatServer(refused, 0).customizeContext(context -> {
             FilterDef def = new FilterDef();
             def.setFilterName("failing");
             def.setFilter(new jakarta.servlet.Filter() {
@@ -1421,7 +1461,7 @@ class TomcatServerTest {
                 .as("a start that failed never served, so registration stays open")
                 .doesNotThrowAnyException();
 
-        server = new TomcatServer(refused).port(0);
+        server = new TomcatServer(refused, 0);
         server.start();
         assertThat(getFrom(server.port(), "/late").body()).isEqualTo("late");
     }

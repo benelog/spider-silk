@@ -1,13 +1,12 @@
 = 서버
 :navtitle: 서버
 
-``JettyServer``에는 애플리케이션이 흔히 조정하는 설정마다 메서드가 있다.
+``JettyServer``는 생성자에서 애플리케이션과 포트를 받으며, 애플리케이션이 흔히 조정하는 설정마다 메서드가 있다.
 그 밖의 설정은 커스터마이저로 바꾸며, 커스터마이저는 시작 직전에 실제 Jetty 객체를 대상으로 실행된다:
 
 [source,java]
 ----
-new JettyServer(app)
-        .port(8443)
+new JettyServer(app, 8443)
         .host("127.0.0.1")
         .contextPath("/app")
         .sessions(false)
@@ -33,7 +32,7 @@ new JettyServer(app)
 QueuedThreadPool pool = new QueuedThreadPool();
 pool.setVirtualThreadsExecutor(VirtualThreads.getDefaultVirtualThreadsExecutor());
 
-app.server((a, port) -> new JettyServer(a).port(port).threadPool(pool))
+app.server((a, port) -> new JettyServer(a, port).threadPool(pool))
    .start(8080);
 ----
 
@@ -58,18 +57,23 @@ Tomcat과 Undertow는 그런 요청에 503으로 응답한다.
 
 [source,java]
 ----
-app.server((a, port) -> new JettyServer(a).port(port).sessions(false))
+app.server((a, port) -> new JettyServer(a, port).sessions(false))
    .start(9000);
 
-app.server((a, port) -> new TomcatServer(a).port(port)) // spider-silk-tomcat
+app.server(TomcatServer::new) // spider-silk-tomcat
    .start(9000);
 
-app.server((a, port) -> new UndertowServer(a).port(port)) // spider-silk-undertow
+app.server(UndertowServer::new) // spider-silk-undertow
    .start(9000);
 
-app.server((a, port) -> new MyOwnServer(a, port)) // implements WebServer
+app.server(MyOwnServer::new) // implements WebServer
    .start(9000);
 ----
+
+팩토리는 애플리케이션과 ``app.start(port)``가 받은 포트를 넘겨받는다.
+세 서버는 각각 생성자에서 같은 두 값을 받으므로, ``TomcatServer::new`` 같은 생성자 참조가 그 자체로 팩토리가 된다.
+``(App, int)`` 생성자를 둔 직접 만든 서버도 같은 방식으로 지정한다.
+서버를 조정하는 팩토리도 같은 생성자 호출에서 포트를 넘기므로, 서버는 ``app.start(port)``가 요청한 포트에 바인딩된다.
 
 ``WebServer``는 메서드 네 개(`start`, `stop`, `join`, `port`)로 이루어지므로, 다른 구현체를 만드는 것은 작은 일이다.
 구현체 두 개가 이미 있다: xref:tomcat.adoc[Tomcat]과 xref:undertow.adoc[Undertow]이며, 각각 묶인 서버의 이름을 딴 모듈에 있다.
@@ -84,15 +88,15 @@ TLS를 종료하는 프록시 뒤에서 서버는 ``X-Forwarded-Proto``를 읽�
 [source,java]
 ----
 // Jetty
-app.server((a, port) -> new JettyServer(a).port(port)
+app.server((a, port) -> new JettyServer(a, port)
         .customizeHttpConfiguration(http -> http.addCustomizer(new ForwardedRequestCustomizer())));
 
 // Tomcat
-app.server((a, port) -> new TomcatServer(a).port(port)
+app.server((a, port) -> new TomcatServer(a, port)
         .customizeTomcat(tomcat -> tomcat.getEngine().getPipeline().addValve(new RemoteIpValve())));
 
 // Undertow
-app.server((a, port) -> new UndertowServer(a).port(port)
+app.server((a, port) -> new UndertowServer(a, port)
         .customizeDeployment(info -> info.addInitialHandlerChainWrapper(ProxyPeerAddressHandler::new)));
 ----
 
@@ -191,4 +195,4 @@ Tomcat의 보안 권고도 대부분의 엔터프라이즈 프로세스가 이�
 단점은 사용자 층이 좁다는 점이다: 독립 제품이 아니라 WildFly 컴포넌트이므로, 운영상의 친숙함과 주변 도구가 Tomcat보다 부족하다.
 
 이 선택은 쉽게 되돌릴 수 있다.
-어느 방향으로 서버를 바꾸든 팩토리의 같은 한 줄만 고치면 된다.
+어느 방향으로 서버를 바꾸든 ``app.server(UndertowServer::new)``처럼 팩토리의 같은 한 줄만 고치면 된다.

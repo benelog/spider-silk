@@ -31,7 +31,7 @@ It only keeps an unused server off the classpath.
 ----
 new App()
         .get("/hello/{name}", req -> WebResponse.text("Hello " + req.pathParam("name")))
-        .server((app, port) -> new TomcatServer(app).port(port))
+        .server(TomcatServer::new)
         .start(8080);
 ----
 
@@ -39,8 +39,7 @@ The `TomcatServer` surface mirrors `JettyServer` method for method, so switching
 
 [source,java]
 ----
-new TomcatServer(app)
-        .port(8443)
+new TomcatServer(app, 8443)
         .host("127.0.0.1")
         .contextPath("/app")
         .baseDir(Path.of("/var/tmp/tomcat")) // default: a temp dir, deleted on stop

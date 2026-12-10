@@ -293,7 +293,7 @@ class SseTest {
         CountDownLatch handlerEnded = new CountDownLatch(1);
         String event = "x".repeat(64 * 1024);
         App app = new App()
-                .server((a, port) -> new JettyServer(a).port(port).stopTimeout(Duration.ofSeconds(1)))
+                .server((a, port) -> new JettyServer(a, port).stopTimeout(Duration.ofSeconds(1)))
                 .get("/events", req -> WebResponse.sse(stream -> {
                     try {
                         while (stream.isOpen()) {
