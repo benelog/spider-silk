@@ -16,6 +16,11 @@ import java.util.function.Consumer;
  * });
  * }</pre>
  *
+ * <p>Each registration here is the {@link App}'s under the resolved path, so
+ * the checks {@link App} describes apply to that path: a malformed segment, a
+ * route an earlier one of its method already covers, and a {@code null}
+ * handler each throw at registration, prefix included.
+ *
  * <p>The group is an argument, not ambient state. Spark's static-import
  * equivalent keeps the prefix in a thread local, which rules out two
  * applications in one JVM; passing the registrar costs one lambda parameter

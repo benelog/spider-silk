@@ -44,6 +44,8 @@ app.beforeRoute("/admin/*", req -> req.session().get("user") == null
         : null); // carry on
 ----
 
+A filter path follows the xref:routing.adoc[route pattern rules], so `++/admin/**++`, `++/admin*++`, and `++/admin/*.json++` throw `IllegalArgumentException` at registration instead of registering a guard that covers nothing.
+
 A before-filter that returns a response ends the request there.
 Returning `null` continues to the next filter and then to routing or the matched handler.
 Throw `new HttpException(HttpStatus.UNAUTHORIZED, "...")` to reject without a body of your own, and let `statusPage(HttpStatus.UNAUTHORIZED, ...)` render it.

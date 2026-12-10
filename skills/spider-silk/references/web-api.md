@@ -16,10 +16,12 @@ app.get("/api/decks", "List every deck", api::listDecks); // description, kept a
 
 - Patterns compare segment by segment; there are no regular expressions.
 - A trailing `*` (only allowed last) matches the rest including nothing, so `/admin/*` covers `/admin` itself, and it captures nothing.
+- A segment is a literal, `{name}`, a final `*`, or a final `{name*}`. Anything else throws `IllegalArgumentException` at registration, routes, filter paths, and `Cors.forPath` alike: `/admin/**`, `/admin*`, `/files/*.json`, `/y/{id`, `/files/{name}.json`.
 - A trailing `{name*}` matches the same paths and binds them: `req.pathParam("path")` is `docs/a.txt` under `/files/docs/a.txt`, and `""` under `/files`. `/files/*` and `/files/{path*}` are the same shape, so only one of them registers.
 - A trailing slash on the request is ignored.
 - Registration order breaks ties, so register a literal route (`/study/today`) before a variable one (`/study/{mode}`).
-- A second route matching the same requests (same path, or same shape with a variable renamed) throws `IllegalStateException` at registration.
+- A route whose every request an earlier route of the same method already matches (same path, same shape with a variable renamed, or `/items/new` after `/items/{id}`) throws `IllegalStateException` at registration, naming both routes. An explicit `app.head` route is compared with earlier `head` routes only, because it answers HEAD before any GET route.
+- A `null` handler throws `NullPointerException` at registration.
 - No route: 404; wrong method: 405 with an `Allow` header; for GET/HEAD, static files are consulted before the 404.
 - HEAD and OPTIONS are answered automatically (HEAD runs the GET and drops the body; OPTIONS answers with `Allow`); register `app.head`/`app.options` only to override, e.g. a CORS preflight.
 

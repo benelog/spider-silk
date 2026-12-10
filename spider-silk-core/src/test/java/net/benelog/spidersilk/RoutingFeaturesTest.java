@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
 
@@ -311,6 +312,125 @@ class RoutingFeaturesTest {
     void wildcardIsOnlyAllowedAsTheLastSegment() {
         assertThatThrownBy(() -> new App().beforeRoute("/*/edit", req -> null))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /**
+     * Each of these registered as a literal no request spells, so a guard
+     * written this way answered 200 where it meant 403.
+     */
+    @Test
+    void aFilterPathTheRouterWouldReadAsALiteralFailsAtRegistration() {
+        assertThatThrownBy(() -> new App().beforeRoute("/admin/**", req -> null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("write \"/admin/*\", which covers /admin and everything under it");
+        assertThatThrownBy(() -> new App().beforeRequest("/admin*", req -> null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("\"/admin*\"");
+        assertThatThrownBy(() -> new App().afterRoute("/admin/*.json", (req, res) -> res))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("\"/admin/*.json\"");
+        assertThatThrownBy(() -> Cors.anyOrigin().forPath("/api/**"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("write \"/api/*\"");
+        assertThatThrownBy(() -> new App().path("/admin", admin -> admin.beforeRoute("/**", req -> null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("write \"/admin/*\"");
+        assertThatThrownBy(() -> new App().get("/y/{id", req -> WebResponse.text("")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("\"/y/{id\"");
+    }
+
+    /** The guard the Ant-style spelling meant still covers the prefix and what is under it. */
+    @Test
+    void theSingleStarGuardsWhatTheDoubleStarMeant() {
+        App app = new App()
+                .get("/admin/users", req -> WebResponse.text("OPEN"))
+                .beforeRequest("/admin/*", req -> WebResponse.empty(HttpStatus.FORBIDDEN));
+
+        WebTest.test(app, client -> {
+            assertThat(client.get("/admin/users").statusCode()).isEqualTo(403);
+            assertThat(client.get("/admin").statusCode()).isEqualTo(403);
+        });
+    }
+
+    /**
+     * "/items/new" after "/items/{id}" registered, and its requests went to the
+     * variable, which answered 400 for "new".
+     */
+    @Test
+    void aRouteAnEarlierRouteCoversFailsAtRegistration() {
+        App app = new App().get("/items/{id}", req -> WebResponse.text("item " + req.pathParamLong("id")));
+
+        assertThatThrownBy(() -> app.get("/items/new", req -> WebResponse.text("new form")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("GET /items/new could never run: GET /items/{id}");
+        assertThatThrownBy(() -> app.path("/items", items -> items.get("/new", req -> WebResponse.text(""))))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("GET /items/new could never run");
+        assertThat(app.routes()).containsExactly(new Route("GET", "/items/{id}"));
+    }
+
+    @Test
+    void theNarrowerRouteRegisteredFirstAnswersItsOwnPath() {
+        App app = new App()
+                .get("/items/new", req -> WebResponse.text("new form"))
+                .get("/items/{id}", req -> WebResponse.text("item " + req.pathParamLong("id")));
+
+        WebTest.test(app, client -> {
+            assertThat(client.get("/items/new").body()).isEqualTo("new form");
+            assertThat(client.get("/items/7").body()).isEqualTo("item 7");
+        });
+    }
+
+    /** A HEAD route is asked before any GET route, so a GET route covering its path leaves it its HEADs. */
+    @Test
+    void aHeadRouteUnderAGetRouteThatCoversItStillAnswersHead() {
+        App app = new App()
+                .get("/items/{id}", req -> WebResponse.text("item " + req.pathParam("id")))
+                .head("/items/new", req -> WebResponse.empty().header("X-Form", "new"));
+
+        WebTest.test(app, client -> {
+            assertThat(client.head("/items/new").headers().firstValue("X-Form")).contains("new");
+            assertThat(client.head("/items/7").headers().firstValue("X-Form")).isEmpty();
+            assertThat(client.get("/items/new").body()).isEqualTo("item new");
+        });
+    }
+
+    /** A null handler registered, and the request it was meant for answered 500. */
+    @Test
+    void aNullHandlerFailsAtRegistrationOnEveryRouteMethod() {
+        Handler none = null;
+        List<Consumer<App>> appRegistrations = List.of(
+                app -> app.get("/n", none), app -> app.get("/n", "d", none),
+                app -> app.post("/n", none), app -> app.post("/n", "d", none),
+                app -> app.put("/n", none), app -> app.put("/n", "d", none),
+                app -> app.patch("/n", none), app -> app.patch("/n", "d", none),
+                app -> app.delete("/n", none), app -> app.delete("/n", "d", none),
+                app -> app.head("/n", none), app -> app.head("/n", "d", none),
+                app -> app.options("/n", none), app -> app.options("/n", "d", none));
+        List<Consumer<RouteGroup>> groupRegistrations = List.of(
+                group -> group.get("/n", none), group -> group.get("/n", "d", none),
+                group -> group.post("/n", none), group -> group.post("/n", "d", none),
+                group -> group.put("/n", none), group -> group.put("/n", "d", none),
+                group -> group.patch("/n", none), group -> group.patch("/n", "d", none),
+                group -> group.delete("/n", none), group -> group.delete("/n", "d", none),
+                group -> group.head("/n", none), group -> group.head("/n", "d", none),
+                group -> group.options("/n", none), group -> group.options("/n", "d", none));
+
+        for (var registration : appRegistrations) {
+            App app = new App();
+            assertThatThrownBy(() -> registration.accept(app))
+                    .isInstanceOf(NullPointerException.class)
+                    .hasMessage("handler");
+            assertThat(app.routes()).isEmpty();
+        }
+        for (var registration : groupRegistrations) {
+            App app = new App();
+            assertThatThrownBy(() -> app.path("/g", registration))
+                    .isInstanceOf(NullPointerException.class)
+                    .hasMessage("handler");
+            assertThat(app.routes()).isEmpty();
+        }
     }
 
     /** A named tail hands the handler what a bare "*" only matched. */

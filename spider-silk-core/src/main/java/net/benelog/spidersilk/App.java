@@ -35,6 +35,17 @@ import net.benelog.spidersilk.server.WebServerFactory;
  * {@link #start(int)} runs the bundled Jetty. To deploy to an external servlet
  * container instead, skip it and map {@link AppServlet} yourself.
  *
+ * <p>A path, a route's or a filter's, is a pattern whose every segment is a
+ * literal, a {@code {name}} variable, a final {@code *}, or a final
+ * {@code {name*}} tail. Anything else — {@code "/admin/**"},
+ * {@code "/admin*"}, <code>"/y/&#123;id"</code> — throws {@link IllegalArgumentException}
+ * at registration, since the router would take it as a literal no request
+ * spells. Registration order breaks ties between routes that both match, so a
+ * route whose every request an earlier route of the same method already
+ * matches could never run, and it throws {@link IllegalStateException} naming
+ * both: register {@code "/items/new"} before {@code "/items/{id}"}, not after.
+ * A {@code null} handler throws {@link NullPointerException}.
+ *
  * <p>Everything is registered before the application serves: a route, a filter,
  * or a setting added while an {@link AppServlet} is serving it throws
  * {@link IllegalStateException}. That covers {@code start}, a server started
@@ -172,6 +183,10 @@ public final class App {
     /**
      * A HEAD of its own. Rarely needed: a GET route already answers HEAD with
      * its headers and no body.
+     *
+     * <p>A HEAD route answers before any GET route is asked, whichever was
+     * registered first, so it is checked against the HEAD routes before it
+     * only, and the GET routes it overlaps still register.
      */
     public App head(String path, Handler handler) {
         register(() -> router.add("HEAD", path, handler));
@@ -262,7 +277,8 @@ public final class App {
     /**
      * A filter that runs before routes whose path matches. A trailing "*"
      * covers the prefix and everything under it, so "/admin/*" guards
-     * "/admin" as well as "/admin/users".
+     * "/admin" as well as "/admin/users". "/admin/**" and "/admin*" throw
+     * {@link IllegalArgumentException} rather than guard nothing.
      */
     public App beforeRoute(String path, BeforeFilter filter) {
         Objects.requireNonNull(filter, "filter");

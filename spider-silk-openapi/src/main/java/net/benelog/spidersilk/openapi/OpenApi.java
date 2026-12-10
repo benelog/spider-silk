@@ -25,9 +25,8 @@ import net.benelog.silkjson.JsonValue;
  * <p>A reader over the route list, and nothing more. Core hands the list out as
  * plain data and needs no change to allow this: {@code PathPattern}'s
  * {@code {deckId}} is OpenAPI's path template verbatim, so there is almost
- * nothing to translate and nothing at all to reflect over. The translations
- * are the star of a named tail, which a template has no room for, and a brace
- * inside a literal segment, which a template would read as a variable.
+ * nothing to translate and nothing at all to reflect over. The one
+ * translation is the star of a named tail, which a template has no room for.
  * The module exists because that reading
  * is worth writing once rather than in every application, not because a spec
  * format belongs in the web tier — which is why it is a module of its own, the
@@ -80,11 +79,12 @@ public final class OpenApi {
      * dropping it quietly would publish a document that claims the application
      * answers less than it does.
      *
-     * <p>A segment is a variable only when the whole of it is one, as it is to
-     * the router. {@code /files/*.txt} is a literal path and comes out as one,
-     * and {@code /files/{name}.json} is a literal too, so its braces come out
-     * percent-encoded, {@code /files/%7Bname%7D.json}, rather than as a
-     * template variable no parameter declares.
+     * <p>A path the router refuses at registration is refused here too: a
+     * {@code *} inside a segment, as in {@code /files/*.txt}, and a brace that
+     * does not enclose a whole segment, as in {@code /files/{name}.json} or
+     * {@code /files/{a}{b}}. No application registers one, so only a list built
+     * by hand can carry it, and a template would read its braces as a variable
+     * no parameter declares.
      *
      * <p>Two routes whose templates OpenAPI would read as one path throw as
      * well, naming both. OpenAPI identifies a templated path by its hierarchy
@@ -94,7 +94,7 @@ public final class OpenApi {
      * between them, under which one operation would quietly replace the other.
      *
      * @throws IllegalArgumentException if a route's path has a bare wildcard
-     *         segment or a variable a template cannot name, or two routes come out as one OpenAPI path under
+     *         segment or a segment the router refuses, or two routes come out as one OpenAPI path under
      *         different variable names or router shapes
      */
     public static JsonValue document(String title, String version, List<Route> routes) {
@@ -143,14 +143,18 @@ public final class OpenApi {
     }
 
     /**
-     * Refuses what the router matches but a template cannot say: a bare
-     * {@code *} segment, a wildcard with no name, and a variable whose name is
-     * empty or holds a brace, which a template would read as no variable or as
-     * two. A {@code *} inside a segment, {@code /files/*.txt}, is a literal to
-     * the router and to a template alike, and passes.
+     * Refuses what a template cannot say: a bare {@code *} segment, which the
+     * router matches as a wildcard with no name, and a segment the router itself
+     * refuses at registration, which only a list built by hand can hold. That
+     * is a {@code *} anywhere but alone or closing a final tail, a brace
+     * anywhere but around a whole {@code {name}} or {@code {name*}} whose name
+     * is not empty and holds no brace or star, and a tail before the last
+     * segment.
      */
     private static void rejectUntemplatable(Route route, String pattern) {
-        for (String segment : pattern.split("/", -1)) {
+        String[] segments = pattern.split("/", -1);
+        for (int i = 0; i < segments.length; i++) {
+            String segment = segments[i];
             if (segment.equals("*")) {
                 throw new IllegalArgumentException(
                         "A wildcard route has no OpenAPI path template: " + route.method() + " "
@@ -158,11 +162,15 @@ public final class OpenApi {
                                 + " the list passed here.");
             }
             String name = variableName(segment);
-            if (name != null && (name.isEmpty() || name.contains("{") || name.contains("}"))) {
+            String checked = name == null ? segment : name;
+            boolean wellFormed = checked.indexOf('{') < 0 && checked.indexOf('}') < 0
+                    && checked.indexOf('*') < 0 && (name == null || !name.isEmpty())
+                    && (i == segments.length - 1 || !isTail(segment));
+            if (!wellFormed) {
                 throw new IllegalArgumentException(
-                        "A path variable has no OpenAPI name: " + route.method() + " " + route.path()
-                                + ". A template's variable is a name with no braces in it; rename it,"
-                                + " or leave the route out of the list passed here.");
+                        "Not a path the router registers: " + route.method() + " " + route.path()
+                                + ". A segment is a literal with no brace or *, a whole {name}, or a final"
+                                + " {name*}, and the router refuses " + segment + " at registration.");
             }
         }
     }
@@ -171,10 +179,9 @@ public final class OpenApi {
      * The OpenAPI path template of a route's pattern, segment by segment. A
      * variable is written as it is, and a named tail loses its star:
      * {@code /files/{path*}} is written {@code /files/{path}}, since a template
-     * has no star to carry. A literal segment has its braces percent-encoded,
-     * because the router reads {@code {name}.json} as a literal, matching only
-     * a request for {@code /files/%7Bname%7D.json}, where a template would read
-     * a variable.
+     * has no star to carry. A literal is written as it is: it holds no brace a
+     * template could read as a variable, because the router refuses one and
+     * {@code rejectUntemplatable} has already refused it here.
      */
     private static String template(String pattern) {
         String[] segments = pattern.substring(1).split("/", -1);
@@ -184,10 +191,8 @@ public final class OpenApi {
             template.append('/');
             if (i == segments.length - 1 && isTail(segment)) {
                 template.append(segment, 0, segment.length() - 2).append('}');
-            } else if (isVariable(segment)) {
-                template.append(segment);
             } else {
-                template.append(segment.replace("{", "%7B").replace("}", "%7D"));
+                template.append(segment);
             }
         }
         return template.toString();
@@ -201,7 +206,7 @@ public final class OpenApi {
         return isVariable(segment) ? segment.substring(1, segment.length() - 1) : null;
     }
 
-    /** A whole-segment "{name}", the router's test for a variable; "{name}.json" is a literal. */
+    /** A whole-segment "{name}", the router's test for a variable. */
     private static boolean isVariable(String segment) {
         return segment.length() >= 2 && segment.startsWith("{") && segment.endsWith("}");
     }

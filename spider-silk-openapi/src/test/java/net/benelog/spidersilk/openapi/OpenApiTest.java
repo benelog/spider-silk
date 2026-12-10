@@ -105,43 +105,26 @@ class OpenApiTest {
                 .hasMessageContaining("GET /api/*");
     }
 
-    /** The router reads a star inside a segment as a literal, and so does a template. */
-    @Test
-    void writesAStarInsideASegmentAsTheLiteralItIs() {
-        App app = new App().get("/files/*.txt", req -> WebResponse.text("text"));
-
-        JsonObject paths = OpenApi.document("Files", "1.0.0", app.routes()).asObject()
-                .getObject("paths");
-
-        assertThat(paths.has("/files/*.txt")).isTrue();
-        assertThat(paths.getObject("/files/*.txt").getObject("get").has("parameters")).isFalse();
-    }
-
     /**
-     * "{name}.json" is a literal to the router, which matches only a request
-     * for it spelled out; written as it is, a template would read a variable
-     * no parameter declares, and the document would be invalid.
+     * The router refuses a star inside a segment, a brace around less than a
+     * whole segment, and a tail before the end, so only a hand-built list can
+     * hold one, and the export refuses it the way the router does.
      */
     @Test
-    void percentEncodesTheBracesOfALiteralSegment() {
-        App app = new App().get("/files/{name}.json", req -> WebResponse.text("json"));
+    void refusesAPathTheRouterRefuses() {
+        for (String path : List.of("/files/*.txt", "/files/{name}.json", "/files/{a}{b}", "/files/{id",
+                "/files/{rest*}/edit")) {
+            List<Route> handBuilt = List.of(new Route("GET", path));
 
-        JsonObject paths = OpenApi.document("Files", "1.0.0", app.routes()).asObject()
-                .getObject("paths");
-
-        assertThat(paths.has("/files/{name}.json")).isFalse();
-        assertThat(paths.getObject("/files/%7Bname%7D.json").getObject("get").has("parameters"))
-                .isFalse();
-    }
-
-    /** A variable a template cannot name is refused rather than written as something else. */
-    @Test
-    void refusesAVariableATemplateCannotName() {
-        List<Route> braced = List.of(new Route("GET", "/files/{a}{b}"));
-
-        assertThatThrownBy(() -> OpenApi.document("Files", "1.0.0", braced))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("GET /files/{a}{b}");
+            assertThatThrownBy(() -> OpenApi.document("Files", "1.0.0", handBuilt))
+                    .as(path)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("GET " + path)
+                    .hasMessageContaining("Not a path the router registers");
+            assertThatThrownBy(() -> new App().get(path, req -> WebResponse.text("")))
+                    .as(path)
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
     }
 
     /**

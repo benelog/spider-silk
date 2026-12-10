@@ -3,7 +3,9 @@ package net.benelog.spidersilk;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -27,8 +29,18 @@ import org.jspecify.annotations.Nullable;
  * <p>A variable name appears once per pattern, a named tail included:
  * "/tenants/{id}/items/{id}" and "/decks/{id}/{id*}" are rejected, since one
  * binding would silently overwrite the other.
+ *
+ * <p>Every segment is one of four things: a literal with no "*", "{", or "}"
+ * in it, a "{name}" variable, a final "*", or a final "{name*}" tail. Anything
+ * else is rejected, because the router would take it as a literal no request
+ * path spells: "/admin/**", "/admin*", and "/admin/*.json" would guard nothing,
+ * and "/y/{id" would answer 404 for "/y/3". A literal segment is therefore never
+ * "{}", which is what lets {@link #probes(int)} stand "{}" in for any value.
  */
 final class PathPattern {
+
+    /** What a probe path holds where any segment would do. No literal segment is this. */
+    private static final String ANY_SEGMENT = "{}";
 
     private final String[] segments;
     private final boolean matchesRest;
@@ -37,8 +49,11 @@ final class PathPattern {
     private final @Nullable String tailName;
 
     PathPattern(String pattern) {
+        Objects.requireNonNull(pattern, "path");
         rejectWhitespace(pattern);
         String[] parsed = split(pattern);
+        rejectNamelessVariables(pattern, parsed);
+        rejectMalformedSegments(pattern, parsed);
         for (int i = 0; i < parsed.length - 1; i++) {
             if (parsed[i].equals("*")) {
                 throw new IllegalArgumentException(
@@ -49,7 +64,6 @@ final class PathPattern {
                         "\"" + parsed[i] + "\" is only allowed as the last segment: " + pattern);
             }
         }
-        rejectNamelessVariables(pattern, parsed);
         rejectDuplicateNames(pattern, parsed);
         String last = parsed.length == 0 ? null : parsed[parsed.length - 1];
         this.tailName = last == null ? null : tailVariableName(last);
@@ -87,6 +101,52 @@ final class PathPattern {
                         .formatted(pattern, segment));
             }
         }
+    }
+
+    /**
+     * A segment is a literal, a whole "{name}" or "{name*}", or "*". The router
+     * takes anything else as a literal no request spells, so a filter written
+     * "/admin/**", "/admin*", or "/admin/*.json" would register, guard nothing,
+     * and fail open, and a route written "/y/{id" would answer 404.
+     * Where a "*" stands alone is checked after this, by the caller.
+     */
+    private static void rejectMalformedSegments(String pattern, String[] parsed) {
+        for (int i = 0; i < parsed.length; i++) {
+            String segment = parsed[i];
+            if (segment.equals("*") || isWellFormedVariable(segment)) {
+                continue;
+            }
+            if (segment.equals("**")) {
+                String prefix = "/" + String.join("/", Arrays.copyOf(parsed, i));
+                throw new IllegalArgumentException(("\"**\" is not a path pattern: \"%s\"."
+                        + " A final * already matches the rest of the path: write \"%s\","
+                        + " which covers %s and everything under it.")
+                        .formatted(pattern, prefix.equals("/") ? "/*" : prefix + "/*", prefix));
+            }
+            if (segment.indexOf('{') >= 0 || segment.indexOf('}') >= 0) {
+                throw new IllegalArgumentException(("A path variable is a whole segment: \"%s\" has %s."
+                        + " Write {name}, or {name*} as the last segment, with no brace or * in the name.")
+                        .formatted(pattern, segment));
+            }
+            if (segment.indexOf('*') >= 0) {
+                throw new IllegalArgumentException(("A * is a segment of its own: \"%s\" has %s."
+                        + " A pattern has no wildcard inside a segment; end it with * or {path*}"
+                        + " to match the rest of the path.")
+                        .formatted(pattern, segment));
+            }
+        }
+    }
+
+    /**
+     * "{name}" or "{name*}", the name non-empty and free of braces and stars.
+     * Where a tail may stand is not this method's concern.
+     */
+    private static boolean isWellFormedVariable(String segment) {
+        if (segment.length() < 3 || !segment.startsWith("{") || !segment.endsWith("}")) {
+            return false;
+        }
+        String name = segment.substring(1, segment.length() - (segment.endsWith("*}") ? 2 : 1));
+        return !name.isEmpty() && name.indexOf('{') < 0 && name.indexOf('}') < 0 && name.indexOf('*') < 0;
     }
 
     /**
@@ -166,6 +226,41 @@ final class PathPattern {
             sb.append("/*");
         }
         return sb.isEmpty() ? "/" : sb.toString();
+    }
+
+    /** How many segments the pattern names, a final "*" or "{name*}" not counted. */
+    int segmentCount() {
+        return segments.length;
+    }
+
+    /**
+     * One path of each length this pattern matches, up to {@code longest}
+     * segments or its own count if that is more: its literals where it has
+     * literals, and "{}" where it has a variable or a tail. No literal is "{}",
+     * so another pattern matches a probe only when it matches every path of
+     * that length this one does. A router asks the routes before this one
+     * about each probe, and a route none of the probes reaches past them is a
+     * route that could never run.
+     *
+     * <p>A pattern without a tail has one length and so one probe. A tail
+     * matches every length from its own count on, and past {@code longest}
+     * every probe is answered alike, so a caller passes one more than the
+     * longest count it compares against.
+     */
+    List<String[]> probes(int longest) {
+        int last = matchesRest ? Math.max(segments.length, longest) : segments.length;
+        String[][] probes = new String[last - segments.length + 1][];
+        for (int length = segments.length; length <= last; length++) {
+            String[] probe = new String[length];
+            Arrays.fill(probe, ANY_SEGMENT);
+            for (int i = 0; i < segments.length; i++) {
+                if (!isVariable(segments[i])) {
+                    probe[i] = segments[i];
+                }
+            }
+            probes[length - segments.length] = probe;
+        }
+        return List.of(probes);
     }
 
     /** Returns the path variable map on a match, or null otherwise. */

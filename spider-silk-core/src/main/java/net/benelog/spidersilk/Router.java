@@ -17,6 +17,13 @@ import org.jspecify.annotations.Nullable;
  * <p>The index is only a way of not looking at routes that cannot match:
  * registration order still decides between two patterns that both do, so a
  * "/study/today" registered before "/study/{mode}" keeps winning.
+ *
+ * <p>The other order leaves "/study/today" nothing to answer, so it is refused
+ * at registration: a route whose every request an earlier route of the same
+ * method already answers throws {@link IllegalStateException}. Methods are
+ * compared one at a time. An explicit HEAD route is weighed against the HEAD
+ * routes before it only, because the servlet asks HEAD routes before it falls
+ * back to GET, and a GET route a HEAD route overlaps still answers its GETs.
  */
 final class Router {
 
@@ -54,14 +61,24 @@ final class Router {
     }
 
     void add(String method, String path, String description, Handler handler) {
-        // At the registration site rather than in routes(), where the stack trace
-        // would name the reader instead of the line that left the argument out.
+        // At the registration site rather than in routes() or in a request,
+        // where the stack trace would name the reader or the dispatcher instead
+        // of the line that left the argument out.
+        Objects.requireNonNull(path, "path");
         Objects.requireNonNull(description, "description");
+        Objects.requireNonNull(handler, "handler");
         Entry entry = new Entry(new Route(method, path, description), new PathPattern(path), handler);
-        Entry existing = byShape.putIfAbsent(method + " " + entry.pattern().canonicalForm(), entry);
+        String shape = method + " " + entry.pattern().canonicalForm();
+        Entry existing = byShape.get(shape);
         if (existing != null) {
             throw new IllegalStateException(duplicateMessage(entry, existing));
         }
+        MethodRoutes routes = byMethod.get(method);
+        List<Entry> covering = routes == null ? List.of() : routes.covering(entry.pattern());
+        if (!covering.isEmpty()) {
+            throw new IllegalStateException(coveredMessage(entry, covering));
+        }
+        byShape.put(shape, entry);
         registrations.add(entry);
         byMethod.computeIfAbsent(method, key -> new MethodRoutes()).add(entry);
     }
@@ -76,6 +93,22 @@ final class Router {
         return entry.path().equals(existing.path())
                 ? base
                 : base + " as " + existing.path() + ", which matches the same requests";
+    }
+
+    /**
+     * The same mistake when the earlier routes match more than the new one:
+     * "/items/{id}" before "/items/new" answers every request the second would,
+     * so the second could never run. Usually one route covers it; a tail can be
+     * covered by two between them, such as "/files" and "/files/{name}/*"
+     * before "/files/{path*}", and each is named.
+     */
+    private static String coveredMessage(Entry entry, List<Entry> covering) {
+        List<String> names = covering.stream().map(earlier -> earlier.method() + " " + earlier.path()).toList();
+        String earlier = names.size() == 1
+                ? names.getFirst() + ", registered before it, matches every request it does"
+                : String.join(" and ", names) + ", registered before it, match every request it does between them";
+        return entry.method() + " " + entry.path() + " could never run: " + earlier
+                + ". Register the narrower route first.";
     }
 
     /**
@@ -143,7 +176,39 @@ final class Router {
         /** Routes that can match any first segment: what a path with no bucket asks. */
         private final List<Entry> anyFirstSegment = new ArrayList<>();
 
+        /** The most segments any route here names, which bounds the probes {@link #covering} asks. */
+        private int longest;
+
+        /**
+         * The routes already here that would answer every request this pattern
+         * matches, each named once, or an empty list when some request would
+         * still reach it. Each probe the pattern offers is looked up the way a
+         * request is, so the answer is the router's own and not a second rule
+         * that could drift from it.
+         */
+        List<Entry> covering(PathPattern pattern) {
+            Set<Entry> covering = new LinkedHashSet<>();
+            for (String[] probe : pattern.probes(longest + 1)) {
+                Entry first = first(probe);
+                if (first == null) {
+                    return List.of();
+                }
+                covering.add(first);
+            }
+            return List.copyOf(covering);
+        }
+
+        private @Nullable Entry first(String[] segments) {
+            for (Entry entry : candidates(segments)) {
+                if (entry.pattern().match(segments) != null) {
+                    return entry;
+                }
+            }
+            return null;
+        }
+
         void add(Entry entry) {
+            longest = Math.max(longest, entry.pattern().segmentCount());
             String first = entry.pattern().literalFirstSegment();
             if (first == null) {
                 anyFirstSegment.add(entry);

@@ -125,12 +125,14 @@ class MatchedRouteTest {
 
     /** The route reported is the one the router chose, and the router breaks ties by registration order. */
     @Test
-    void reportsTheRouteTheRouterChoseNotTheMostLiteralOne() {
+    void reportsTheRouteTheRouterChoseNotTheOneWithTheLiteralPrefix() {
         App app = new App()
-                .get("/study/{mode}", req -> WebResponse.text(req.route().path()))
-                .get("/study/today", req -> WebResponse.text(req.route().path()));
+                .get("/{section}/today", req -> WebResponse.text(req.route().path()))
+                .get("/study/{mode}", req -> WebResponse.text(req.route().path()));
 
-        WebTest.test(app, client ->
-                assertThat(client.get("/study/today").body()).isEqualTo("/study/{mode}"));
+        WebTest.test(app, client -> {
+            assertThat(client.get("/study/today").body()).isEqualTo("/{section}/today");
+            assertThat(client.get("/study/review").body()).isEqualTo("/study/{mode}");
+        });
     }
 }

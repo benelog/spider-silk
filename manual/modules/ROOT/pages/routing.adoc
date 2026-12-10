@@ -7,6 +7,7 @@ HEAD and OPTIONS requests are answered automatically, so `head` and `options` ar
 The routing table is an explicit list.
 There is no annotation scanning, so only what is registered runs, and xref:route-introspection.adoc[`app.routes()`] hands the list back as data.
 Each of those methods also accepts a xref:route-introspection.adoc#descriptions[description] between the path and the handler, for what the path itself does not say.
+A `null` handler throws `NullPointerException` at registration, as a `null` filter does.
 
 == Path patterns
 
@@ -38,6 +39,14 @@ The slashes inside the tail are kept, because the tail is a remainder and not a 
 An empty tail matches, exactly as it does for `*`, so `/files` and `/files/` reach the route with the variable bound to the empty string.
 A named tail is allowed only as the last segment.
 `/files/*` and `/files/\{path*}` match the same requests, so registering both under one method throws `IllegalStateException`, as any two routes that match the same requests do.
+
+Every segment of a pattern is a literal, a `\{name}` variable, a final `++*++`, or a final `++{name*}++` tail.
+Anything else throws `IllegalArgumentException` at registration, and the message names the pattern.
+A `*` inside a segment, as in `++/admin*++` or `++/admin/*.json++`, is refused.
+A brace that does not enclose a whole segment, as in `++/y/{id++` or `++/files/{name}.json++`, is refused as well.
+`++/admin/**++` is refused with a pointer to `++/admin/*++`, which already covers the prefix and everything under it.
+The router would otherwise take each of these as a literal that no request spells, so a filter written that way would register and guard nothing.
+Filter paths and `Cors.forPath` are checked the same way.
 
 == Path variables
 
@@ -98,9 +107,14 @@ app.get("/study/today", study::today); // wins for /study/today
 app.get("/study/{mode}", study::byMode); // everything else under /study
 ----
 
-Registering a second route that matches exactly the same requests throws `IllegalStateException` on the spot.
-That includes the same path registered twice, and the same shape with a variable renamed.
+Registering a route that the routes before it already answer in full throws `IllegalStateException` on the spot.
+Registered the other way round, `++/study/{mode}++` answers every request `/study/today` matches, so `/study/today` would never run.
+The message names both routes, and registering the narrower route first resolves it.
+The check covers the same path registered twice, the same shape with a variable renamed, and an earlier pattern that matches more.
+`++/items/{id}++` before `/items/new`, `++/admin/*++` before `/admin/users`, and `/files/\{path*}` before `/files/a.txt` each throw.
+Two earlier routes can also cover one between them: `/files` and `++/files/{name}/*++` together match every request `/files/\{path*}` matches.
 Such a route could never run, and the exception reports it at registration instead of leaving a dead entry in the table.
+Routes of different methods never cover each other.
 
 [#registration-closes]
 == Registration while serving
@@ -134,3 +148,7 @@ Allow: GET, POST, HEAD, OPTIONS
 
 Register a route of your own with `app.head(...)` or `app.options(...)` when the automatic answer is not the one you want, which usually means a CORS preflight answered by hand rather than by xref:cors-compression-and-security-headers.adoc[`app.cors(...)`].
 Neither automatic answer appears in `app.routes()`, which reports only what was registered.
+
+A `head` route answers HEAD requests before any `GET` route is asked, whichever was registered first.
+The check for a route that could never run therefore compares a `head` route with the `head` routes before it only.
+A `GET` route that a `head` route overlaps still answers its GET requests, so it registers as well.

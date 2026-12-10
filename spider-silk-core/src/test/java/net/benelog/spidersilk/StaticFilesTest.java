@@ -154,6 +154,14 @@ class StaticFilesTest {
                 .hasMessage("hostedPath is a prefix, not a pattern: write \"/assets\", not \"/assets/*\"");
     }
 
+    /** A brace reads as a path variable, which a prefix cannot bind, so it is refused as a star is. */
+    @Test
+    void aHostedPathWithAVariableIsRefused() {
+        assertThatThrownBy(() -> StaticFiles.classpath("/public").hostedPath("/users/{id}"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("hostedPath is a prefix, not a pattern, and binds no path variable: \"/users/{id}\"");
+    }
+
     @Test
     void nestedFilesAreServed() {
         WebTest.test(new App().staticFiles("/public"),

@@ -16,12 +16,12 @@ class RouteIntrospectionTest {
     void listsRoutesInRegistrationOrder() {
         App app = new App()
                 .get("/{page}", noop)
-                .get("/decks", noop)
+                .get("/decks/{deckId}", noop)
                 .post("/decks", noop);
 
         assertThat(app.routes()).isEqualTo(List.of(
                 new Route("GET", "/{page}"),
-                new Route("GET", "/decks"),
+                new Route("GET", "/decks/{deckId}"),
                 new Route("POST", "/decks")));
     }
 

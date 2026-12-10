@@ -132,6 +132,75 @@ class PathPatternTest {
         assertThat(new PathPattern("/{path*}").literalFirstSegment()).isNull();
     }
 
+    /**
+     * A star inside a segment was a literal no request spells, so a filter on
+     * "/admin*" or "/admin/*.json" registered and guarded nothing.
+     */
+    @Test
+    void rejectsAStarInsideASegment() {
+        for (String pattern : List.of("/admin*", "/admin/*.json", "/files/a*b", "/*x/edit")) {
+            assertThatThrownBy(() -> new PathPattern(pattern))
+                    .as(pattern)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("\"" + pattern + "\"")
+                    .hasMessageContaining("A * is a segment of its own");
+        }
+    }
+
+    /** The Ant-style spelling is refused with the one that does what it meant. */
+    @Test
+    void rejectsADoubleStarAndNamesTheSingleStarThatCoversThePrefix() {
+        assertThatThrownBy(() -> new PathPattern("/admin/**"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("\"**\" is not a path pattern: \"/admin/**\"."
+                        + " A final * already matches the rest of the path: write \"/admin/*\","
+                        + " which covers /admin and everything under it.");
+        assertThatThrownBy(() -> new PathPattern("/**"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("write \"/*\", which covers / and everything under it");
+        assertThatThrownBy(() -> new PathPattern("/api/**/edit"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("write \"/api/*\"");
+    }
+
+    /** "{id" was a literal segment, so "/y/{id" answered 404 for "/y/3". */
+    @Test
+    void rejectsABraceThatDoesNotEncloseAWholeSegment() {
+        for (String pattern : List.of("/y/{id", "/y/id}", "/files/{name}.json", "/files/v{n}",
+                "/files/{a}{b}", "/{{id}}", "/{a*b}", "/x/{**}", "/x/{a*}*")) {
+            assertThatThrownBy(() -> new PathPattern(pattern))
+                    .as(pattern)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("\"" + pattern + "\"")
+                    .hasMessageContaining("A path variable is a whole segment");
+        }
+    }
+
+    @Test
+    void aNullPatternNamesTheArgument() {
+        assertThatThrownBy(() -> new PathPattern(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("path");
+    }
+
+    /** A pattern without a tail has one length, so one probe: its literals, and "{}" for each variable. */
+    @Test
+    void aFixedPatternOffersOneProbe() {
+        assertThat(new PathPattern("/decks/{deckId}/cards").probes(10))
+                .containsExactly(new String[] {"decks", "{}", "cards"});
+        assertThat(new PathPattern("/").probes(10)).containsExactly(new String[0]);
+    }
+
+    /** A tail matches every length from its own on, and the caller says how far to look. */
+    @Test
+    void aTailOffersAProbeForEachLengthUpToTheLongest() {
+        assertThat(new PathPattern("/files/{path*}").probes(3)).containsExactly(
+                new String[] {"files"},
+                new String[] {"files", "{}"},
+                new String[] {"files", "{}", "{}"});
+        assertThat(new PathPattern("/a/b/c/*").probes(1)).containsExactly(new String[] {"a", "b", "c"});
+    }
+
     @Test
     void treatsSegmentWithDotAsLiteral() {
         PathPattern pattern = new PathPattern("/decks/{deckId}/export.csv");

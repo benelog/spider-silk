@@ -148,6 +148,16 @@ Every rename is a compile error whose fix is the new name, and no deprecated ali
 - `spider-silk-undertow`: a read waits at most 30 seconds for the client, and a write at most 30 seconds for the client to take it, as on Jetty; `customizeBuilder(...)` can change both.
   Undertow had no timeout, so a client that stalled mid-body or stopped reading held a worker thread for good.
 - `silk-json-processor`: the generated parameters and locals start with `$`, so a codec in a package whose first segment is `in`, `out`, `value`, `key`, `result`, `values`, `element`, or `entry` compiles.
+- `spider-silk-core`: a path pattern segment is a literal, a whole `{name}`, a final `*`, or a final `{name*}`, and anything else is rejected at registration with an `IllegalArgumentException` that names the pattern.
+  `/admin/**`, `/admin*`, and `/admin/*.json` used to register as literals no request spells, so a filter written that way guarded nothing, and `/y/{id` answered 404 for `/y/3`.
+  The message for `**` points to `/admin/*`, which covers the prefix and everything under it.
+  The check covers routes, route-group prefixes, filter paths, and `Cors.forPath`.
+- `spider-silk-core`: a route whose every request an earlier route of the same method already matches throws `IllegalStateException` at registration, naming both routes.
+  `/items/new` after `/items/{id}` used to register and never run, and `/files/{path*}` after `/files` and `/files/{name}/*` is refused the same way.
+  Registration order still breaks ties, so `/study/today` before `/study/{mode}` registers and wins.
+  An explicit `head` route is compared with earlier `head` routes only, since it answers HEAD before any GET route.
+- `spider-silk-core`: `StaticFiles.hostedPath(...)` throws `IllegalArgumentException` for a brace, as it does for a `*`.
+- `spider-silk-openapi`: a route path the router refuses, such as `/files/*.txt` or `/files/{name}.json` in a hand-built `Route` list, throws `IllegalArgumentException`, where the export wrote it as a literal and percent-encoded its braces.
 - `spider-silk-core`, `spider-silk-tomcat`, `spider-silk-undertow`: `JettyServer`, `TomcatServer`, and `UndertowServer` take the port in their constructor, `new JettyServer(app, port)`, so a server factory cannot leave out the port `app.start(port)` was given.
   A factory that tuned the server and left out `.port(port)` compiled, and the server bound 8080 whatever `start(port)` asked for, so two such applications tested with `start(0)` collided.
   The constructor has the `WebServerFactory` signature, so `app.server(TomcatServer::new)` is a whole factory, a tuned one is `(a, port) -> new JettyServer(a, port).sessions(false)`, and the default factory is `JettyServer::new`.
@@ -298,6 +308,7 @@ Every rename is a compile error whose fix is the new name, and no deprecated ali
 - `spider-silk-opentelemetry-agent`: `http.route` includes the servlet context path, `/shop/decks/{deckId}` under `/shop`, as the semantic conventions require.
 - `spider-silk-test`: a form body whose escape will not decode in its charset, such as `%FF` under UTF-8, answers 400 from `TestRequest`, as Jetty does, where it decoded to U+FFFD.
 - `spider-silk-core`: an `HttpException` thrown by an exception handler answers with its status and goes to `statusPage(status, ...)`, as one thrown by a handler or a filter does, where it answered 500.
+- `spider-silk-core`: a `null` handler passed to `get`, `post`, `put`, `patch`, `delete`, `head`, or `options`, on `App` or `RouteGroup`, throws `NullPointerException` at registration, where the route registered and its requests answered 500.
 
 ## [1.1.0] - 2026-09-17
 

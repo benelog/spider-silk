@@ -183,7 +183,8 @@ public final class StaticFiles {
      *
      * @throws IllegalArgumentException if the prefix holds a {@code *}, which
      *         no request path would start with, so every file under it would
-     *         answer 404
+     *         answer 404, or a brace, which a path pattern reads as a variable
+     *         and a prefix has none of
      */
     public StaticFiles hostedPath(String hostedPath) {
         Objects.requireNonNull(hostedPath, "hostedPath");
@@ -191,6 +192,10 @@ public final class StaticFiles {
             throw new IllegalArgumentException("hostedPath is a prefix, not a pattern: write \""
                     + hostedPath.substring(0, hostedPath.indexOf('*')).replaceAll("/+$", "")
                     + "\", not \"" + hostedPath + "\"");
+        }
+        if (hostedPath.indexOf('{') >= 0 || hostedPath.indexOf('}') >= 0) {
+            throw new IllegalArgumentException("hostedPath is a prefix, not a pattern, and binds no path variable: \""
+                    + hostedPath + "\"");
         }
         this.hostedPath = withoutTrailingSlash(hostedPath);
         return this;
