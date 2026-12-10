@@ -49,8 +49,9 @@ void createDeckRespondsWith201() {
 }
 ----
 
-No port, no servlet container, and no mock library: `queryParam`, `formParam`, `pathParam`, `header`, `cookie`, `body`/`jsonBody`, `file`, `secure()`, `remoteAddress(addr)`, and `session(key, value)` state what the request carries, and `build()` hands back a `WebRequest`.
+No port, no servlet container, and no mock library: `queryParam`, `formParam`, `pathParam`, `header`, `cookie`, `body`/`jsonBody`, `file`, `secure()`, `remoteAddress(addr)`, `session(key, value)`, and `attribute(key, value)` state what the request carries, and `build()` hands back a `WebRequest`.
 `TestRequest.session(key, value)` puts an attribute in place before the handler runs, and the handler itself writes one with `req.session().set(key, value)`.
+`TestRequest.attribute(key, value)` puts a request attribute in place, as if a before-filter had stored it, and the handler reads it with `req.attributes().get(key)`.
 The host that `req.host()` and `req.scheme()` report comes from the `Host` header, so `header("Host", "shop.example.com:8080")` is how a test states it.
 Path variables are supplied rather than matched, since no route is involved: `pathParam("deckId", "3")` is what the router would have resolved.
 The distinctions a handler sees behind a container hold on a `TestRequest` too: a query parameter and a form field of the same name stay separate, header lookup ignores case, and `req.file(...)` on a request with no upload answers 400 the way a non-multipart request does.

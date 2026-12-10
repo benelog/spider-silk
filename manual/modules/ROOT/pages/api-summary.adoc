@@ -52,7 +52,10 @@ Tools that read JSpecify, such as NullAway and IntelliJ IDEA, report code that p
   `bodyNdjson(reader)` reads newline-delimited JSON lazily, and answers 400 naming the line for a line that is not valid JSON or that the reader rejects, or 413 for a line over the limit; see xref:large-json.adoc[Large JSON and NDJSON] and xref:json-interop.adoc[External JSON Binding]
 * Session: `session()` answers a `WebSession`, where `get(key, Class<T>)` reads under a named type and fails on that line naming the key and both types, `get(key)` leaves the cast to the call site, `set(key, value)` writes, `remove(key)` removes one, and `invalidate()` ends the session
 * Flash: `flash(key, value)`, read exactly once with `flashed(key)` on the request after a redirect, and a null value removes the key as it does for a session attribute
-* Errors: `errorMessage()` inside a `statusPage(status, handler)` handler
+* Request attributes: `attributes()` answers a `RequestAttributes`, which carries a value from a filter to the handler in the servlet request's attributes, with `get(key, Class<T>)`, `get(key)`, `set(key, value)`, and `remove(key)` as on `WebSession`.
+  A key that starts with `net.benelog.spidersilk.` is refused; see xref:filters-and-errors.adoc#request-attributes[Filters and Errors]
+* Errors: `errorMessage()` and `errorStatus()` inside a `statusPage(status, handler)` handler, the message the framework would have used and the status being filled.
+  `errorStatus()` is null elsewhere; see xref:filters-and-errors.adoc#json-errors[Filters and Errors]
 
 == What `WebResponse` provides
 

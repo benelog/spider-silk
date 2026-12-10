@@ -180,6 +180,30 @@ app.exception(NoSuchDeckException.class,
         (req, e) -> WebResponse.text(e.getMessage()).status(HttpStatus.NOT_FOUND));
 
 app.statusPage(HttpStatus.NOT_FOUND, req -> WebResponse.template("not-found", Model.of("path", req.path())));
+
+// A guard hands what it resolved to the handler through the request's attributes
+app.beforeRoute("/api/*", req -> {
+    User user = users.byToken(req.header("Authorization"));
+    if (user == null) {
+        throw new HttpException(HttpStatus.UNAUTHORIZED, "Unknown token");
+    }
+    req.attributes().set("user", user);
+    return null;
+});
+app.get("/api/me", req -> {
+    User user = req.attributes().get("user", User.class); // null when absent; wrong type -> IllegalStateException here (500)
+    return WebResponse.text("Signed in as " + user.name());
+});
+
+// One JSON shape for every error: one status page, registered for every error status
+Handler problem = req -> WebResponse.json(Json.object()
+        .put("status", req.errorStatus().code())
+        .put("message", req.errorMessage()));
+for (HttpStatus status : HttpStatus.values()) {
+    if (status.code() >= 400) {
+        app.statusPage(status, problem);
+    }
+}
 ```
 
 - `afterRoute` sees only a route that returned normally; `responseFilter` sees every response (before-filter answers, exception answers, 404/405, OPTIONS, static files), runs before CORS/security headers/gzip, and a filter that throws goes to `exception`/`error` without the filters running again. Authorization uses `beforeRequest` for every matching request, including static files and missing routes, or `beforeRoute` for a matched route with path variables. `afterRoute` and `responseFilter` reject null results as programming errors.
@@ -191,7 +215,10 @@ app.statusPage(HttpStatus.NOT_FOUND, req -> WebResponse.template("not-found", Mo
 - `app.cors(...)`, `app.gzip(...)`, `app.securityHeaders(...)`, `app.staticFiles(...)`, and `app.bodyLimits(...)` copy the value they are given, so changing it afterwards does nothing.
 - `throw new HttpException(HttpStatus.UNAUTHORIZED, "...")` rejects from anywhere and lets `statusPage(status, ...)` render the body. It passes a handler for a broader type (`RuntimeException`, `Exception`) by; only `exception(HttpException.class, ...)` or a handler for a subtype catches it.
 - `statusPage(status, handler)` fills the body for any response that ended on that status with no body (router 404s, `HttpException`, `WebResponse.empty(status)`); a response that already carries a body is left alone.
-- Inside a status page's handler, `req.errorMessage()` is the plain-text message the framework would have used.
+- Inside a status page's handler, `req.errorMessage()` is the plain-text message the framework would have used (null for a handler's bare `WebResponse.empty(status)`), and `req.errorStatus()` is the status being filled; `errorStatus()` is null everywhere else.
+- One error shape for a JSON API is the loop above: one handler registered as the status page of every status from 400 up. It covers both ways an error arrives. Exceptions (an `HttpException` the app or the framework throws for a bad parameter, a bad body, a body over the limit, a dot segment, a 406; anything uncaught as the 500) pass `exception(...)` first; bare statuses (the router's 404 and 405, `WebResponse.empty(status)` from a handler or filter) never do. So it needs no `exception(HttpException.class, ...)` or `exception(Exception.class, ...)`, and the uncaught 500 stays in the servlet log. An exception handler that maps an app exception to a status throws `new HttpException(status, e.getMessage())` so the answer takes the shape. A status left out of the loop stays `text/plain`, and so does the 500 for a body that fails while it is written or a status page that throws.
+- HTML pages and JSON under `/api` share the one status page through a branch on `req.path().startsWith("/api/")`. Do not branch on `req.accepts(...)` there: for a caller that takes none of the types it throws its 406 inside the status page, which turns into a plain-text 500; `req.acceptedTypes()` never throws. There is no path-scoped `statusPage` and no `statusPage(handler)` catch-all.
+- `req.attributes()` carries a value from a filter to the handler within one request (the caller a token or an API key resolves): `set(key, value)`, `get(key, Class<T>)`, `get(key)`, `remove(key)`, as on `req.session()`. The values are the servlet request's attributes, so a filter before routing, the handler, a status page, a response filter, and the request logger all see them, and `raw().setAttribute` is never needed. Keys starting `net.benelog.spidersilk.` are the framework's own and throw `IllegalArgumentException`. A value the next request needs goes in the session instead.
 
 ## Sessions and flash
 

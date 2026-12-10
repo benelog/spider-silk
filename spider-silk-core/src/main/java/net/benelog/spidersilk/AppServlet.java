@@ -710,6 +710,10 @@ public class AppServlet extends HttpServlet {
      * handler registered through {@link App#statusPage(HttpStatus, Handler)}. Whatever the
      * handler returns keeps the headers already set — the {@code Allow} of a 405,
      * say — and answers with the registered status unless it set one itself.
+     *
+     * <p>Every status page runs from here, so this is where the request reports
+     * the status the page fills, through {@link WebRequest#errorStatus()}, and
+     * stops reporting it once the page has answered.
      */
     private WebResponse completeErrorResponse(WebResponse response, WebRequest request) {
         if (response.status().code() < 400 || !(response.body() instanceof WebResponse.Empty)) {
@@ -718,6 +722,7 @@ public class AppServlet extends HttpServlet {
         HttpStatus status = response.status();
         Handler handler = deployment.statusPages().get(status);
         if (handler != null) {
+            request.errorStatus(status);
             try {
                 WebResponse answered = renderTemplate(required(handler.handle(request),
                         "Error handler", request.method(), request.path()));
@@ -730,6 +735,8 @@ public class AppServlet extends HttpServlet {
                 reportAlso(request, e);
                 return WebResponse.text("Internal Server Error")
                         .status(HttpStatus.INTERNAL_SERVER_ERROR);
+            } finally {
+                request.errorStatus(null);
             }
         }
         if (request.errorMessage() != null) {

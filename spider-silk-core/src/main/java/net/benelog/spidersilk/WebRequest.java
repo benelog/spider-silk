@@ -46,21 +46,26 @@ import net.benelog.silkjson.JsonValue;
  * The request side of a handler: what was asked for, and the session it was
  * asked in. The answer is the {@link WebResponse} the handler returns.
  *
- * <p>Reading is the whole of it, with one deliberate exception: the session.
+ * <p>Reading is the whole of it, with two deliberate exceptions: the session,
+ * and the values one stage of the request hands to the next.
  * {@link #session()} and {@link #flash(String, String)} write,
  * because a session outlives the response and cannot be a value returned from
  * one. Cookies are the other half of that split — the ones the client sent are
  * read here, the ones the server sets belong to {@link WebResponse}.
+ * {@link #attributes()} writes as well, because a before-filter that works
+ * something out for the handler has no response to put it in: the request is
+ * the one thing both of them hold.
  *
  * <p>A name says what an absent value does. A value the handler cannot do
  * without is read by its plain name — {@link #param(String)},
  * {@link #pathParam(String)}, {@link #file(String)} — and its absence is a 400.
  * A value that may be missing is read by the same name with {@code OrNull} —
  * {@link #paramOrNull(String)}, {@link #fileOrNull(String)} — or with a default
- * as the last argument. {@link #header(String)}, {@link #cookie(String)}, and
- * {@link WebSession#get(String)} are the exception, and answer null under the
- * plain name: a request that sent no such header, carried no such cookie, or
- * has no such attribute is the usual case for each of them, not a bad request.
+ * as the last argument. {@link #header(String)}, {@link #cookie(String)},
+ * {@link WebSession#get(String)}, and {@link RequestAttributes#get(String)} are
+ * the exception, and answer null under the plain name: a request that sent no
+ * such header, carried no such cookie, or has no such attribute is the usual
+ * case for each of them, not a bad request.
  * {@code JsonObject} follows the same rule.
  *
  * <p>Type conversion happens only through explicit methods. The request-wide
@@ -142,6 +147,7 @@ public final class WebRequest {
     private @Nullable Map<String, List<String>> parsedQuery;
     private @Nullable String path;
     private @Nullable String errorMessage;
+    private @Nullable HttpStatus errorStatus;
     private @Nullable Throwable thrown;
 
     /**
@@ -1645,6 +1651,25 @@ public final class WebRequest {
         return new WebSession(req);
     }
 
+    // ---- Request attributes ----
+
+    /**
+     * The values this request carries from one stage to the next, read and
+     * written in one place: what a before-filter resolved for the handler.
+     *
+     * <pre>{@code
+     * req.attributes().set("user", user); // in a before-filter
+     * User user = req.attributes().get("user", User.class); // in the handler
+     * }</pre>
+     *
+     * <p>They are the servlet request's attributes, so every stage of the
+     * request reads what an earlier one wrote. Keys that start with
+     * {@code net.benelog.spidersilk.} are the framework's own and refused.
+     */
+    public RequestAttributes attributes() {
+        return new RequestAttributes(req);
+    }
+
     // ---- Flash (visible exactly once, on the request after a redirect) ----
 
     /**
@@ -1740,6 +1765,7 @@ public final class WebRequest {
      * Inside an {@link App#statusPage(HttpStatus, Handler)} handler, the plain-text message
      * the framework would have answered with. Null when the status came from a
      * handler rather than from the router or an {@link HttpException}.
+     * {@link #errorStatus()} is the status it goes with.
      */
     public @Nullable String errorMessage() {
         return errorMessage;
@@ -1747,6 +1773,30 @@ public final class WebRequest {
 
     void errorMessage(@Nullable String errorMessage) {
         this.errorMessage = errorMessage;
+    }
+
+    /**
+     * Inside an {@link App#statusPage(HttpStatus, Handler)} handler, the status
+     * whose body it is filling, so that one handler registered for several
+     * statuses answers each with its own:
+     *
+     * <pre>{@code
+     * Handler problem = req -> WebResponse.json(Json.object()
+     *         .put("status", req.errorStatus().code())
+     *         .put("message", req.errorMessage()));
+     * }</pre>
+     *
+     * <p>Never null inside a status page, whatever set the status: the router's
+     * 404 or 405, an {@link HttpException}, the framework's 500, or a handler
+     * or filter that answered {@link WebResponse#empty(HttpStatus)}. Null
+     * everywhere else, a handler, a filter, and the request logger included.
+     */
+    public @Nullable HttpStatus errorStatus() {
+        return errorStatus;
+    }
+
+    void errorStatus(@Nullable HttpStatus errorStatus) {
+        this.errorStatus = errorStatus;
     }
 
     /**

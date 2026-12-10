@@ -65,6 +65,44 @@ A before-filter's early answer, an exception handler's answer, a router 404 or 4
 `++beforeRoute("/admin/*", ...)++` does not run for a static file served under `/admin`.
 Use `++beforeRequest("/admin/*", ...)++` to guard those files as well.
 
+[#request-attributes]
+== Request attributes
+
+`req.attributes()` carries a value from a filter to the handler, within the one request they share.
+A guard that resolves the caller from a token stores the caller there, and the handler reads it back:
+
+[source,java]
+----
+app.beforeRoute("/api/*", req -> {
+    User user = users.byToken(req.header("Authorization"));
+    if (user == null) {
+        throw new HttpException(HttpStatus.UNAUTHORIZED, "Unknown token");
+    }
+    req.attributes().set("user", user);
+    return null;
+});
+app.get("/api/me", req -> {
+    User user = req.attributes().get("user", User.class);
+    return WebResponse.text("Signed in as " + user.name());
+});
+----
+
+`req.attributes()` answers a `RequestAttributes`, which has the methods of `req.session()` apart from `invalidate()`.
+`get(key, Class<T>)` reads under a named type.
+A value of another type fails on that line with an `IllegalStateException` that names the key and both types, and the request answers 500.
+`get(key)` leaves the cast to the assignment.
+Both answer null for a key that holds no value.
+`set(key, value)` stores a value, a null value removes it, and `remove(key)` removes it by name.
+
+The values are the servlet request's attributes.
+A filter, the handler, a status page, a response filter, and the request logger each hold a `WebRequest` of their own over that one servlet request, so each of them reads what an earlier one wrote.
+A value that a servlet filter or the container stored with `setAttribute` reads back under the same key, and `raw().getAttribute(key)` reads what `attributes()` stored.
+Keys that start with `net.benelog.spidersilk.` are the framework's own, and every method refuses them with an `IllegalArgumentException`.
+
+A value lasts as long as its request.
+A value the next request needs belongs in the session, which xref:sessions-and-flash.adoc[Sessions and Flash] describes.
+`TestRequest.attribute(key, value)` puts a value in place for a handler tested on its own, as xref:testing.adoc[Testing] describes.
+
 [#response-filters]
 == Response filters
 
@@ -140,6 +178,69 @@ A response that already carries a body is left alone.
 What the status page's handler returns keeps the headers the framework had already worked out, such as the `Allow` of a 405.
 It answers with the registered status unless it sets one of its own.
 Inside a status page's handler, `req.errorMessage()` is the plain-text message the framework would have used.
+`req.errorStatus()` is the status the handler fills, so one handler registered for several statuses answers each with its own, as <<json-errors>> shows.
+Outside a status page, `req.errorStatus()` is null.
 
 The registrations are readable back.
 `app.hooks()` reports the filters, the response filters, and the status pages the way `app.routes()` reports the routes, in xref:route-introspection.adoc#hooks[Route Introspection].
+
+[#json-errors]
+== One error shape for a JSON API
+
+A JSON API answers every error in one JSON shape by registering one handler as the status page of every error status.
+The handler reads the status it fills from `req.errorStatus()` and the framework's message from `req.errorMessage()`:
+
+[source,java]
+----
+Handler problem = req -> WebResponse.json(Json.object()
+        .put("status", req.errorStatus().code())
+        .put("message", req.errorMessage()));
+for (HttpStatus status : HttpStatus.values()) {
+    if (status.code() >= 400) {
+        app.statusPage(status, problem);
+    }
+}
+----
+
+The router's 404 then answers `{"status":404,"message":"Not Found: /api/nope"}`.
+A 405 answers in the same shape and keeps its `Allow` header.
+`req.errorStatus()` is never null inside a status page.
+`req.errorMessage()` is null when a handler answered a bare status, so `WebResponse.empty(HttpStatus.FORBIDDEN)` answers `{"status":403,"message":null}`.
+A status left out of the loop keeps the framework's `text/plain` body.
+A status page does not shape every answer.
+A body that fails while it is written and a status page that throws answer the framework's plain-text 500, and a request the container refuses before the application runs gets the container's own answer.
+`app.hooks()` reports one status page for each status the loop registered.
+
+An error reaches a status page in one of two forms:
+
+* An exception passes the `exception(Type, handler)` handlers first.
+  The framework rejects bad input with an `HttpException`: a missing or unparseable parameter, a body that is not JSON or that a reader rejects, a body over the limit, an empty or dot segment in the path, and a request that `accepts(...)` answers 406.
+  An `HttpException` the application throws takes the same path.
+  Any other exception that no handler covers answers 500.
+* A bare status never passes the exception handlers.
+  The router's 404 and 405 are bare statuses, and so is a `WebResponse.empty(status)` that a handler or a filter returns.
+
+The loop covers both forms, so a JSON API needs no `exception(HttpException.class, ...)` and no `exception(Exception.class, ...)` for its shape.
+An exception no handler covers still answers 500 through the status page, so it is still written to the servlet log, which a handler for `Exception` would skip.
+An exception handler that maps an application's exception to a status throws an `HttpException` rather than building a body, so the answer reaches the status page and takes the shape:
+
+[source,java]
+----
+app.exception(NoSuchDeckException.class, (req, e) -> {
+    throw new HttpException(HttpStatus.NOT_FOUND, e.getMessage());
+});
+----
+
+An application that serves HTML pages and JSON under `/api` branches inside the one status page on `req.path()`:
+
+[source,java]
+----
+Handler errorPage = req -> req.path().startsWith("/api/")
+        ? problem.handle(req)
+        : WebResponse.template("error", Model.of("status", req.errorStatus().code(), "message", req.errorMessage()));
+----
+
+Registered in the same loop, it answers `/api/nope` with the JSON above and `/nope` with the rendered `error` template.
+A branch on `req.accepts(...)` fails for a caller that takes none of the offered types.
+`accepts` throws its 406 inside the status page, and a status page that throws answers a plain-text 500.
+A status page that negotiates therefore reads `req.acceptedTypes()`, which never throws.

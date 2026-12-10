@@ -32,6 +32,7 @@ TLS를 종료하는 프록시 뒤에서는 xref:server.adoc#behind-a-proxy[프�
 ``raw()``는 이 메서드들이 다루지 않는 경우를 위해 남아 있다: 비동기 컨텍스트, 클라이언트 인증서, 컨테이너 고유의 속성.
 ``raw()``는 다른 메서드로 읽을 수 없는 경우에만 쓰며, ``raw()``로 읽은 것은 프레임워크가 추적하지 못한다.
 ``raw()``로 읽은 `Accept` 헤더는 응답에 ``Vary: Accept``를 붙이지 않고, ``raw()``로 소비한 본문은 ``body()``가 담지도 감지하지도 못한다.
+필터가 핸들러에 넘기는 값은 ``raw().setAttribute(...)``를 거치지 않고 ``req.attributes()``에 두며, 이는 xref:filters-and-errors.adoc#request-attributes[필터와 에러]에서 설명한다.
 
 == 쿠키
 
@@ -52,7 +53,7 @@ Map<String, String> all = req.cookies(); // a repeated name keeps the first valu
 기본 이름은 값을 요구하며 값이 없으면 400으로 답한다: `param(name)`, `queryParam(name)`, `formParam(name)`, `file(name)`.
 같은 이름에 ``OrNull``을 붙이면 대신 null로 답한다: `paramOrNull(name)`, `queryParamOrNull(name)`, `formParamOrNull(name)`, `fileOrNull(name)`.
 마지막 인자로 기본값을 주면 null 없이 선택적인 읽기가 된다: `param(name, default)`, `paramLong(name, default)`.
-`header(name)`, `cookie(name)`, ``session().get(key)``는 기본 이름으로 null을 답하는데, 그 헤더나 쿠키나 속성이 없는 요청은 잘못된 요청이 아니라 흔한 경우이기 때문이다.
+`header(name)`, `cookie(name)`, `session().get(key)`, ``attributes().get(key)``는 기본 이름으로 null을 답하는데, 그 헤더나 쿠키나 속성이 없는 요청은 잘못된 요청이 아니라 흔한 경우이기 때문이다.
 ``JsonObject``도 xref:json.adoc[JSON]에서 설명하듯이 같은 규칙을 따른다.
 
 == 반복 파라미터

@@ -99,8 +99,10 @@ What each thing *does* is the [manual](https://spider-silk.benelog.net).
 | 83 | Each server takes the port in its constructor, so a factory cannot drop it | ✅ shipped |
 | 84 | The session cookie is `SameSite=Lax` on every server, and the CSRF check is a filter the manual prints | ✅ shipped |
 | 85 | The default multipart configuration caps a file and a request at 10MB | ✅ shipped |
+| 86 | `req.attributes()`: request attributes as one object, in the shape the session has | ✅ shipped |
+| 87 | `req.errorStatus()`, so one status page answers every status in one shape | ✅ shipped |
 
-Eighty-seven of the eighty-eight shipped.
+Eighty-nine of the ninety shipped.
 The exception, 15b, is a decision rather than a gap.
 "WebSocket / SSE" split into 15a–15c because SSE is HTTP and rides through `AppServlet`, while WebSocket is a protocol upgrade that does not.
 
@@ -1805,6 +1807,38 @@ Rejected: no default, for decision 60's reason: every endpoint is unbounded unle
 Rejected: the limit on `App` beside `BodyLimits`, which decision 60 keeps for the reads core does itself.
 Rejected: a public default-size constant, since an application that wants another cap passes a `MultipartConfigElement` of its own anyway.
 
+## 86 · A value one stage of a request hands the next
+
+### 86. Request attributes are one object, in the shape the session has
+
+A value one stage of a request works out for the next is stored and read through `req.attributes()`, a `RequestAttributes` with `get(key)`, `get(key, Class<T>)`, `set(key, value)`, and `remove(key)`.
+
+- It follows decision 59's session object: the same names, null under the plain name, and decision 41's typed read that fails on its own line naming the key and both types.
+- There is no `invalidate()`, since a request ends by itself.
+- The values are the servlet request's attributes under the application's own keys, where the body and the flash already live, so every `WebRequest` over that request sees them.
+  A value a servlet filter or the container set with `setAttribute` reads back, and `raw().getAttribute` reads what this wrote.
+- Keys starting `net.benelog.spidersilk.` are refused on every method, because the body's bytes and its marker live there and a write would corrupt them.
+- `TestRequest.attribute(key, value)` is singular, as `header`, `cookie`, and `queryParam` are for one value.
+  It writes through `attributes().set` at `build()`, so a reserved key fails there as it would behind a server.
+
+Rejected: a namespace of the application's own keys, which would hide what a servlet filter or the container stored and make `raw().getAttribute(key)` miss a value `attributes()` wrote.
+
+## 87 · The status a status page fills
+
+### 87. `req.errorStatus()`, so one status page answers every status in one shape
+
+Inside a status page, `req.errorStatus()` reports the status being filled, beside `errorMessage()`, so one handler registered for several statuses answers each in one shape.
+
+- It is set where every status page runs, so it covers the router's 404 and 405, an `HttpException`, the framework's 500, and a `WebResponse.empty(status)` alike.
+- It is cleared once the page answers, so it is null in a handler, a filter, and the request logger, whose status is `RequestCompletion.statusCode()`.
+- The manual gives a JSON API one error shape as a loop registering one handler for every status from 400 up.
+  The loop covers every `HttpException` and the uncaught 500 too, so no `exception(Exception.class, ...)` is needed, and the 500 keeps its servlet log line.
+- HTML and JSON share the one page through a branch on `req.path()`.
+  A branch on `req.accepts(...)` throws its 406 inside the page for a caller that takes none of the types, so a page that negotiates reads `acceptedTypes()`.
+
+Rejected: a catch-all `statusPage(handler)`, since the loop says which statuses take the shape and `hooks()` reports each.
+Rejected: per-status shorthands and a path-scoped status page, for decision 6's reasons and the rejected table's.
+
 ## Rejected — decisions, with the reason
 
 These are closed: reopening one changes what the framework is.
@@ -1820,5 +1854,5 @@ These are closed: reopening one changes what the framework is.
 | `ServiceLoader`-based server discovery | Classpath-driven binding is the magic this framework exists without. |
 | Javalin-style plugin registry | Things that configure themselves are how a container starts. Decision 27 is the alternative: three named methods, each taking an inert value. |
 | Spark's static-import DSL | Process-global mutable state: one app per JVM, no parallel tests. |
-| Path-scoped `error(status, handler)`, or `RouteGroup.error(...)` | JSON under `/api` and HTML elsewhere is one visible branch on `req.accepts(...)` or `req.path()`. A path on `Guard.Error` would split decision 6's one place that renders a 404, and report a status handler as covering a pattern. |
+| Path-scoped `error(status, handler)`, or `RouteGroup.error(...)` | JSON under `/api` and HTML elsewhere is one visible branch on `req.path()` or `req.acceptedTypes()`; `req.accepts(...)` throws its 406 inside the page (decision 87). A path on `Guard.Error` would split decision 6's one place that renders a 404, and report a status handler as covering a pattern. |
 | `app.ws(path, config)` in core | An upgrade leaves servlet dispatch, so the router, `before`/`after`, `error(status, ...)`, `requestLogger`, `routes()`, and `WebTest` silently stop applying. It would also end the no-lock-in claim of `WebServer`, since `AppServlet` on another container cannot follow. `jakarta.websocket`'s default `Configurator` instantiates endpoints reflectively. It lives in `spider-silk-jetty-websocket` instead (decision 15c). |

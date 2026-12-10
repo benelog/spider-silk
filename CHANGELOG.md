@@ -73,6 +73,13 @@ Every rename is a compile error whose fix is the new name, and no deprecated ali
   A span is named `GET /decks/{deckId}` where the agent named every request `GET /*`.
 - `spider-silk-test`: `TestClient.putJson(path, json)` and `patchJson(path, json)` send JSON as `postJson` does, and all three take a `String` or a `JsonValue`.
 - `spider-silk-core`: `App.DEFAULT_PORT`, the port `app.start()` binds, whichever server the factory builds.
+- `spider-silk-core`: `req.attributes()` answers a `RequestAttributes`, with `get(key)`, `get(key, type)`, `set(key, value)`, and `remove(key)`, the shape `req.session()` has.
+  A before-filter stores what it resolved for the handler there, such as the caller behind a token, and every later stage of the request reads it without `raw().setAttribute(...)`.
+  The values are the servlet request's attributes, and a key that starts with `net.benelog.spidersilk.` is the framework's own and refused.
+- `spider-silk-test`: `TestRequest.attribute(key, value)` puts a request attribute in place before the handler runs, as `session(key, value)` does for a session attribute.
+- `spider-silk-core`: `req.errorStatus()`, beside `errorMessage()`, is the status a status page is filling, and null outside one.
+  One handler registered as the status page of every error status answers each in one shape, which is how the manual now gives a JSON API one JSON error body.
+- The manual: a section on cross-site request forgery on the Sessions and Flash page, and a section that gives a JSON API one error shape on the Filters and Errors page.
 
 ### Changed
 

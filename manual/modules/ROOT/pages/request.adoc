@@ -32,6 +32,7 @@ Behind a TLS-terminating proxy that means the container has to be told to trust 
 `raw()` remains for what these do not cover: an async context, a client certificate, a container-specific attribute.
 It is for cases no other method covers, not a shortcut, and the framework does not track what is read through it.
 An `Accept` header read through it adds no `Vary: Accept` to the response, and `body()` neither holds nor detects a body consumed through it.
+A value a filter hands to the handler goes in `req.attributes()` rather than through `raw().setAttribute(...)`, as xref:filters-and-errors.adoc#request-attributes[Filters and Errors] describes.
 
 == Cookies
 
@@ -52,7 +53,7 @@ A read's name states what an absent value does.
 The plain name requires the value and answers 400 when it is absent: `param(name)`, `queryParam(name)`, `formParam(name)`, and `file(name)`.
 The same name with `OrNull` answers null instead: `paramOrNull(name)`, `queryParamOrNull(name)`, `formParamOrNull(name)`, and `fileOrNull(name)`.
 A default as the last argument makes a read optional without a null: `param(name, default)` and `paramLong(name, default)`.
-`header(name)`, `cookie(name)`, and `session().get(key)` answer null under the plain name, because a request without that header, cookie, or attribute is the usual case rather than a bad request.
+`header(name)`, `cookie(name)`, `session().get(key)`, and `attributes().get(key)` answer null under the plain name, because a request without that header, cookie, or attribute is the usual case rather than a bad request.
 `JsonObject` follows the same rule, as xref:json.adoc[JSON] describes.
 
 == Repeated parameters

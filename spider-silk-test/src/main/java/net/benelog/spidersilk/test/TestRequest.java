@@ -78,6 +78,7 @@ public final class TestRequest {
     private final Map<String, String> pathParams = new LinkedHashMap<>();
     private final List<Cookie> cookies = new ArrayList<>();
     private final List<Part> parts = new ArrayList<>();
+    private final Map<String, Object> attributes = new LinkedHashMap<>();
 
     private String body = "";
     private StubServletRequest.@Nullable StubSession session;
@@ -285,12 +286,30 @@ public final class TestRequest {
         return this;
     }
 
+    // ---- Request attributes ----
+
+    /**
+     * A request attribute already in place, as if a before-filter had put it
+     * there: the caller a filter resolved from a token, which the handler under
+     * test reads with {@code req.attributes().get(key)}. A second call with one
+     * key replaces the first value.
+     *
+     * <p>{@link #build()} writes it through {@code req.attributes().set(key, value)},
+     * so a key the framework keeps for itself fails there, as it would behind a
+     * server.
+     */
+    public TestRequest attribute(String key, Object value) {
+        attributes.put(key, value);
+        return this;
+    }
+
     // ---- Finishing ----
 
     /**
      * The request to hand a handler. What the handler leaves in the session is
      * readable afterwards through {@code session().get(key)} on the request
-     * this returns.
+     * this returns, and what it leaves in the request's attributes through
+     * {@code attributes().get(key)}.
      */
     public WebRequest build() {
         Map<String, List<String>> headerCopy = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
@@ -312,7 +331,9 @@ public final class TestRequest {
                 !parts.isEmpty(), wholeBody, session);
         raw.secure(secure);
         raw.remoteAddress(remoteAddress);
-        return new WebRequest(raw, Map.copyOf(pathParams));
+        WebRequest request = new WebRequest(raw, Map.copyOf(pathParams));
+        attributes.forEach(request.attributes()::set);
+        return request;
     }
 
     /** Parameter names are case-sensitive; only the header map above is not. */

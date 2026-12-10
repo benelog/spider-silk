@@ -349,6 +349,19 @@ public final class App {
      * <p>A response that already carries a body is left alone. What the handler
      * returns keeps the headers the framework had already worked out, and answers
      * with the registered status unless it sets one of its own.
+     *
+     * <p>Inside the handler, {@link WebRequest#errorStatus()} is the status being
+     * filled and {@link WebRequest#errorMessage()} the message the framework
+     * would have answered with, so one handler registered for several statuses
+     * answers each in one shape:
+     *
+     * <pre>{@code
+     * for (HttpStatus status : HttpStatus.values()) {
+     *     if (status.code() >= 400) {
+     *         app.statusPage(status, problem);
+     *     }
+     * }
+     * }</pre>
      */
     public App statusPage(HttpStatus status, Handler handler) {
         register(() -> {

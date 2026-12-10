@@ -256,6 +256,62 @@ class JettyServerTest {
         assertThat(get("/flash").statusCode()).isEqualTo(200);
     }
 
+    /**
+     * A request attribute is the container's own request attribute, so a value
+     * written before routing reaches the handler, a status page, and a response
+     * filter on Jetty too, each of which holds a WebRequest of its own.
+     */
+    @Test
+    void aRequestAttributeReachesEveryStageOfTheRequest() throws Exception {
+        start(new App()
+                .beforeRequest(req -> {
+                    req.attributes().set("user", "Ada");
+                    return null;
+                })
+                .get("/me", req -> WebResponse.text("me " + req.attributes().get("user")))
+                .get("/hidden", req -> WebResponse.empty(HttpStatus.NOT_FOUND))
+                .statusPage(HttpStatus.NOT_FOUND, req -> WebResponse.text("page " + req.attributes().get("user")))
+                .responseFilter((req, res) -> res.header("X-User", req.attributes().get("user"))));
+
+        HttpResponse<String> me = get("/me");
+        assertThat(me.body()).isEqualTo("me Ada");
+        assertThat(me.headers().firstValue("X-User")).hasValue("Ada");
+        assertThat(get("/hidden").body()).isEqualTo("page Ada");
+        assertThat(get("/nope").body()).isEqualTo("page Ada");
+    }
+
+    /**
+     * One status page registered for every error status answers each with the
+     * status it fills, on Jetty as on the others: the router's 404 and 405, the
+     * framework's own 400, the 500, and a handler's bare status.
+     */
+    @Test
+    void oneStatusPageAnswersEachStatusItFills() throws Exception {
+        App configured = new App()
+                .get("/search", req -> WebResponse.text(req.param("q")))
+                .get("/secret", req -> WebResponse.empty(HttpStatus.FORBIDDEN))
+                .get("/boom", req -> {
+                    throw new IllegalStateException("a bug");
+                });
+        for (HttpStatus status : HttpStatus.values()) {
+            if (status.code() >= 400) {
+                configured.statusPage(status, req -> WebResponse.text(req.errorStatus().code() + " " + req.errorMessage()));
+            }
+        }
+        start(configured);
+
+        HttpResponse<String> notAllowed = client.send(HttpRequest
+                .newBuilder(URI.create("http://localhost:" + app.port() + "/search")).DELETE().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(get("/nope").body()).isEqualTo("404 Not Found: /nope");
+        assertThat(notAllowed.statusCode()).isEqualTo(405);
+        assertThat(notAllowed.body()).isEqualTo("405 Method Not Allowed: DELETE /search");
+        assertThat(notAllowed.headers().firstValue("Allow")).hasValue("GET, HEAD, OPTIONS");
+        assertThat(get("/search").body()).isEqualTo("400 Missing required parameter: q");
+        assertThat(get("/boom").body()).isEqualTo("500 Internal Server Error");
+        assertThat(get("/secret").body()).isEqualTo("403 null");
+    }
+
     /** req.file(...) needs a MultipartConfig on the servlet; the default supplies one. */
     @Test
     void multipartUploadsWorkOutOfTheBox() throws Exception {
