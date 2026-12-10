@@ -40,7 +40,7 @@ new UndertowServer(app, 8443)
         .host("127.0.0.1")
         .contextPath("/app")
         .executor(Executors.newVirtualThreadPerTaskExecutor())
-        .multipart(new MultipartConfigElement(tmp, 10_485_760L, 10_485_760L, 1_048_576))
+        .multipart(new MultipartConfigElement(tmp, 52_428_800L, 52_428_800L, 1_048_576)) // 50MB, above the 10MB default
         .stopTimeout(Duration.ofSeconds(20))
         .shutdownHook(false)
         .customizeDeployment(deployment -> deployment.setDefaultEncoding("UTF-8"))
@@ -64,6 +64,7 @@ Undertow는 두 타임아웃 모두 스스로 설정하지 않으므로, 본문 
 ``customizeBuilder(builder -> builder.setSocketOption(Options.READ_TIMEOUT, 60_000))``는 읽기 타임아웃을 바꾸고, ``Options.WRITE_TIMEOUT``은 쓰기 타임아웃을 바꾼다.
 
 요청 본문은 모든 서버에서와 같이 코어의 ``bodyLimits(...)``와 멀티파트 설정이 제한한다.
+멀티파트 설정은 기본으로 파일 하나와 요청 하나를 각각 10MB로 제한한다.
 이 모듈은 앱이 실행되기 전에 2MB를 넘는 모든 본문을 거부하던 Undertow 자체의 제한을 해제한다.
 폼 본문은 예외로, Tomcat의 ``maxPostSize``와 같은 값인 2MB로 제한된다.
 Undertow의 폼 파서에는 자체 제한이 없어 그대로 두면 어떤 크기의 폼이든 메모리에 담으므로, 이 모듈은 그보다 큰 폼에 앱이 실행되기 전에 413으로 응답한다.
@@ -73,7 +74,8 @@ Tomcat 모듈도 같은 종류의 비데몬 스레드를 시작하며, 두 모�
 
 ``sessions(boolean)``은 없다: Undertow 배포는 항상 세션 매니저를 얻는다.
 조용히 아무것도 하지 않는 메서드는 메서드가 없는 것보다 나쁘다.
-세션 쿠키는 HttpOnly이고, 세션을 만드는 요청이 보안 요청이면 Jetty와 Tomcat에서와 같이 Secure이다.
+세션 쿠키는 HttpOnly이고 ``SameSite=Lax``이며, 세션을 만드는 요청이 보안 요청이면 Jetty와 Tomcat에서와 같이 Secure이다.
+``customizeDeployment(...)``로 다른 ``SameSite``를 정하는 방법은 xref:sessions-and-flash.adoc#session-cookie-samesite[세션 쿠키의 SameSite]가 보여 준다.
 세션은 Jetty에서와 같이 쿠키로만 찾는다.
 URL의 ``;jsessionid=``는 무시되므로, 그것을 담은 링크가 링크를 따라간 사람의 세션을 고정할 수 없다.
 

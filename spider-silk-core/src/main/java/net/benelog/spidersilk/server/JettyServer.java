@@ -14,6 +14,7 @@ import jakarta.servlet.MultipartConfigElement;
 
 import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
 import org.eclipse.jetty.ee10.servlet.ServletHolder;
+import org.eclipse.jetty.http.HttpCookie;
 import org.eclipse.jetty.http.UriCompliance;
 import org.eclipse.jetty.io.EndPoint;
 import org.eclipse.jetty.server.Handler;
@@ -47,7 +48,7 @@ import net.benelog.spidersilk.AppServlet;
  * new JettyServer(app, 8443)
  *         .host("127.0.0.1")
  *         .threadPool(new QueuedThreadPool(200, 8))
- *         .multipart(new MultipartConfigElement(tmp, 10_485_760L, 10_485_760L, 1_048_576))
+ *         .multipart(new MultipartConfigElement(tmp, 52_428_800L, 52_428_800L, 1_048_576))
  *         .customizeHttpConfiguration(http -> http.setSendServerVersion(false))
  *         .customizeContext(context -> context.addFilter(MyFilter.class, "/*", null))
  *         .customizeServer(server -> server.setStopTimeout(5_000))
@@ -57,6 +58,14 @@ import net.benelog.spidersilk.AppServlet;
  * <p>Customizers accumulate: calling one twice runs both, in registration order.
  */
 public final class JettyServer implements WebServer {
+
+    /**
+     * The most one uploaded file, and one multipart request, may carry unless
+     * {@link #multipart(MultipartConfigElement)} says otherwise: 10MB, the same
+     * on Tomcat and Undertow. Without it an upload of any size was written to
+     * the temp directory before the handler ran.
+     */
+    private static final long DEFAULT_MAX_UPLOAD_BYTES = 10L * 1024 * 1024;
 
     private final App app;
     private final List<Consumer<Server>> serverCustomizers = new ArrayList<>();
@@ -169,9 +178,12 @@ public final class JettyServer implements WebServer {
     }
 
     /**
-     * Multipart limits for {@code ctx.file(...)} uploads.
-     * The default caches to the system temp directory with no size cap and a
-     * 1MB in-memory threshold. Pass null to turn multipart handling off.
+     * Multipart limits for {@code req.file(...)} uploads.
+     * The default caps a file and a whole request at 10MB each, buffers to the
+     * system temp directory past a 1MB in-memory threshold, and answers an
+     * upload over the cap 413.
+     * Pass a larger {@link MultipartConfigElement} to raise the cap, or null to
+     * turn multipart handling off.
      */
     public JettyServer multipart(@Nullable MultipartConfigElement multipart) {
         this.multipart = multipart;
@@ -349,6 +361,10 @@ public final class JettyServer implements WebServer {
             // Jetty's default outside a webapp's webdefault.xml leaves the
             // session cookie readable by a script; Tomcat marks it HttpOnly.
             context.getSessionHandler().setHttpOnly(true);
+            // Jetty sends the session cookie with no SameSite, so a cross-site
+            // form POST carries it. Lax is what cookie(name, value) sets; a
+            // customizeContext that calls setSameSite states another value.
+            context.getSessionHandler().setSameSite(HttpCookie.SameSite.LAX);
             // Jetty's default is -1, never, and its default cache does not
             // evict, so a session would stay on the heap until the JVM exits.
             context.getSessionHandler().setMaxInactiveInterval(SESSION_MAX_INACTIVE_SECONDS);
@@ -370,8 +386,8 @@ public final class JettyServer implements WebServer {
     }
 
     private static MultipartConfigElement defaultMultipartConfig() {
-        return new MultipartConfigElement(
-                System.getProperty("java.io.tmpdir"), -1L, -1L, 1024 * 1024);
+        return new MultipartConfigElement(System.getProperty("java.io.tmpdir"),
+                DEFAULT_MAX_UPLOAD_BYTES, DEFAULT_MAX_UPLOAD_BYTES, 1024 * 1024);
     }
 
     /**

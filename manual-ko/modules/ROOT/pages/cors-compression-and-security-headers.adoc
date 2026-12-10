@@ -62,6 +62,8 @@ app.cors(Cors.allowOrigin("https://app.example.com", "https://admin.example.com"
 
 CORS는 스크립트가 무엇을 *읽을* 수 있는지에 대해 브라우저가 강제하는 규칙이다.
 브라우저가 아닌 호출자는 이 모든 것을 무시하므로, 인증과 인가는 여전히 xref:filters-and-errors.adoc[before 필터의] 일이다.
+CORS는 다른 사이트의 페이지가 요청을 보내는 것도 막지 않으며, 응답을 읽는 것만 막는다.
+그런 요청이 방문자의 세션으로 동작하지 못하게 하는 방법은 xref:sessions-and-flash.adoc#csrf[크로스 사이트 요청 위조]에서 설명한다.
 
 == 압축
 

@@ -103,7 +103,7 @@ BufferedReader r = req.bodyReader(); // unread characters; never mixed with body
 UploadedFile file = req.file("file"); // missing part or not multipart -> 400
 UploadedFile avatar = req.fileOrNull("avatar"); // optional upload; null when absent, never when refused
 List<UploadedFile> pages = req.files("pages"); // one field, several files; empty when none
-// all three: over the multipart limit -> 413, a body that will not parse -> 400
+// all three: over the multipart limit (10MB a file and a request by default; the server's multipart(...) raises it) -> 413, a body that will not parse -> 400
 // UploadedFile: fileName(), contentType(), size(), bytes(), text(), inputStream(), writeTo(path); the last two hold nothing in memory
 // fileName() is the client's text, unchecked: write to dir.resolve(UUID.randomUUID() + ext), never dir.resolve(fileName())
 ```
@@ -208,6 +208,30 @@ String message = req.flashed("message"); // null for a key nobody flashed
 ```
 
 Sessions are the servlet container's, on by default (`JettyServer` can turn them off with `sessions(false)`; Tomcat and Undertow cannot).
+The session cookie is `HttpOnly` and `SameSite=Lax` on all three servers; another value goes through the server's customizer (Jetty `customizeContext(c -> c.getSessionHandler().setSameSite(HttpCookie.SameSite.STRICT))`, Tomcat an initializer that calls `getSessionCookieConfig().setAttribute("SameSite", ...)`, Undertow `customizeDeployment(d -> d.getServletSessionConfig().setAttribute("SameSite", ...))`).
+
+Cross-site request forgery: `SameSite=Lax` keeps the session cookie off a POST another site sends, but not off a request from another origin on the same site, a GET (so state never changes on GET), or a deployment that sets `SameSite=None`.
+Core has no CSRF type or token; a `beforeRequest` filter refuses an unsafe method a browser marks as cross-origin, and lets through a client that sends neither header (curl, another server, `WebTest`):
+
+```java
+app.beforeRequest(req -> {
+    if (Set.of("GET", "HEAD", "OPTIONS").contains(req.method())) {
+        return null; // a safe method changes nothing
+    }
+    String site = req.header("Sec-Fetch-Site");
+    String origin = req.header("Origin");
+    boolean sameOrigin = site != null
+            ? site.equals("same-origin") || site.equals("none")
+            : origin == null || origin.equalsIgnoreCase(req.scheme() + "://" + req.host());
+    if (!sameOrigin) {
+        throw new HttpException(HttpStatus.FORBIDDEN, "Cross-site request refused");
+    }
+    return null;
+});
+```
+
+Behind a TLS proxy the `Origin` fallback needs the server's forwarded-header setup, or `req.scheme()` reads `http`.
+`bodyJson` reads a `text/plain` body, or one with no `Content-Type`, which another site can send without a preflight, so a JSON endpoint behind the session needs the same filter.
 
 ## Response-wide concerns
 

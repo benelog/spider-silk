@@ -78,6 +78,9 @@ public final class TomcatServer implements WebServer {
     /** The bytes of headers one part may carry, as on Jetty. */
     private static final int MAX_PART_HEADER_BYTES = 8192;
 
+    /** The most one uploaded file, and one multipart request, may carry by default, as on Jetty and Undertow. */
+    private static final long DEFAULT_MAX_UPLOAD_BYTES = 10L * 1024 * 1024;
+
     private final App app;
     private final List<Consumer<Tomcat>> tomcatCustomizers = new ArrayList<>();
     private final List<Consumer<Context>> contextCustomizers = new ArrayList<>();
@@ -165,8 +168,11 @@ public final class TomcatServer implements WebServer {
 
     /**
      * Multipart limits for {@code req.file(...)} uploads.
-     * The default caches to the system temp directory with no size cap and a
-     * 1MB in-memory threshold. Pass null to turn multipart handling off.
+     * The default caps a file and a whole request at 10MB each, buffers to the
+     * system temp directory past a 1MB in-memory threshold, and answers an
+     * upload over the cap 413, as on Jetty and Undertow. Pass a larger
+     * {@link MultipartConfigElement} to raise the cap, or null to turn
+     * multipart handling off.
      */
     public TomcatServer multipart(@Nullable MultipartConfigElement multipart) {
         this.multipart = multipart;
@@ -357,10 +363,15 @@ public final class TomcatServer implements WebServer {
         context.addServletMappingDecoded("/*", SERVLET_NAME);
         // The session id travels in the cookie alone, as on Jetty: Tomcat's default
         // also takes it from a ;jsessionid= in the URL, which invites session fixation.
-        // The tracking modes can only be set while the context starts, hence an initializer.
+        // Tomcat sends the session cookie with no SameSite, so a cross-site form POST
+        // carries it; Lax is what cookie(name, value) sets. Both can only be set while
+        // the context starts, hence an initializer, and one a customizeContext adds
+        // runs after this one, so it can state another SameSite.
         context.addServletContainerInitializer(
-                (classes, servletContext) -> servletContext.setSessionTrackingModes(
-                        EnumSet.of(SessionTrackingMode.COOKIE)),
+                (classes, servletContext) -> {
+                    servletContext.setSessionTrackingModes(EnumSet.of(SessionTrackingMode.COOKIE));
+                    servletContext.getSessionCookieConfig().setAttribute("SameSite", "Lax");
+                },
                 null);
 
         contextCustomizers.forEach(customizer -> customizer.accept(context));
@@ -522,8 +533,8 @@ public final class TomcatServer implements WebServer {
     }
 
     private static MultipartConfigElement defaultMultipartConfig() {
-        return new MultipartConfigElement(
-                System.getProperty("java.io.tmpdir"), -1L, -1L, 1024 * 1024);
+        return new MultipartConfigElement(System.getProperty("java.io.tmpdir"),
+                DEFAULT_MAX_UPLOAD_BYTES, DEFAULT_MAX_UPLOAD_BYTES, 1024 * 1024);
     }
 
     /**

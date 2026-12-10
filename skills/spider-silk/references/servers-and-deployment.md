@@ -13,7 +13,7 @@ new JettyServer(app, 8443)
         .contextPath("/app")
         .sessions(false)
         .threadPool(new QueuedThreadPool(200, 8))
-        .multipart(new MultipartConfigElement(tmp, 10_485_760L, 10_485_760L, 1_048_576))
+        .multipart(new MultipartConfigElement(tmp, 52_428_800L, 52_428_800L, 1_048_576)) // 50MB, above the 10MB default
         .stopTimeout(Duration.ofSeconds(20))
         .shutdownHook(false) // something else owns the lifecycle
         .customizeHttpConfiguration(http -> http.setSendServerVersion(false))
@@ -70,7 +70,7 @@ new TomcatServer(app, 8443)
         .start();
 ```
 
-Tomcat's own quirks: no `sessions(false)` (always on); the graceful drain is a valve that counts requests and answers new ones 503, so it works on any `executor(...)`; logging is JULI, so route it with `jul-to-slf4j`.
+Tomcat's own quirks: no `sessions(false)` (always on); the session cookie's `SameSite=Lax` is set in an initializer, so another value is an initializer added through `customizeContext`; the graceful drain is a valve that counts requests and answers new ones 503, so it works on any `executor(...)`; logging is JULI, so route it with `jul-to-slf4j`.
 
 ## Undertow
 

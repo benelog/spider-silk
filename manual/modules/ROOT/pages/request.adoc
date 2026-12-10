@@ -210,7 +210,9 @@ Only the parts that carry a file are counted, so the text fields of the same mul
 
 The upload limits are the servlet container's multipart configuration, set on the server: the maximum sizes, and where a large upload is buffered.
 `multipart(new MultipartConfigElement(...))` sets them on `JettyServer`, xref:tomcat.adoc[TomcatServer], and xref:undertow.adoc[UndertowServer] alike.
-The default buffers to the system temp directory with no size cap and a 1MB in-memory threshold.
+The default caps one file and the whole request at 10MB each, the same on every server.
+It holds a part of up to 1MB in memory and buffers a larger one to the system temp directory.
+A `MultipartConfigElement` with larger sizes, passed to `multipart(...)`, raises the cap.
 `multipart(null)` turns multipart handling off, and a parameter read of a multipart request then answers from the query string alone, on every server.
 Every server also takes at most 1000 parts in one form, text fields included, and Jetty and Tomcat at most 8KB of headers per part; beyond that Jetty and Tomcat answer 413 and Undertow 400.
 
@@ -218,6 +220,10 @@ An upload the container refuses is a failed upload, not an absent one.
 A part or a body over those limits answers 413, and a multipart body that will not parse, such as one cut off before its closing boundary, answers 400.
 `file(name)`, `fileOrNull(name)`, and `files(name)` answer both alike, so a handler never reads a failed upload as a form with nothing chosen.
 The `Content-Type` decides whether a request is multipart at all: only `multipart/form-data` is.
+
+The 10MB default changes what an application written for 1.1.0 or earlier accepts.
+Its servers took an upload of any size, written to the temp directory before the handler ran.
+An upload over 10MB now answers 413 until `multipart(...)` raises the cap.
 
 [#body-limits]
 == Body size limits
@@ -272,7 +278,7 @@ Nothing bounds this copy but the handler itself and whatever proxy stands in fro
 `BodyLimits.unlimited()` lifts both limits, for an application whose proxy or container already bounds the body.
 
 Neither limit counts form fields or multipart uploads, because the servlet container parses those.
-A form's size is the container's own setting, and an upload's is the multipart configuration the previous section describes.
+A form's size is the container's own setting, and an upload's is the multipart configuration the previous section describes, 10MB by default.
 
 `AppServlet` enforces the limits, so they hold the same way under Jetty, Tomcat, Undertow, and an external container.
 A limit the container or a proxy in front of it sets applies in addition, and the lower of the two answers first.

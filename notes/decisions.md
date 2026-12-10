@@ -96,8 +96,10 @@ What each thing *does* is the [manual](https://spider-silk.benelog.net).
 | 80 | `silk-json-jsonp`: JSON-P 2.1 on silk-json, a module apart from core | ✅ shipped |
 | 81 | `silk-json-jsonb`: every part of JSON-B that needs no reflection, and the rest left out | ✅ shipped |
 | 83 | Each server takes the port in its constructor, so a factory cannot drop it | ✅ shipped |
+| 84 | The session cookie is `SameSite=Lax` on every server, and the CSRF check is a filter the manual prints | ✅ shipped |
+| 85 | The default multipart configuration caps a file and a request at 10MB | ✅ shipped |
 
-Eighty-four of the eighty-five shipped.
+Eighty-six of the eighty-seven shipped.
 The exception, 15b, is a decision rather than a gap.
 "WebSocket / SSE" split into 15a–15c because SSE is HTTP and rides through `AppServlet`, while WebSocket is a protocol upgrade that does not.
 
@@ -1736,6 +1738,49 @@ A factory received the port and had to pass it on by hand, and one that tuned th
 - `port()` still answers the port actually bound, which is how `start(0)` is read back.
 
 Rejected: keeping `port(int)` as a deprecated alias, and keeping `JettyServer.DEFAULT_PORT` as the default for every server.
+
+## 84 · The session cookie's SameSite, and cross-site request forgery
+
+### 84. The session cookie is `SameSite=Lax` on every embedded server, and the rest of cross-site request forgery is a request filter the manual prints
+
+The session cookie goes out with `SameSite=Lax`, the value `cookie(name, value)` already set, and an application states another value through its server's own customizer.
+Core gains no CSRF type: the Sessions and Flash page prints a `beforeRequest` filter that a test runs as printed.
+
+- **Each server module sets it, beside `HttpOnly`.**
+  - Jetty calls `SessionHandler.setSameSite(LAX)`.
+  - Tomcat sets the `SessionCookieConfig` attribute in the initializer that already sets the tracking modes, since it takes the attribute only while the context starts, and an initializer a `customizeContext` adds runs after it.
+  - Undertow sets the attribute on the deployment's `ServletSessionConfig`, and decision 70's commit listener sends it.
+- **No setter.**
+  A customizer reaches the value on every server, and a test per server runs the snippet the manual prints.
+- **`Lax`, not `Strict`.**
+  `Strict` drops the session on the first page reached from a link on another site.
+- **The filter reads `Sec-Fetch-Site`, and `Origin` against `req.scheme()` and `req.host()` where a browser sends no `Sec-Fetch-Site`.**
+  - It refuses `same-site` too, the case `Lax` leaves open.
+  - A request with neither header passes, because that is what a client that is not a browser sends, and it carries no visitor's cookie.
+- **`bodyJson` still reads a body of any `Content-Type`.**
+  The page states that a cross-site `text/plain` POST reaches it, and that the filter answers it.
+
+Rejected: a token helper in core, which needs a store and a template hook, where `Sec-Fetch-Site` covers every current browser.
+Rejected: Tomcat's `Rfc6265CookieProcessor.setSameSiteCookies`, which applies to every cookie without its own `SameSite`, not to the session cookie alone.
+Rejected: refusing a `bodyJson` body that is not declared as JSON, left as a separate call.
+
+## 85 · How large an upload the servers take by default
+
+### 85. The default multipart configuration caps a file and a request at 10MB on every server
+
+Each server's default `MultipartConfigElement` caps one file and the whole request at 10MB, keeps the 1MB in-memory threshold, and answers an upload over it 413.
+`multipart(...)` raises it as before.
+
+- **The limit stays the container's.**
+  Decision 60 leaves forms and uploads to the container's configuration, and only the default each server ships changes.
+- **One number on all three servers**, so switching servers changes no answer.
+- **10MB**, ten times the `body()` default: a CSV import or a photo fits, and the example application already stated 10MB.
+- **A test per server posts one byte over it** and reads the 413 through `file`, `fileOrNull`, `files`, `param`, `params`, and `formParam`.
+- Tomcat's `maxPostSize` and Undertow's 2MB form cap bound a form-encoded body and stay as they were.
+
+Rejected: no default, for decision 60's reason: every endpoint is unbounded unless someone remembers.
+Rejected: the limit on `App` beside `BodyLimits`, which decision 60 keeps for the reads core does itself.
+Rejected: a public default-size constant, since an application that wants another cap passes a `MultipartConfigElement` of its own anyway.
 
 ## Rejected — decisions, with the reason
 

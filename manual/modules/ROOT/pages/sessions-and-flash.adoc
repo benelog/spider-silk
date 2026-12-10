@@ -20,6 +20,8 @@ Neither `session()` nor a read creates a session, so a visitor who has not signe
 Writing creates one on demand.
 The value is any object and stays on the server: only the container's session cookie travels.
 That cookie is `HttpOnly` on Jetty, Tomcat, and Undertow alike, so a script on the page cannot read it.
+It is also `SameSite=Lax`, the attribute `cookie(name, value)` sets, so the browser leaves it off a POST that a page on another site sends.
+<<csrf>> describes what that covers and what it leaves to the application.
 
 Passing the type makes a wrong type fail on the line that reads it.
 `get(key, User.class)` casts with `Class.cast` and fails on that line with an `IllegalStateException` naming the key, the type found, and the type asked for.
@@ -95,3 +97,92 @@ if (imported == 0) {
 The removal applies only to the value waiting for the next request.
 A value this request received stays readable through `flashed(key)`.
 Withdrawing a flash with no session in place does not start one.
+
+[#session-cookie-samesite]
+== The session cookie's SameSite
+
+Each server sends the session cookie with `SameSite=Lax` unless a customizer states another value.
+`Strict` also keeps the cookie off a link followed from another site, so a visitor who arrives from a search result reads as signed out on that first page.
+`None` sends the cookie with every cross-site request, which a page embedded in another site's frame needs.
+A browser accepts `SameSite=None` only on a `Secure` cookie.
+The session cookie is `Secure` only when the request that creates the session arrives over HTTPS.
+Each server states the value through one of its own customizers:
+
+[source,java]
+----
+// Jetty
+app.server((a, port) -> new JettyServer(a, port)
+        .customizeContext(context -> context.getSessionHandler().setSameSite(HttpCookie.SameSite.STRICT)));
+
+// Tomcat
+app.server((a, port) -> new TomcatServer(a, port)
+        .customizeContext(context -> context.addServletContainerInitializer(
+                (classes, servletContext) -> servletContext.getSessionCookieConfig()
+                        .setAttribute("SameSite", "Strict"),
+                null)));
+
+// Undertow
+app.server((a, port) -> new UndertowServer(a, port)
+        .customizeDeployment(info -> info.getServletSessionConfig().setAttribute("SameSite", "Strict")));
+----
+
+`HttpCookie.SameSite.NONE` on Jetty, and `"None"` on Tomcat and Undertow, state `SameSite=None` the same way.
+Tomcat takes the session cookie's attributes only while the context starts, so the value goes through an initializer.
+An initializer added through `customizeContext` runs after the one `TomcatServer` adds for `Lax`, so its value is the one sent.
+
+These defaults belong to the embedded servers.
+An application deployed as a WAR gets the session cookie its container is configured for.
+
+The default changes what an application written for 1.1.0 or earlier sends.
+Its session cookie carried no `SameSite` attribute, so whether a cross-site POST carried it was left to each browser's own default.
+
+[#csrf]
+== Cross-site request forgery
+
+Cross-site request forgery is a request that a page on another site makes the visitor's browser send to this application, with the visitor's session cookie on it.
+The `SameSite=Lax` session cookie stops most of it.
+The browser leaves the cookie off a POST, PUT, PATCH, or DELETE that a page on another site sends, and off a request that a script, a frame, or an image there starts.
+The browser still sends the cookie with a top-level navigation by GET, such as a link followed from another site.
+
+`SameSite=Lax` leaves three cases open:
+
+* A request from another origin on the same site.
+  `SameSite` compares sites, the registrable domain such as `example.com`, so a page on `blog.example.com` sends the session cookie of `app.example.com` with any request.
+* A GET that changes state.
+  A link on another site carries the cookie, so a route that changes state answers POST, never GET.
+* A deployment that sets `SameSite=None`, which sends the cookie with every cross-site request.
+
+A request filter closes those cases.
+It refuses a request with an unsafe method that the browser marks as coming from another origin:
+
+[source,java]
+----
+app.beforeRequest(req -> {
+    if (Set.of("GET", "HEAD", "OPTIONS").contains(req.method())) {
+        return null; // a safe method changes nothing
+    }
+    String site = req.header("Sec-Fetch-Site");
+    String origin = req.header("Origin");
+    boolean sameOrigin = site != null
+            ? site.equals("same-origin") || site.equals("none")
+            : origin == null || origin.equalsIgnoreCase(req.scheme() + "://" + req.host());
+    if (!sameOrigin) {
+        throw new HttpException(HttpStatus.FORBIDDEN, "Cross-site request refused");
+    }
+    return null;
+});
+----
+
+Chrome, Edge, Firefox, and Safari send `Sec-Fetch-Site` with every request.
+`same-origin` means a page on this application's own origin started the request, and `none` means the visitor did, from a bookmark or the address bar.
+`same-site` and `cross-site` are refused, so the filter also covers another origin on the same site.
+A browser that predates `Sec-Fetch-Site` still sends `Origin` with a POST, so the filter compares that against `req.scheme()` and `req.host()`.
+Behind a TLS-terminating proxy, that comparison needs the settings that xref:server.adoc#behind-a-proxy[Behind a proxy] shows, or `req.scheme()` reads `http` where the browser's `Origin` says `https`.
+
+A request with neither header is let through.
+That is what curl, a mobile app, another server, and a `WebTest` client send, and none of them carries the visitor's cookies.
+GET, HEAD, and OPTIONS pass as well, so the filter lets a CORS preflight through, as xref:filters-and-errors.adoc[Filters and Errors] asks of a request filter.
+The 403 is an `HttpException`, so `statusPage(HttpStatus.FORBIDDEN, ...)` renders it.
+
+`bodyJson` reads a body whatever its `Content-Type` says, `text/plain` and no `Content-Type` at all included.
+A page on another site can send a `text/plain` body without a CORS preflight, so a JSON endpoint is reachable from another site unless the session cookie stays off the request or a filter like the one above refuses it.

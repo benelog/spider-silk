@@ -62,6 +62,8 @@ A preflight for a path with no routes is still a 404.
 
 CORS is a rule the browser enforces on what a script may *read*.
 A caller that is not a browser ignores all of it, so authentication and authorization stay a xref:filters-and-errors.adoc[before-filter's] job.
+CORS does not stop a page on another site from sending a request either, only from reading the answer.
+xref:sessions-and-flash.adoc#csrf[Cross-site request forgery] describes what keeps such a request from acting with the visitor's session.
 
 == Compression
 

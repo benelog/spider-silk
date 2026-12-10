@@ -151,6 +151,10 @@ Every rename is a compile error whose fix is the new name, and no deprecated ali
 - `spider-silk-core`, `spider-silk-tomcat`, `spider-silk-undertow`: `JettyServer`, `TomcatServer`, and `UndertowServer` take the port in their constructor, `new JettyServer(app, port)`, so a server factory cannot leave out the port `app.start(port)` was given.
   A factory that tuned the server and left out `.port(port)` compiled, and the server bound 8080 whatever `start(port)` asked for, so two such applications tested with `start(0)` collided.
   The constructor has the `WebServerFactory` signature, so `app.server(TomcatServer::new)` is a whole factory, a tuned one is `(a, port) -> new JettyServer(a, port).sessions(false)`, and the default factory is `JettyServer::new`.
+- `spider-silk-core`, `spider-silk-tomcat`, `spider-silk-undertow`: the session cookie is `SameSite=Lax` on Jetty, Tomcat, and Undertow, the attribute `cookie(name, value)` sets, so a browser leaves it off a POST that a page on another site sends.
+  Each container sent it with no `SameSite`, and each server's own customizer states another value, `Strict` or `None`, as the Sessions and Flash page shows.
+- `spider-silk-core`, `spider-silk-tomcat`, `spider-silk-undertow`: the default multipart configuration caps a file and a whole request at 10MB on every server, so a larger upload answers 413 through `file`, `fileOrNull`, `files`, `param`, `params`, and `formParam` until `multipart(new MultipartConfigElement(...))` raises the cap.
+  The default had no cap, and the container wrote an upload of any size to the temp directory before the handler ran.
 
 ### Removed
 

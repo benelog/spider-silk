@@ -95,6 +95,9 @@ public final class UndertowServer implements WebServer {
      * other body, so without this a form of any size was held in memory.
      */
     private static final long MAX_FORM_BYTES = 2L * 1024 * 1024;
+
+    /** The most one uploaded file, and one multipart request, may carry by default, as on Jetty and Tomcat. */
+    private static final long DEFAULT_MAX_UPLOAD_BYTES = 10L * 1024 * 1024;
     private static final String FORM_TYPE = "application/x-www-form-urlencoded";
 
     /**
@@ -176,8 +179,11 @@ public final class UndertowServer implements WebServer {
 
     /**
      * Multipart limits for {@code req.file(...)} uploads.
-     * The default caches to the system temp directory with no size cap and a
-     * 1MB in-memory threshold. Pass null to turn multipart handling off.
+     * The default caps a file and a whole request at 10MB each, buffers to the
+     * system temp directory past a 1MB in-memory threshold, and answers an
+     * upload over the cap 413, as on Jetty and Tomcat. Pass a larger
+     * {@link MultipartConfigElement} to raise the cap, or null to turn
+     * multipart handling off.
      */
     public UndertowServer multipart(@Nullable MultipartConfigElement multipart) {
         this.multipart = multipart;
@@ -370,12 +376,11 @@ public final class UndertowServer implements WebServer {
                 .setResourceManager(ResourceManager.EMPTY_RESOURCE_MANAGER)
                 .setExceptionHandler(UndertowServer::abortStartedResponse)
                 // Undertow leaves the session cookie readable by a script, where
-                // Tomcat marks it HttpOnly. It also takes a session ID from a
-                // ";jsessionid=" in the URL, which Jetty does not: a link that
-                // carries one fixes the session of whoever follows it.
-                .setServletSessionConfig(new ServletSessionConfig()
-                        .setHttpOnly(true)
-                        .setSessionTrackingModes(Set.of(SessionTrackingMode.COOKIE)))
+                // Tomcat marks it HttpOnly, and sends it with no SameSite, so a
+                // cross-site form POST carries it. It also takes a session ID
+                // from a ";jsessionid=" in the URL, which Jetty does not: a link
+                // that carries one fixes the session of whoever follows it.
+                .setServletSessionConfig(sessionConfig())
                 .setSessionConfigWrapper(securingSessionCookie())
                 .addServlet(servlet);
         if (executor != null) {
@@ -384,6 +389,20 @@ public final class UndertowServer implements WebServer {
 
         deploymentCustomizers.forEach(customizer -> customizer.accept(info));
         return info;
+    }
+
+    /**
+     * The session cookie's settings: HttpOnly, {@code SameSite=Lax}, the value
+     * {@code cookie(name, value)} sets, and found by the cookie alone. A
+     * {@code customizeDeployment} that sets the {@code SameSite} attribute on
+     * {@code getServletSessionConfig()} states another value.
+     */
+    private static ServletSessionConfig sessionConfig() {
+        ServletSessionConfig config = new ServletSessionConfig()
+                .setHttpOnly(true)
+                .setSessionTrackingModes(Set.of(SessionTrackingMode.COOKIE));
+        config.setAttribute("SameSite", "Lax");
+        return config;
     }
 
     /**
@@ -677,7 +696,7 @@ public final class UndertowServer implements WebServer {
     }
 
     private static MultipartConfigElement defaultMultipartConfig() {
-        return new MultipartConfigElement(
-                System.getProperty("java.io.tmpdir"), -1L, -1L, 1024 * 1024);
+        return new MultipartConfigElement(System.getProperty("java.io.tmpdir"),
+                DEFAULT_MAX_UPLOAD_BYTES, DEFAULT_MAX_UPLOAD_BYTES, 1024 * 1024);
     }
 }

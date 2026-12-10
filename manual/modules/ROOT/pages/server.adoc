@@ -11,7 +11,7 @@ new JettyServer(app, 8443)
         .contextPath("/app")
         .sessions(false)
         .threadPool(new QueuedThreadPool(200, 8))
-        .multipart(new MultipartConfigElement(tmp, 10_485_760L, 10_485_760L, 1_048_576))
+        .multipart(new MultipartConfigElement(tmp, 52_428_800L, 52_428_800L, 1_048_576)) // 50MB, above the 10MB default
         .stopTimeout(Duration.ofSeconds(20)) // longer drain for slow requests
         .shutdownHook(false) // something else owns the lifecycle
         .customizeHttpConfiguration(http -> http.setSendServerVersion(false))
@@ -172,9 +172,9 @@ The servers differ in the embedding: what each one needs from its surroundings, 
 | deployment, builder
 
 | Adapter size
-| 449 lines
-| 571 lines
-| 685 lines
+| 463 lines
+| 580 lines
+| 702 lines
 |===
 
 None of the three is a better server.

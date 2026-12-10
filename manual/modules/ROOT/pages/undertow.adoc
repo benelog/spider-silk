@@ -40,7 +40,7 @@ new UndertowServer(app, 8443)
         .host("127.0.0.1")
         .contextPath("/app")
         .executor(Executors.newVirtualThreadPerTaskExecutor())
-        .multipart(new MultipartConfigElement(tmp, 10_485_760L, 10_485_760L, 1_048_576))
+        .multipart(new MultipartConfigElement(tmp, 52_428_800L, 52_428_800L, 1_048_576)) // 50MB, above the 10MB default
         .stopTimeout(Duration.ofSeconds(20))
         .shutdownHook(false)
         .customizeDeployment(deployment -> deployment.setDefaultEncoding("UTF-8"))
@@ -64,6 +64,7 @@ Undertow sets neither timeout on its own, so a client that stalled mid-body woul
 `customizeBuilder(builder -> builder.setSocketOption(Options.READ_TIMEOUT, 60_000))` replaces the read timeout, and `Options.WRITE_TIMEOUT` replaces the write timeout.
 
 A request body is limited by core's `bodyLimits(...)` and the multipart configuration, as on every server.
+The multipart configuration caps a file and a request at 10MB each by default.
 The module lifts Undertow's own limit, which refused every body over 2MB before the app ran.
 A form body is the exception and is held to 2MB, the same value as Tomcat's `maxPostSize`.
 Undertow's form parser has no limit of its own and would hold a form of any size in memory, so the module answers a larger form 413 before the app runs.
@@ -73,7 +74,8 @@ The Tomcat module starts the same kind of non-daemon thread, and in both modules
 
 There is no `sessions(boolean)`: an Undertow deployment always gets a session manager.
 A method that silently did nothing would be worse than no method.
-The session cookie is HttpOnly, and it is Secure when the request that creates the session is secure, as on Jetty and Tomcat.
+The session cookie is HttpOnly and `SameSite=Lax`, and it is Secure when the request that creates the session is secure, as on Jetty and Tomcat.
+xref:sessions-and-flash.adoc#session-cookie-samesite[The session cookie's SameSite] shows how `customizeDeployment(...)` states another `SameSite`.
 A session is found by its cookie only, as on Jetty.
 A `;jsessionid=` in the URL is ignored, so a link that carries one cannot fix the session of whoever follows it.
 

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -1362,6 +1363,115 @@ class TomcatServerTest {
         assertThat(get("/none").headers().firstValue("Set-Cookie")).hasValueSatisfying(
                 cookie -> assertThat(cookie).contains("SameSite=None").containsIgnoringCase("Secure")
                         .contains("Partitioned"));
+    }
+
+    /**
+     * The session cookie is SameSite=Lax on every server, the attribute
+     * {@code cookie(name, value)} sets, so a cross-site form POST does not
+     * carry it. Each container sent it with no SameSite at all.
+     */
+    @Test
+    void theSessionCookieIsSameSiteLax() {
+        startOnTomcat(new App().get("/session", req -> {
+            req.session().set("k", "v");
+            return WebResponse.text("set");
+        }));
+
+        assertThat(sessionCookieLine(rawGet("/session"))).containsIgnoringCase("; HttpOnly").contains("SameSite=Lax");
+    }
+
+    /** An application states another SameSite for the session cookie through a customizer: Strict here. */
+    @Test
+    void aCustomizerStatesAnotherSameSiteForTheSessionCookie() {
+        app = new App()
+                .get("/session", req -> {
+                    req.session().set("k", "v");
+                    return WebResponse.text("set");
+                })
+                .server((a, port) -> new TomcatServer(a, port)
+                        .customizeContext(context -> context.addServletContainerInitializer(
+                                (classes, servletContext) -> servletContext.getSessionCookieConfig()
+                                        .setAttribute("SameSite", "Strict"),
+                                null)))
+                .start(0);
+
+        assertThat(sessionCookieLine(rawGet("/session"))).contains("SameSite=Strict").doesNotContain("SameSite=Lax");
+    }
+
+    /** SameSite=None, for a page embedded on another site, is stated the same way. */
+    @Test
+    void aCustomizerStatesSameSiteNoneForTheSessionCookie() {
+        app = new App()
+                .get("/session", req -> {
+                    req.session().set("k", "v");
+                    return WebResponse.text("set");
+                })
+                .server((a, port) -> new TomcatServer(a, port)
+                        .customizeContext(context -> context.addServletContainerInitializer(
+                                (classes, servletContext) -> servletContext.getSessionCookieConfig()
+                                        .setAttribute("SameSite", "None"),
+                                null)))
+                .start(0);
+
+        assertThat(sessionCookieLine(rawGet("/session"))).contains("SameSite=None").doesNotContain("SameSite=Lax");
+    }
+
+    /** The one Set-Cookie line of a raw response that sets the session cookie. */
+    private static String sessionCookieLine(String response) {
+        return response.lines()
+                .filter(line -> line.regionMatches(true, 0, "Set-Cookie: JSESSIONID=", 0, 23))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no session cookie in " + response));
+    }
+
+    /**
+     * The default multipart configuration caps a file and a whole request at
+     * 10MB on every server, and an upload over it is a 413 through every read
+     * of the form, as a limit the application configured is. A file under the
+     * cap is read. The default used to have no cap at all.
+     */
+    @Test
+    void anUploadOverTheDefaultTenMegabytesIsA413() throws Exception {
+        startOnTomcat(new App()
+                .post("/file", req -> WebResponse.text(req.file("csv").size() + " bytes"))
+                .post("/fileOrNull", req -> WebResponse.text(req.fileOrNull("csv") == null ? "none" : "one"))
+                .post("/files", req -> WebResponse.text(req.files("csv").size() + " files"))
+                .post("/param", req -> WebResponse.text(String.valueOf(req.paramOrNull("a"))))
+                .post("/params", req -> WebResponse.text(req.params("a").toString()))
+                .post("/formParam", req -> WebResponse.text(String.valueOf(req.formParamOrNull("a")))));
+        int tenMegabytes = 10 * 1024 * 1024;
+
+        assertThat(uploadOf("/file", tenMegabytes - 1024).body()).isEqualTo((tenMegabytes - 1024) + " bytes");
+        for (String path : List.of("/file", "/fileOrNull", "/files", "/param", "/params", "/formParam")) {
+            assertThat(uploadOf(path, tenMegabytes + 1).statusCode())
+                    .as("a file one byte over the default, through " + path)
+                    .isEqualTo(413);
+        }
+        assertThat(uploadOf("/files", tenMegabytes / 2, tenMegabytes / 2).statusCode())
+                .as("two files each under the default whose request is over it")
+                .isEqualTo(413);
+    }
+
+    private static final String UPLOAD_PART_HEAD = """
+            --spidersilkboundary\r
+            Content-Disposition: form-data; name="csv"; filename="big.csv"\r
+            Content-Type: text/csv\r
+            \r
+            """;
+
+    /** A multipart body of one file part named "csv" per size given, each that many bytes long. */
+    private HttpResponse<String> uploadOf(String path, int... sizes) throws Exception {
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        for (int size : sizes) {
+            body.writeBytes(UPLOAD_PART_HEAD.getBytes(StandardCharsets.US_ASCII));
+            body.writeBytes(new byte[size]);
+            body.writeBytes("\r\n".getBytes(StandardCharsets.US_ASCII));
+        }
+        body.writeBytes("--spidersilkboundary--\r\n".getBytes(StandardCharsets.US_ASCII));
+        return sendOnItsOwnConnection(HttpRequest.newBuilder(URI.create("http://localhost:" + app.port() + path))
+                .header("Content-Type", "multipart/form-data; boundary=spidersilkboundary")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+                .build());
     }
 
     /** A context path given without its leading slash is mounted as if it had one, on every server. */

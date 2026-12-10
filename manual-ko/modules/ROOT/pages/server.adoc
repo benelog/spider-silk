@@ -11,7 +11,7 @@ new JettyServer(app, 8443)
         .contextPath("/app")
         .sessions(false)
         .threadPool(new QueuedThreadPool(200, 8))
-        .multipart(new MultipartConfigElement(tmp, 10_485_760L, 10_485_760L, 1_048_576))
+        .multipart(new MultipartConfigElement(tmp, 52_428_800L, 52_428_800L, 1_048_576)) // 50MB, above the 10MB default
         .stopTimeout(Duration.ofSeconds(20)) // longer drain for slow requests
         .shutdownHook(false) // something else owns the lifecycle
         .customizeHttpConfiguration(http -> http.setSendServerVersion(false))
@@ -172,9 +172,9 @@ Tomcat의 밸브는 피어 주소를 신뢰하는 요청의 헤더만 반영하�
 | deployment, builder
 
 | 어댑터 크기
-| 449줄
-| 571줄
-| 685줄
+| 463줄
+| 580줄
+| 702줄
 |===
 
 셋 중 어느 것도 더 나은 서버는 아니다.

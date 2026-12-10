@@ -299,7 +299,7 @@ class ReadmeSnippets {
                 .contextPath("/app")
                 .sessions(false)
                 .threadPool(new QueuedThreadPool(200, 8))
-                .multipart(new MultipartConfigElement(tmp, 10_485_760L, 10_485_760L, 1_048_576))
+                .multipart(new MultipartConfigElement(tmp, 52_428_800L, 52_428_800L, 1_048_576)) // 50MB, above the 10MB default
                 .stopTimeout(Duration.ofSeconds(20)) // longer drain for slow requests
                 .shutdownHook(false) // something else owns the lifecycle
                 .customizeHttpConfiguration(http -> http.setSendServerVersion(false))
@@ -341,7 +341,7 @@ class ReadmeSnippets {
                 .contextPath("/app")
                 .baseDir(Path.of("/var/tmp/tomcat")) // default: a temp dir, deleted on stop
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .multipart(new MultipartConfigElement(tmp, 10_485_760L, 10_485_760L, 1_048_576))
+                .multipart(new MultipartConfigElement(tmp, 52_428_800L, 52_428_800L, 1_048_576)) // 50MB, above the 10MB default
                 .stopTimeout(Duration.ofSeconds(20))
                 .shutdownHook(false)
                 .customizeConnector(connector -> connector.setProperty("maxThreads", "400"))
@@ -356,7 +356,7 @@ class ReadmeSnippets {
                 .host("127.0.0.1")
                 .contextPath("/app")
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .multipart(new MultipartConfigElement(tmp, 10_485_760L, 10_485_760L, 1_048_576))
+                .multipart(new MultipartConfigElement(tmp, 52_428_800L, 52_428_800L, 1_048_576)) // 50MB, above the 10MB default
                 .stopTimeout(Duration.ofSeconds(20))
                 .shutdownHook(false)
                 .customizeDeployment(deployment -> deployment.setDefaultEncoding("UTF-8"))
