@@ -101,8 +101,9 @@ What each thing *does* is the [manual](https://spider-silk.benelog.net).
 | 85 | The default multipart configuration caps a file and a request at 10MB | ✅ shipped |
 | 86 | `req.attributes()`: request attributes as one object, in the shape the session has | ✅ shipped |
 | 87 | `req.errorStatus()`, so one status page answers every status in one shape | ✅ shipped |
+| 88 | `TestForm` for a multipart or repeated-field form, and a `WebTest` body that may throw | ✅ shipped |
 
-Eighty-nine of the ninety shipped.
+Ninety of the ninety-one shipped.
 The exception, 15b, is a decision rather than a gap.
 "WebSocket / SSE" split into 15a–15c because SSE is HTTP and rides through `AppServlet`, while WebSocket is a protocol upgrade that does not.
 
@@ -1838,6 +1839,27 @@ Inside a status page, `req.errorStatus()` reports the status being filled, besid
 
 Rejected: a catch-all `statusPage(handler)`, since the loop says which statuses take the shape and `hooks()` reports each.
 Rejected: per-status shorthands and a path-scoped status page, for decision 6's reasons and the rejected table's.
+
+## 88 · A form and a throwing body in WebTest
+
+### 88. `TestClient` sends a form built as `TestRequest` builds one, and a `WebTest` body may throw what a test method may
+
+`TestForm` carries a form field by field, so one name holds several values or files, and `TestClient` sends it URL-encoded without a file and as `multipart/form-data` with one.
+`WebTest.test` takes a `WebTest.Body` whose method declares `throws Exception`, and rethrows a checked exception unchanged.
+
+- **The form is a value named after `TestRequest`.**
+  `formParam` and `file` are `TestRequest`'s names, so the two halves of the harness read alike.
+  - `postForm(path, TestForm)` sits beside `postForm(path, Map)`, which stays for the one-value case, and the two do not clash by erasure.
+  - `putForm` and `patchForm` follow, since the framework reads a form on PUT and PATCH as well, and the JSON sends already come as a trio.
+  - The multipart body is what a browser sends: names in UTF-8 with `"`, CR, and LF percent-escaped, and a new boundary per body.
+- **A checked exception reaches the caller as it is.**
+  The test fails with the body's own exception, as a test method that declares `throws Exception` does.
+  - `test` declares none, so the hundreds of callers without a `throws` clause still compile.
+  - The cost: a caller cannot `catch (IOException e)` around `test`, and an `InterruptedException` passes without the interrupt flag restored.
+
+Rejected: wrapping a checked exception in an unchecked one, which hides the body's exception behind a wrapper.
+Rejected: declaring `throws Exception` on `test`, which breaks every caller without a `throws` clause.
+Rejected: keeping a `Consumer<TestClient>` overload, which makes every `client -> ...` lambda ambiguous.
 
 ## Rejected — decisions, with the reason
 

@@ -2,20 +2,20 @@ package flashcard;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 import jakarta.servlet.MultipartConfigElement;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import net.benelog.spidersilk.App;
 import net.benelog.spidersilk.server.JettyServer;
 import net.benelog.spidersilk.server.WebServerFactory;
+import net.benelog.spidersilk.test.TestForm;
+import net.benelog.spidersilk.test.WebTest;
 import net.benelog.spidersilk.tomcat.TomcatServer;
 import net.benelog.spidersilk.undertow.UndertowServer;
 
@@ -30,11 +30,6 @@ import net.benelog.spidersilk.undertow.UndertowServer;
  */
 class ServerCompatibilityTest {
 
-    private final HttpClient client = HttpClient.newBuilder()
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
-    private App app;
-
     static Object[][] servers() {
         return new Object[][] {
             {"Jetty", (WebServerFactory) (a, port) ->
@@ -46,68 +41,64 @@ class ServerCompatibilityTest {
         };
     }
 
-    @AfterEach
-    void stopApp() {
-        if (app != null) {
-            app.stop();
-            app = null;
-        }
-    }
-
     @ParameterizedTest(name = "{0}")
     @MethodSource("servers")
-    void theExampleAppRunsOn(String name, WebServerFactory factory) throws Exception {
-        app = new FlashcardContext(FlashcardDatabase.inMemory()).createApp().server(factory).start(0);
+    void theExampleAppRunsOn(String name, WebServerFactory factory) {
+        App app = new FlashcardContext(FlashcardDatabase.inMemory()).createApp().server(factory);
 
-        // A jte template, rendered.
-        HttpResponse<String> home = get("/");
-        assertThat(home.statusCode()).as(name + " failed to render the home page").isEqualTo(200);
-        assertThat(home.body()).as(name + " served no HTML: " + home.body()).contains("<html");
+        WebTest.test(app, client -> {
+            // A jte template, rendered.
+            HttpResponse<String> home = client.get("/");
+            assertThat(home.statusCode()).as(name + " failed to render the home page").isEqualTo(200);
+            assertThat(home.body()).as(name + " served no HTML: " + home.body()).contains("<html");
 
-        // A static file off the classpath, with the cache headers StaticFiles adds.
-        HttpResponse<String> stylesheet = get("/style.css");
-        assertThat(stylesheet.statusCode())
-                .as(name + " failed to serve the stylesheet")
-                .isEqualTo(200);
-        assertThat(stylesheet.headers().firstValue("ETag"))
-                .as(name + " served the stylesheet without an ETag")
-                .isPresent();
+            // A static file off the classpath, with the cache headers StaticFiles adds.
+            HttpResponse<String> stylesheet = client.get("/style.css");
+            assertThat(stylesheet.statusCode())
+                    .as(name + " failed to serve the stylesheet")
+                    .isEqualTo(200);
+            assertThat(stylesheet.headers().firstValue("ETag"))
+                    .as(name + " served the stylesheet without an ETag")
+                    .isPresent();
 
-        // A form post that answers with a redirect, then the page it points at.
-        HttpResponse<String> created = postForm("/decks", "name=Servers");
-        assertThat(created.statusCode())
-                .as(name + " did not redirect after the form post")
-                .isEqualTo(302);
-        String location = created.headers().firstValue("Location").orElseThrow();
-        assertThat(get(location).statusCode())
-                .as(name + " failed to serve " + location)
-                .isEqualTo(200);
+            // A form post that answers with a redirect, then the page it points at.
+            HttpResponse<String> created = client.postForm("/decks", Map.of("name", "Servers"));
+            assertThat(created.statusCode())
+                    .as(name + " did not redirect after the form post")
+                    .isEqualTo(302);
+            String location = created.headers().firstValue("Location").orElseThrow();
+            assertThat(client.get(location).statusCode())
+                    .as(name + " failed to serve " + location)
+                    .isEqualTo(200);
 
-        // JSON, over the route group.
-        HttpResponse<String> decks = get("/api/decks");
-        assertThat(decks.statusCode()).as(name + " failed on the JSON API").isEqualTo(200);
-        assertThat(decks.body())
-                .as(name + " did not list the deck just created: " + decks.body())
-                .contains("\"Servers\"");
+            // JSON, over the route group.
+            HttpResponse<String> decks = client.get("/api/decks");
+            assertThat(decks.statusCode()).as(name + " failed on the JSON API").isEqualTo(200);
+            assertThat(decks.body())
+                    .as(name + " did not list the deck just created: " + decks.body())
+                    .contains("\"Servers\"");
 
-        // Route introspection, which is the same list on every server.
-        assertThat(get("/openapi.json").statusCode())
-                .as(name + " failed on /openapi.json")
-                .isEqualTo(200);
-        assertThat(get("/_routes").statusCode()).as(name + " failed on /_routes").isEqualTo(200);
+            // Route introspection, which is the same list on every server.
+            assertThat(client.get("/openapi.json").statusCode())
+                    .as(name + " failed on /openapi.json")
+                    .isEqualTo(200);
+            assertThat(client.get("/_routes").statusCode()).as(name + " failed on /_routes").isEqualTo(200);
 
-        // A CSV upload, which is what the multipart config above is for. A failed
-        // import also redirects — to "/" with a flash — so the deck is what says
-        // the upload was actually read, and the cards prove it was parsed.
-        HttpResponse<String> imported = postCsv(location + "/import", "front,back\nhello,안녕\n");
-        assertThat(imported.statusCode()).as(name + " failed on the CSV import").isEqualTo(302);
-        assertThat(imported.headers().firstValue("Location").orElseThrow())
-                .as(name + " bounced the CSV import to the error page")
-                .isEqualTo(location);
-        HttpResponse<String> cards = get("/api/decks/" + deckId(location) + "/cards");
-        assertThat(cards.body())
-                .as(name + " did not import the card, or mangled its encoding: " + cards.body())
-                .contains("안녕");
+            // A CSV upload, which is what the multipart config above is for. A failed
+            // import also redirects — to "/" with a flash — so the deck is what says
+            // the upload was actually read, and the cards prove it was parsed.
+            HttpResponse<String> imported = client.postForm(location + "/import", new TestForm()
+                    .file("file", "deck.csv", "text/csv",
+                            "front,back\nhello,안녕\n".getBytes(StandardCharsets.UTF_8)));
+            assertThat(imported.statusCode()).as(name + " failed on the CSV import").isEqualTo(302);
+            assertThat(imported.headers().firstValue("Location").orElseThrow())
+                    .as(name + " bounced the CSV import to the error page")
+                    .isEqualTo(location);
+            HttpResponse<String> cards = client.get("/api/decks/" + deckId(location) + "/cards");
+            assertThat(cards.body())
+                    .as(name + " did not import the card, or mangled its encoding: " + cards.body())
+                    .contains("안녕");
+        });
     }
 
     private static String deckId(String deckPath) {
@@ -119,36 +110,5 @@ class ServerCompatibilityTest {
         return new MultipartConfigElement(
                 System.getProperty("java.io.tmpdir"), 10 * 1024 * 1024L, 10 * 1024 * 1024L,
                 1024 * 1024);
-    }
-
-    private HttpResponse<String> get(String path) throws Exception {
-        return client.send(HttpRequest.newBuilder(uri(path)).build(),
-                HttpResponse.BodyHandlers.ofString());
-    }
-
-    private HttpResponse<String> postForm(String path, String body) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(uri(path))
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString(body))
-                .build();
-        return client.send(request, HttpResponse.BodyHandlers.ofString());
-    }
-
-    private HttpResponse<String> postCsv(String path, String csv) throws Exception {
-        String boundary = "flashcardboundary";
-        String body = "--" + boundary + "\r\n"
-                + "Content-Disposition: form-data; name=\"file\"; filename=\"deck.csv\"\r\n"
-                + "Content-Type: text/csv\r\n\r\n"
-                + csv
-                + "\r\n--" + boundary + "--\r\n";
-        HttpRequest request = HttpRequest.newBuilder(uri(path))
-                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                .POST(HttpRequest.BodyPublishers.ofString(body))
-                .build();
-        return client.send(request, HttpResponse.BodyHandlers.ofString());
-    }
-
-    private URI uri(String path) {
-        return URI.create("http://localhost:" + app.port() + path);
     }
 }

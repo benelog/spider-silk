@@ -82,11 +82,42 @@ public final class TestClient {
                 .method("PATCH", HttpRequest.BodyPublishers.ofString(body)));
     }
 
-    /** Posts a URL-encoded form, the shape an HTML {@code <form>} submits. */
+    /**
+     * Posts a URL-encoded form, the shape an HTML {@code <form>} submits. A
+     * field sent twice or a file is {@link #postForm(String, TestForm)}.
+     */
     public HttpResponse<String> postForm(String path, Map<String, String> form) {
         return send(request -> request.uri(URI.create(url(path)))
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(encode(form))));
+    }
+
+    /**
+     * Posts a form built field by field, so one name can carry several values
+     * or files:
+     *
+     * <pre>{@code
+     * client.postForm("/import", new TestForm()
+     *         .formParam("tag", "verb")
+     *         .formParam("tag", "irregular")
+     *         .file("csv", "deck.csv", "text/csv", bytes))
+     * }</pre>
+     *
+     * <p>It goes URL-encoded when it carries no file, and as
+     * {@code multipart/form-data} when it carries one.
+     */
+    public HttpResponse<String> postForm(String path, TestForm form) {
+        return sendForm("POST", path, form);
+    }
+
+    /** Puts a form, encoded as {@link #postForm(String, TestForm)} encodes one. */
+    public HttpResponse<String> putForm(String path, TestForm form) {
+        return sendForm("PUT", path, form);
+    }
+
+    /** Patches with a form, encoded as {@link #postForm(String, TestForm)} encodes one. */
+    public HttpResponse<String> patchForm(String path, TestForm form) {
+        return sendForm("PATCH", path, form);
     }
 
     /** Posts a JSON body, sent as {@code Content-Type: application/json}. */
@@ -154,6 +185,13 @@ public final class TestClient {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while waiting for a response", e);
         }
+    }
+
+    private HttpResponse<String> sendForm(String method, String path, TestForm form) {
+        TestForm.Encoded encoded = form.encode();
+        return send(request -> request.uri(URI.create(url(path)))
+                .header("Content-Type", encoded.contentType())
+                .method(method, HttpRequest.BodyPublishers.ofByteArray(encoded.body())));
     }
 
     private static String encode(Map<String, String> form) {

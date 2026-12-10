@@ -79,6 +79,9 @@ Every rename is a compile error whose fix is the new name, and no deprecated ali
 - `spider-silk-test`: `TestRequest.attribute(key, value)` puts a request attribute in place before the handler runs, as `session(key, value)` does for a session attribute.
 - `spider-silk-core`: `req.errorStatus()`, beside `errorMessage()`, is the status a status page is filling, and null outside one.
   One handler registered as the status page of every error status answers each in one shape, which is how the manual now gives a JSON API one JSON error body.
+- `spider-silk-test`: `TestForm`, a form body built with the `formParam(name, value)` and `file(...)` calls `TestRequest` takes, and `TestClient.postForm(path, form)`, `putForm(path, form)`, and `patchForm(path, form)` to send one.
+  A name called twice is sent twice, so a checkbox group reaches `req.params(name)` and several files reach `req.files(name)`.
+  A form with no file goes URL-encoded, and a form with a file goes as `multipart/form-data`, so a test no longer writes a boundary by hand.
 - The manual: a section on cross-site request forgery on the Sessions and Flash page, and a section that gives a JSON API one error shape on the Filters and Errors page.
 
 ### Changed
@@ -172,6 +175,10 @@ Every rename is a compile error whose fix is the new name, and no deprecated ali
   Each container sent it with no `SameSite`, and each server's own customizer states another value, `Strict` or `None`, as the Sessions and Flash page shows.
 - `spider-silk-core`, `spider-silk-tomcat`, `spider-silk-undertow`: the default multipart configuration caps a file and a whole request at 10MB on every server, so a larger upload answers 413 through `file`, `fileOrNull`, `files`, `param`, `params`, and `formParam` until `multipart(new MultipartConfigElement(...))` raises the cap.
   The default had no cap, and the container wrote an upload of any size to the temp directory before the handler ran.
+- `spider-silk-test`: `WebTest.test(app, body)` takes a `WebTest.Body`, whose `run(client)` declares `throws Exception`, in place of a `Consumer<TestClient>`.
+  A body calls what throws a checked exception without wrapping it, and `test` stops the app and rethrows the exception unchanged while declaring none itself.
+  Every lambda and method reference compiles as before.
+  A `Consumer<TestClient>` variable no longer does, and a test compiled against the old signature is recompiled.
 
 ### Removed
 

@@ -24,10 +24,38 @@ void createsADeck() {
 }
 ----
 
+The test body may throw a checked exception, as a test method that declares `throws Exception` may.
+`WebTest.test` stops the app and rethrows the exception unchanged, so the test fails with the body's own exception.
+`WebTest.test` itself declares no checked exception, so the test method needs no `throws` clause.
+
 `get`/`post`/`put`/`patch`/`delete`/`head`/`options`, plus `postForm` and `postJson`/`putJson`/`patchJson`, all return the raw `HttpResponse<String>`, so assertions are written with whatever library the project already uses.
 `post`, `put`, and `patch` send a raw body with no `Content-Type`.
 `postJson`, `putJson`, and `patchJson` send `Content-Type: application/json`, and each takes a `JsonValue` tree or raw text, as `jsonBody` does.
 A value the application writes through its own `JsonWriter` is sent as `client.postJson(path, writer.write(value))`.
+
+`postForm(path, map)` sends one value per name.
+A field sent more than once, such as a checkbox group, and a file upload go in a `TestForm` instead.
+A `TestForm` is built with the `formParam` and `file` calls that `TestRequest` takes:
+
+[source,java]
+----
+@Test
+void tagsACard() {
+    WebTest.test(app, client -> {
+        var created = client.postForm("/cards", new TestForm()
+                .formParam("tag", "verb")
+                .formParam("tag", "irregular")
+                .file("audio", "hablar.mp3", "audio/mpeg", mp3));
+        assertThat(created.statusCode()).isEqualTo(201);
+    });
+}
+----
+
+A form with no file is sent URL-encoded under `application/x-www-form-urlencoded`.
+A form with a file is sent as `multipart/form-data`, and its fields are the text parts of that body.
+The handler reads a repeated field with `req.params(name)` and several files under one name with `req.files(name)`.
+`putForm` and `patchForm` send a `TestForm` with PUT and PATCH, the other two methods a form body is read on.
+
 `send(builder -> ...)` sends any request these methods do not cover, and `send(builder -> ..., bodyHandler)` reads the body with the `HttpResponse.BodyHandler` it is given.
 Reading it as bytes is what a xref:cors-compression-and-security-headers.adoc[compressed] answer needs, since decoding gzipped bytes as text corrupts them.
 

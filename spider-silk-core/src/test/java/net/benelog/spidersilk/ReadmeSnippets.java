@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
 
+import net.benelog.spidersilk.test.TestForm;
 import net.benelog.spidersilk.test.WebTest;
 
 /**
@@ -35,6 +36,9 @@ class ReadmeSnippets {
             client.head("/");
             client.options("/");
             client.postForm("/", Map.of("name", "English"));
+            client.postForm("/", new TestForm().formParam("tag", "a").file("f", "f.txt", "x"));
+            client.putForm("/", new TestForm().formParam("tag", "a"));
+            client.patchForm("/", new TestForm().formParam("tag", "a"));
             client.postJson("/", "{}");
             client.send(request -> request.uri(java.net.URI.create(client.url("/"))).GET());
         });

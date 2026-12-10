@@ -21,8 +21,18 @@ void createsADeck() {
 }
 ```
 
-- Client methods: `get`, `post`, `put`, `patch`, `delete`, `head`, `options`, plus `postForm(path, map)` and `postJson`/`putJson`/`patchJson(path, json)`, which send `Content-Type: application/json` and take a `JsonValue` or raw text (`post`/`put`/`patch(path, body)` send no Content-Type).
+- Client methods: `get`, `post`, `put`, `patch`, `delete`, `head`, `options`, plus `postForm(path, map)`, `postForm`/`putForm`/`patchForm(path, TestForm)`, and `postJson`/`putJson`/`patchJson(path, json)`, which send `Content-Type: application/json` and take a `JsonValue` or raw text (`post`/`put`/`patch(path, body)` send no Content-Type).
 - All return the JDK's raw `HttpResponse<String>`, so assertions stay in whatever library the project already uses (AssertJ, JUnit, anything).
+- A repeated field (a checkbox group, read with `req.params(name)`) or a file upload goes in a `TestForm`, built with the same `formParam(name, value)` and `file(name, fileName, contentType, bytes)` / `file(name, fileName, text)` calls as `TestRequest`, and sent with `postForm`, `putForm`, or `patchForm(path, form)`.
+  It goes URL-encoded without a file and as `multipart/form-data` with one; never write a multipart boundary by hand:
+
+  ```java
+  client.postForm("/cards", new TestForm()
+          .formParam("tag", "verb")
+          .formParam("tag", "irregular")
+          .file("audio", "hablar.mp3", "audio/mpeg", mp3));
+  ```
+- The body may throw checked exceptions (`Files.readString`, `Thread.sleep`, ...) without wrapping them: `WebTest.test` stops the app and rethrows them unchanged, and declares none itself, so the test method needs no `throws` clause.
 - Redirects are not followed — assert the 302/303 and the `Location`, then request the target if needed.
 - Cookies persist across calls within one `test` block, so login-then-act flows work naturally.
 - `send(builder -> ...)` escapes to a hand-built request; `send(builder -> ..., bodyHandler)` reads the body another way — as bytes when the answer is compressed and decoding as text would destroy it.
