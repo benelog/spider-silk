@@ -94,18 +94,19 @@ image::template-rendering.svg[핸들러가 WebResponse.template을 반환한다;
 
 jte는 기본적으로 클래스패스에서 템플릿을 읽어 런타임에 컴파일한다.
 설정할 것은 없지만, 배포 머신에 JDK가 필요하고, 편집한 템플릿은 클래스패스 사본을 다시 빌드하기 전까지 보이지 않는다.
-엔진에는 이 두 단점을 각각 없애는 모드가 있고, ``JteTemplates``에는 각각에 맞는 생성자가 있다.
+엔진에는 이 두 단점을 각각 없애는 모드가 있고, ``JteTemplates``에는 각각에 맞는 팩토리가 있다.
 
 개발 모드는 클래스패스 대신 소스 디렉터리에서 템플릿을 찾는다:
 
 [source,java]
 ----
-app.templates(new JteTemplates(
-        new DirectoryCodeResolver(Path.of("src/main/resources/jte"))));
+app.templates(JteTemplates.directory(Path.of("src/main/resources/jte")));
 ----
 
 렌더링할 때마다 jte는 템플릿 파일과 템플릿이 의존하는 모든 것의 수정 타임스탬프를 확인하고, 바뀐 것을 다시 컴파일한다.
 `.jte` 파일을 저장하고 브라우저를 새로 고치면 바뀐 템플릿이 보인다.
+상대 경로는 작업 디렉터리를 기준으로 해석된다.
+디렉터리에 없는 템플릿은 jte가 시도한 절대 경로를 담은 ``TemplateNotFoundException``으로 렌더링을 실패시킨다.
 
 프로덕션 모드는 https://jte.gg/pre-compiling/[jte Gradle 플러그인]으로 빌드 시점에 모든 템플릿을 사전 컴파일한다:
 
@@ -123,14 +124,17 @@ jte {
 ----
 
 xref:gradle-plugin.adoc[spider-silk 플러그인]의 ``spiderSilk { jte() }``가 정확히 이 블록을 대신 작성하며, jte의 네이티브 이미지 리소스 확장도 함께 붙인다.
-``generate()``는 각 템플릿을 애플리케이션과 함께 컴파일되는 Java 클래스로 바꾸고, 그에 맞는 생성자가 엔진에 그 클래스들을 건넨다:
+``generate()``는 각 템플릿을 애플리케이션과 함께 컴파일되는 Java 클래스로 바꾸고, ``JteTemplates.precompiled()``는 그 클래스들을 렌더링한다:
 
 [source,java]
 ----
-app.templates(new JteTemplates(TemplateEngine.createPrecompiled(ContentType.Html)));
+app.templates(JteTemplates.precompiled());
 ----
 
 그러면 jar는 컴파일된 클래스로 렌더링한다: 런타임 컴파일러도, 머신의 JDK도 필요 없고, 컴파일되지 않는 템플릿은 요청 대신 빌드를 실패시킨다.
+``precompiled()``는 ``generate()``가 기본으로 클래스를 써넣는 패키지인 ``gg.jte.generated.precompiled``에서 클래스를 로드한다.
+다른 패키지를 지정하는 빌드는 jte의 ``TemplateEngine.createPrecompiled``로 만든 엔진을 대신 ``new JteTemplates(engine)``에 건넨다.
+빌드가 사전 컴파일을 하지 않는 애플리케이션은 첫 렌더링에서 실패하며, 이때의 ``TemplateNotFoundException``은 없는 클래스와 그 클래스를 써내는 빌드 단계를 알려 준다.
 접미사는 어느 쪽이든 적용되므로, 핸들러는 바뀌지 않는다.
 예제 프로젝트는 `--dev` 플래그로 두 모드를 전환한다.
 xref:native-image.adoc[네이티브 이미지]에는 런타임 컴파일러가 아예 없으므로, 거기서는 사전 컴파일이 유일한 모드다.

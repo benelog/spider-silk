@@ -37,7 +37,7 @@ implementation('{project-group}:spider-silk-core') {
 jte compiles templates at runtime by default, which requires a JDK on the deployment machine.
 A production build precompiles instead.
 The jte Gradle plugin turns each template into a Java class at build time, so the jar renders compiled classes, and a template that does not compile fails the build rather than the request.
-The plugin configuration and the matching constructor are in xref:templates.adoc#production[Templates], alongside the development-mode counterpart.
+The plugin configuration and the matching factory, `JteTemplates.precompiled()`, are in xref:templates.adoc#production[Templates], alongside the development-mode counterpart.
 A xref:native-image.adoc[native image] makes this mode a requirement rather than an optimization, since a native binary carries no compiler.
 
 == A container image, without Docker

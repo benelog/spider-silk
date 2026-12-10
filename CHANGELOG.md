@@ -82,6 +82,10 @@ Every rename is a compile error whose fix is the new name, and no deprecated ali
 - `spider-silk-test`: `TestForm`, a form body built with the `formParam(name, value)` and `file(...)` calls `TestRequest` takes, and `TestClient.postForm(path, form)`, `putForm(path, form)`, and `patchForm(path, form)` to send one.
   A name called twice is sent twice, so a checkbox group reaches `req.params(name)` and several files reach `req.files(name)`.
   A form with no file goes URL-encoded, and a form with a file goes as `multipart/form-data`, so a test no longer writes a boundary by hand.
+- `spider-silk-core`: `JteTemplates.directory(path)` and `JteTemplates.precompiled()` name jte's development and production modes, as `StaticFiles.classpath(root)` and `StaticFiles.directory(path)` name where files come from.
+  `directory(path)` renders the templates in a source directory and recompiles one whose file changed, and `precompiled()` renders the classes jte's `generate()` wrote into its default package, `gg.jte.generated.precompiled`.
+  An application picked a mode with `new JteTemplates(new DirectoryCodeResolver(path))` or `new JteTemplates(TemplateEngine.createPrecompiled(ContentType.Html))`, importing three jte types and restating the `ContentType.Html` that `JteTemplates` fixes everywhere else.
+  The constructors stay, and `new JteTemplates(engine)` remains the way in for an engine the application built itself.
 - `example-flashcard`: the new-deck form answers the home page again under 422 with its message and the name as typed when `DeckService` refuses a blank name or one longer than the column holds, and a success still redirects.
   The JSON API and the rename form are held to the same rule and answer 422 with the message as text.
   The manual's new Form Validation chapter shows the pattern.
@@ -182,6 +186,7 @@ Every rename is a compile error whose fix is the new name, and no deprecated ali
   A body calls what throws a checked exception without wrapping it, and `test` stops the app and rethrows the exception unchanged while declaring none itself.
   Every lambda and method reference compiles as before.
   A `Consumer<TestClient>` variable no longer does, and a test compiled against the old signature is recompiled.
+- `spider-silk-core`: a template that `JteTemplates.precompiled()` finds no class for fails with a `TemplateNotFoundException` naming the missing class and the build step that writes it (`spiderSilk { jte() }`, or the jte-maven-plugin under `spider-silk-maven-parent`), rather than jte's bare "Failed to load deck.jte".
 - The Quick Start in `README.adoc` and on the Installation page adds `logback-classic`, the logging backend the slf4j calls of embedded Jetty need.
   Without one, slf4j discards every line, the `Error while handling request` behind a 500 included.
 

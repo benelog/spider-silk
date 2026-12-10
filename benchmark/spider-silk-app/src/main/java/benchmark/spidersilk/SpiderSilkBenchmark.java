@@ -1,7 +1,5 @@
 package benchmark.spidersilk;
 
-import gg.jte.ContentType;
-import gg.jte.TemplateEngine;
 import java.util.List;
 import net.benelog.spidersilk.App;
 import net.benelog.spidersilk.JteTemplates;
@@ -50,7 +48,7 @@ public final class SpiderSilkBenchmark {
         if (templates.equals("thymeleaf")) {
             app.templates(new ThymeleafTemplates("thymeleaf")); // classpath:/thymeleaf/fortunes.html
         } else {
-            app.templates(new JteTemplates(TemplateEngine.createPrecompiled(ContentType.Html)));
+            app.templates(JteTemplates.precompiled());
         }
         if (server.equals("tomcat")) {
             app.server(TomcatServer::new);

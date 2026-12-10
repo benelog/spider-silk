@@ -5,9 +5,6 @@ import java.util.List;
 
 import javax.sql.DataSource;
 
-import gg.jte.ContentType;
-import gg.jte.TemplateEngine;
-import gg.jte.resolve.DirectoryCodeResolver;
 import jakarta.servlet.MultipartConfigElement;
 
 import org.slf4j.Logger;
@@ -122,10 +119,9 @@ public class FlashcardContext {
      */
     private TemplateRenderer templates() {
         if (devMode) {
-            return new JteTemplates(
-                new DirectoryCodeResolver(Path.of("src/main/resources/jte")));
+            return JteTemplates.directory(Path.of("src/main/resources/jte"));
         }
-        return new JteTemplates(TemplateEngine.createPrecompiled(ContentType.Html));
+        return JteTemplates.precompiled();
     }
 
     /**

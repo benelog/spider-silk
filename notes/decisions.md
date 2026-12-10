@@ -103,8 +103,9 @@ What each thing *does* is the [manual](https://spider-silk.benelog.net).
 | 87 | `req.errorStatus()`, so one status page answers every status in one shape | ✅ shipped |
 | 88 | `TestForm` for a multipart or repeated-field form, and a `WebTest` body that may throw | ✅ shipped |
 | 89 | A refused form answers its page again under 422, with the rule in the service | ✅ shipped |
+| 90 | `JteTemplates.directory(path)` and `JteTemplates.precompiled()`, beside the constructors | ✅ shipped |
 
-Ninety-one of the ninety-two shipped.
+Ninety-two of the ninety-three shipped.
 The exception, 15b, is a decision rather than a gap.
 "WebSocket / SSE" split into 15a–15c because SSE is HTTP and rides through `AppServlet`, while WebSocket is a protocol upgrade that does not.
 
@@ -1878,6 +1879,28 @@ The manual and the example show the flow a server-rendered form needs, with noth
 
 Rejected: a `Validator`, a result type, or a binding of form fields in core, for decision 8's reason.
 Rejected: redirecting a refused form with its values in flash, which puts what the visitor typed into the session for one request.
+
+## 90 · jte's two modes, named
+
+### 90. `JteTemplates.directory(path)` and `JteTemplates.precompiled()`, beside the constructors
+
+jte's development and production modes are named by static factories, as decision 71 named `StaticFiles.classpath(root)` and `StaticFiles.directory(path)`, so an application picks a mode without importing a jte type.
+The constructors stay.
+
+- **What the factories replace.**
+  `new JteTemplates(new DirectoryCodeResolver(path))` and `new JteTemplates(TemplateEngine.createPrecompiled(ContentType.Html))` took three jte imports, and the second restated the `ContentType.Html` that `JteTemplates` fixes for its other constructors.
+- **`precompiled()` takes jte's default package**, `gg.jte.generated.precompiled`.
+  - `spiderSilk { jte() }`, the Maven parent, and the benchmark all leave `generate()` at that package.
+  - A build that names another package hands `new JteTemplates(engine)` an engine of its own.
+- **A missing class says what writes it.**
+  - jte reports only "Failed to load deck.jte", with the class name hidden in the cause.
+  - The renderer from `precompiled()` rethrows the same exception type, naming the class and the build step that writes it.
+  - Nothing can fail earlier, since the template names are known only at render time, and a package lookup as a resource fails in a native image.
+- **`directory(path)` reads the root at render time**, as `StaticFiles.directory` does.
+  jte's own not-found message already names the absolute path it tried, which is what a wrong working directory needs.
+
+Rejected: a `JteTemplates.classpath(root)` factory beside `new JteTemplates(root)`.
+The constructor is the shape `FreeMarkerTemplates`, `HandlebarsTemplates`, and `ThymeleafTemplates` share, the classpath mode is already the `App` default, and a second spelling of it would split the documentation.
 
 ## Rejected — decisions, with the reason
 

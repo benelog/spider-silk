@@ -117,7 +117,7 @@ jte compiles templates to Java source.
 An expression such as `${deck.name()}` therefore runs as a compiled method call.
 jte does not read model values by reflection, so it fits the no-reflection principle.
 A precompiled template needs no compiler at runtime, so it runs in a xref:native-image.adoc[GraalVM native image], which carries no compiler.
-In development, a `DirectoryCodeResolver` reading the source directory shows an edited template without a rebuild (xref:templates.adoc#production[Development and production]).
+In development, `JteTemplates.directory(path)` reads the source directory and shows an edited template without a rebuild (xref:templates.adoc#production[Development and production]).
 
 === An extensible module structure
 Spider Silk provides optional modules so that widely used technologies beyond the default stack can be used as well.

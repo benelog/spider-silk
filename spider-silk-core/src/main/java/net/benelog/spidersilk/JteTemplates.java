@@ -14,7 +14,9 @@ import java.util.stream.Stream;
 import gg.jte.CodeResolver;
 import gg.jte.ContentType;
 import gg.jte.TemplateEngine;
+import gg.jte.TemplateNotFoundException;
 import gg.jte.output.WriterOutput;
+import gg.jte.resolve.DirectoryCodeResolver;
 import gg.jte.resolve.ResourceCodeResolver;
 
 /**
@@ -25,6 +27,15 @@ import gg.jte.resolve.ResourceCodeResolver;
  * otherwise, reading {@code classpath:/jte} — so a plain {@code new App()}
  * already renders {@code WebResponse.template("deck")} from
  * {@code classpath:/jte/deck.jte}.
+ *
+ * <p>jte's other two modes each have a factory that names where templates come
+ * from, so an application picks one without importing a jte type:
+ *
+ * <pre>{@code
+ * app.templates(dev
+ *         ? JteTemplates.directory(Path.of("src/main/resources/jte")) // recompiled on change
+ *         : JteTemplates.precompiled()); // the classes the build generated
+ * }</pre>
  */
 public final class JteTemplates implements TemplateRenderer {
 
@@ -35,6 +46,7 @@ public final class JteTemplates implements TemplateRenderer {
     public static final String DEFAULT_SUFFIX = ".jte";
 
     private final TemplateEngine engine;
+    private final boolean precompiled;
     private String suffix = DEFAULT_SUFFIX;
 
     /** Looks up templates under the given classpath root, e.g. "jte". */
@@ -47,16 +59,74 @@ public final class JteTemplates implements TemplateRenderer {
      * this instance's own, deleted when the JVM exits.
      */
     public JteTemplates(CodeResolver codeResolver) {
+        this(compiling(codeResolver), false);
+    }
+
+    /** For an engine the application built itself, such as one with jte settings of its own. */
+    public JteTemplates(TemplateEngine engine) {
+        this(engine, false);
+    }
+
+    private JteTemplates(TemplateEngine engine, boolean precompiled) {
+        this.engine = engine;
+        this.precompiled = precompiled;
+    }
+
+    /**
+     * Templates read from a directory on disk, the development mode: before
+     * each render jte checks the template file and everything it includes, and
+     * recompiles what changed, so an edit shows on the next request.
+     *
+     * <pre>{@code
+     * app.templates(JteTemplates.directory(Path.of("src/main/resources/jte")));
+     * }</pre>
+     *
+     * <p>A relative root resolves against the working directory. The root is
+     * read at render time, not here: a template that is not there fails the
+     * render with a {@link TemplateNotFoundException} naming the
+     * absolute path jte tried. Rendering compiles, so this mode needs a JDK and
+     * does not run in a native image.
+     *
+     * @param root the directory holding the {@code .jte} files, as the build's
+     *     {@code sourceDirectory} names it
+     */
+    public static JteTemplates directory(Path root) {
+        return new JteTemplates(new DirectoryCodeResolver(Objects.requireNonNull(root, "root")));
+    }
+
+    /**
+     * The template classes the build generated, the production mode: no
+     * compiler at runtime, no JDK on the machine, and the only mode a native
+     * image has.
+     *
+     * <pre>{@code
+     * app.templates(JteTemplates.precompiled());
+     * }</pre>
+     *
+     * <p>The classes are the ones jte's {@code generate()} writes into the
+     * package {@code gg.jte.generated.precompiled}, its default, which is what
+     * {@code spiderSilk { jte() }} in the Gradle plugin and the jte Maven plugin
+     * under {@code spider-silk-maven-parent} set up. They are loaded through
+     * the thread context class loader at the time of this call. A build that
+     * generates into another package hands {@link #JteTemplates(TemplateEngine)}
+     * an engine from {@code TemplateEngine.createPrecompiled} instead.
+     *
+     * <p>Nothing is loaded until a template renders. A template with no
+     * generated class, because the build does not precompile or because the
+     * name is wrong, fails that render with a
+     * {@link TemplateNotFoundException} that names the class it looked
+     * for and the build step that writes it.
+     */
+    public static JteTemplates precompiled() {
+        return new JteTemplates(TemplateEngine.createPrecompiled(ContentType.Html), true);
+    }
+
+    private static TemplateEngine compiling(CodeResolver codeResolver) {
         try {
-            this.engine = TemplateEngine.create(codeResolver, ClassDirectories.create(), ContentType.Html);
+            return TemplateEngine.create(codeResolver, ClassDirectories.create(), ContentType.Html);
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot create the jte compilation directory", e);
         }
-    }
-
-    /** For precompiled templates or a customized engine. */
-    public JteTemplates(TemplateEngine engine) {
-        this.engine = engine;
     }
 
     /**
@@ -79,7 +149,20 @@ public final class JteTemplates implements TemplateRenderer {
 
     @Override
     public void render(String template, Model model, Writer out) {
-        engine.render(template + suffix, model.asMap(), new WriterOutput(out));
+        String name = template + suffix;
+        try {
+            engine.render(name, model.asMap(), new WriterOutput(out));
+        } catch (TemplateNotFoundException e) {
+            if (precompiled && e.getCause() instanceof ClassNotFoundException missing) {
+                throw new TemplateNotFoundException(name + " has no precompiled class " + missing.getMessage() + "."
+                        + " JteTemplates.precompiled() renders the classes jte's generate() writes at build time,"
+                        + " which spiderSilk { jte() } in Gradle, or the jte-maven-plugin under"
+                        + " spider-silk-maven-parent, sets up for src/main/resources/jte."
+                        + " Check that the build runs that step and that the template name is spelled right.",
+                        e);
+            }
+            throw e;
+        }
     }
 
     /**

@@ -117,7 +117,7 @@ jte는 템플릿을 Java 소스로 컴파일한다.
 그래서 `${deck.name()}` 같은 표현식이 컴파일된 메서드 호출로 실행된다.
 jte는 모델 값을 리플렉션으로 읽지 않으므로 리플렉션 없음의 원칙과 맞는다.
 미리 컴파일한 템플릿은 런타임에 컴파일러가 필요 없으므로, 컴파일러가 없는 xref:native-image.adoc[GraalVM 네이티브 이미지]에서도 동작한다.
-개발 중에 ``DirectoryCodeResolver``로 소스 디렉터리를 읽게 하면 템플릿을 고친 뒤 다시 빌드하지 않아도 바로 반영된다(xref:templates.adoc#production[개발과 프로덕션]).
+개발 중에 ``JteTemplates.directory(path)``로 소스 디렉터리를 읽게 하면 템플릿을 고친 뒤 다시 빌드하지 않아도 바로 반영된다(xref:templates.adoc#production[개발과 프로덕션]).
 
 === 확장성 있는 모듈 구조
 Spider Silk는 기본 기술 스택 외에도 많이 쓰이는 기술을 사용할 수 있도록 선택 모듈을 제공한다.

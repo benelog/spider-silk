@@ -207,9 +207,10 @@ Rendering happens while exception handling still applies, so a template that thr
 ### jte development vs. production
 
 - Development — resolve from the source directory and hot-recompile on change:
-  `app.templates(new JteTemplates(new DirectoryCodeResolver(Path.of("src/main/resources/jte"))));`
+  `app.templates(JteTemplates.directory(Path.of("src/main/resources/jte")));`
 - Production — precompile at build time (the Gradle plugin's `spiderSilk { jte() }` writes the jte plugin block for you), then:
-  `app.templates(new JteTemplates(TemplateEngine.createPrecompiled(ContentType.Html)));`
+  `app.templates(JteTemplates.precompiled());`
+  It loads the classes `generate()` writes into its default package, `gg.jte.generated.precompiled`; a missing class fails the render with a `TemplateNotFoundException` naming it.
   No JDK needed at runtime; a template that does not compile fails the build.
   A GraalVM native image requires this mode.
 

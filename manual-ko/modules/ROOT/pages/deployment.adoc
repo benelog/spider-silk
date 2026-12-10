@@ -37,7 +37,7 @@ implementation('{project-group}:spider-silk-core') {
 jte는 기본적으로 런타임에 템플릿을 컴파일하므로 배포 머신에 JDK가 있어야 한다.
 프로덕션 빌드는 대신 미리 컴파일한다.
 jte Gradle 플러그인은 빌드 시점에 각 템플릿을 Java 클래스로 바꾸므로, jar는 컴파일된 클래스를 렌더링하고, 컴파일되지 않는 템플릿은 요청이 아니라 빌드를 실패시킨다.
-플러그인 설정과 그에 맞는 생성자는 xref:templates.adoc#production[템플릿]에 개발 모드의 설정과 함께 있다.
+플러그인 설정과 그에 맞는 팩토리인 ``JteTemplates.precompiled()``는 xref:templates.adoc#production[템플릿]에 개발 모드의 설정과 함께 있다.
 xref:native-image.adoc[네이티브 이미지]는 이 모드를 최적화가 아니라 필수로 만드는데, 네이티브 바이너리는 컴파일러를 싣고 있지 않기 때문이다.
 
 == Docker 없는 컨테이너 이미지

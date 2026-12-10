@@ -39,7 +39,9 @@ public class SpiderSilkExtension {
      * Java class at build time, so the jar renders without a runtime compiler
      * and a template that does not compile fails the build rather than the
      * request. The native-resources extension rides along, emitting the
-     * reflection config a native image needs for the generated classes.
+     * reflection config a native image needs for the generated classes. The
+     * classes land in jte's default package, which is where the application's
+     * {@code JteTemplates.precompiled()} renders them from.
      */
     public void jte() {
         project.getPluginManager().apply("gg.jte.gradle");

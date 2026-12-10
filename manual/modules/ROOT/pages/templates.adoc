@@ -94,18 +94,19 @@ image::template-rendering.svg[The handler returns WebResponse.template; AppServl
 
 jte compiles templates at runtime by default, reading them from the classpath.
 There is nothing to configure, but the deployment machine needs a JDK, and an edited template is not seen until the classpath copy is rebuilt.
-The engine has a mode that removes each of those two drawbacks, and `JteTemplates` has a constructor for each.
+The engine has a mode that removes each of those two drawbacks, and `JteTemplates` has a factory for each.
 
 Development resolves templates from the source directory instead of the classpath:
 
 [source,java]
 ----
-app.templates(new JteTemplates(
-        new DirectoryCodeResolver(Path.of("src/main/resources/jte"))));
+app.templates(JteTemplates.directory(Path.of("src/main/resources/jte")));
 ----
 
 Before each render, jte checks the modification timestamp of the template file and everything it depends on, and recompiles what changed.
 Saving a `.jte` file and refreshing the browser shows the change.
+A relative path resolves against the working directory.
+A template that is not in the directory fails the render with a `TemplateNotFoundException` naming the absolute path jte tried.
 
 Production precompiles every template at build time with the https://jte.gg/pre-compiling/[jte Gradle plugin]:
 
@@ -123,14 +124,17 @@ jte {
 ----
 
 The xref:gradle-plugin.adoc[spider-silk plugin]'s `spiderSilk { jte() }` writes this exact block for you, with jte's native-image resources extension attached besides.
-`generate()` turns each template into a Java class compiled along with the application, and the matching constructor hands the engine those classes:
+`generate()` turns each template into a Java class compiled along with the application, and `JteTemplates.precompiled()` renders those classes:
 
 [source,java]
 ----
-app.templates(new JteTemplates(TemplateEngine.createPrecompiled(ContentType.Html)));
+app.templates(JteTemplates.precompiled());
 ----
 
 The jar then renders from compiled classes: no runtime compiler, no JDK on the machine, and a template that does not compile fails the build instead of the request.
+`precompiled()` loads the classes from `gg.jte.generated.precompiled`, the package `generate()` writes into by default.
+A build that names another package hands `new JteTemplates(engine)` an engine built with jte's `TemplateEngine.createPrecompiled` instead.
+An application whose build does not precompile fails at the first render, with a `TemplateNotFoundException` that names the missing class and the build step that writes it.
 The suffix applies either way, so no handler changes.
 The example project switches between the two modes with a `--dev` flag.
 A xref:native-image.adoc[native image] has no compiler at runtime at all, so precompiling is the only mode there.
