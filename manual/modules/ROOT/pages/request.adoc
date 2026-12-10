@@ -55,6 +55,7 @@ The same name with `OrNull` answers null instead: `paramOrNull(name)`, `queryPar
 A default as the last argument makes a read optional without a null: `param(name, default)` and `paramLong(name, default)`.
 `header(name)`, `cookie(name)`, `session().get(key)`, and `attributes().get(key)` answer null under the plain name, because a request without that header, cookie, or attribute is the usual case rather than a bad request.
 `JsonObject` follows the same rule, as xref:json.adoc[JSON] describes.
+None of these reads refuses an empty value, so a form field a visitor left blank is the subject of xref:forms.adoc[Form Validation].
 
 == Repeated parameters
 

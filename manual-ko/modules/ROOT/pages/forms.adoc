@@ -1,0 +1,127 @@
+= 폼 검증
+:navtitle: 폼 검증
+
+검증에 실패한 폼에는 메시지와 방문자가 입력한 값을 담은 같은 페이지를 422 Unprocessable Content로 다시 응답한다.
+검증을 통과한 폼에는 Post/Redirect/Get 패턴대로 리다이렉트로 응답한다.
+코어에는 검증 API가 없다: 필드는 애플리케이션 자신의 코드가 검사하고, 두 응답 가운데 어느 쪽으로 답할지는 핸들러가 고른다.
+
+[#form-param]
+== ``formParam(name)``이 그 검사가 아닌 이유
+
+``formParam(name)``이 검사하는 것은 하나다: 폼에 그 필드가 있는가.
+브라우저는 텍스트 입력의 필드를 비어 있어도 항상 보내므로, 페이지에서 제출한 폼은 ``formParam(name)``이 답하는 400을 만나지 않는다.
+그 400은 ``text/plain``이며, 방문자가 폼을 고칠 수 있는 페이지가 아니다.
+빈 필드는 주어진 값이므로, xref:request.adoc[요청]에서 설명하듯 ``formParam(name)``과 다른 모든 읽기를 통과한다.
+따라서 핸들러는 검사할 필드를 `param(name, "")` 같은 기본값과 함께 읽는다.
+그러면 필드가 없는 폼도 빈 필드와 같은 검사를 거친다.
+
+[#where]
+== 규칙이 있는 곳
+
+데이터에 관한 규칙은 서비스에 두며, 값이 규칙을 어기면 서비스가 예외를 던진다.
+컬럼이 담을 수 있는 길이가 그런 규칙이고, 이름이 유일해야 한다는 것도 그렇다.
+그러면 데이터를 쓰는 모든 라우트가, JSON API까지 포함해, 그 규칙을 따른다.
+서비스는 애플리케이션 자신의 예외 타입을 던진다.
+폼을 다시 보여 줄 수 있는 핸들러가 그 예외를 잡는다.
+나머지 라우트에서는 `exception(...)` 핸들러가 같은 예외에 응답한다.
+두 비밀번호 필드가 일치해야 한다는 것처럼 폼 하나에만 관련된 검사는 그 폼의 핸들러에 둔다.
+https://github.com/benelog/spider-silk/blob/main/notes/decisions.md[결정 8]이 기록하듯 비즈니스 규칙은 이미 서비스 계층에서 예외를 던지므로, 코어에는 어느 경우를 위한 `Validator` 타입도 결과 타입도 없다.
+
+[#example]
+== 예제의 새 덱 폼
+
+xref:example-flashcard.adoc[예제 애플리케이션]은 새 덱의 이름을 이렇게 검사한다.
+규칙은 ``DeckService``에 있고, 덱 이름을 쓰는 모든 라우트가 그것을 호출한다:
+
+[source,java]
+----
+private static String checkName(String name) {
+    String stripped = name.strip();
+    if (stripped.isEmpty()) {
+        throw new InvalidInputException("Enter a name for the deck.");
+    }
+    if (stripped.length() > Deck.MAX_NAME_LENGTH) {
+        throw new InvalidInputException(
+                "A deck name is at most " + Deck.MAX_NAME_LENGTH + " characters.");
+    }
+    return stripped;
+}
+----
+
+``InvalidInputException``은 예제 자신의 타입이며, 그 메시지는 방문자가 읽도록 쓰여 있다.
+``DeckController.createDeck``은 그 예외를 잡아 홈 페이지로 다시 응답한다:
+
+[source,java]
+----
+public WebResponse createDeck(WebRequest req) {
+    String name = req.param("name", "");
+    try {
+        Deck deck = deckService.createDeck(name);
+        return WebResponse.redirect("/decks/" + deck.id());
+    } catch (InvalidInputException e) {
+        return homeAction.page(req, name, e.getMessage())
+                .status(HttpStatus.UNPROCESSABLE_CONTENT);
+    }
+}
+----
+
+``homeAction.page``는 ``GET /``이 응답하는 것과 같은 템플릿과 모델에, 입력된 그대로의 이름과 메시지를 더해 만든다.
+입력된 이름은 공백을 걷어 내지 않고 돌아가므로, 방문자는 자신이 보낸 것을 그대로 본다.
+요청은 형식이 올바르고 그 내용이 규칙을 어긴 것이므로, 상태는 400이 아니라 422다.
+브라우저는 422의 본문을 200의 본문과 똑같이 렌더링하므로, 방문자는 페이지를 본다.
+요청 로그와 브라우저가 아닌 클라이언트는 성공이 아니라 거부를 본다.
+
+템플릿은 폼 위에 메시지를 보여 주고, 입력된 이름을 입력 필드에 다시 넣는다:
+
+[source,html]
+----
+@if(newDeckError != null)
+<p class="error">${newDeckError}</p>
+@endif
+<form action="/decks" method="post">
+    <input type="text" name="name" value="${newDeckName}" placeholder="New deck name" required maxlength="100">
+    <button type="submit" class="primary">Create deck</button>
+</form>
+----
+
+``$\{newDeckName}``은 다른 `${}` 출력과 똑같이 이스케이프되므로, 서비스가 거부한 이름은 텍스트로 표시된다.
+``required``와 ``maxlength``는 브라우저의 왕복을 덜어 주지만, 검사는 아니다.
+공백만으로 된 이름은 ``required``를 통과하고, 브라우저가 아닌 클라이언트는 두 속성을 모두 무시한다.
+
+JSON API와 덱의 이름 변경 폼도 ``DeckService``를 거쳐 같은 규칙에 닿는다.
+그 라우트들에서는 ``FlashcardContext``가 메시지를 텍스트로 담아 예외에 응답한다:
+
+[source,java]
+----
+app.exception(InvalidInputException.class,
+        (req, e) -> WebResponse.text(e.getMessage()).status(HttpStatus.UNPROCESSABLE_CONTENT));
+----
+
+[#success]
+== 통과한 폼
+
+통과한 폼에는 리다이렉트로 응답하므로, 방문자가 도착한 페이지를 새로 고쳐도 폼이 다시 제출되지 않는다.
+예제는 새 덱의 페이지로 리다이렉트한다.
+리다이렉트 다음 페이지에 보일 메시지는 xref:sessions-and-flash.adoc[세션과 플래시]가 보여 주듯 플래시로 전달한다.
+거부된 폼은 리다이렉트하지 않는데, 입력된 값이 리다이렉트를 건너가려면 세션을 거쳐야 하기 때문이다.
+
+[#testing]
+== 거부된 폼 테스트하기
+
+핸들러 테스트는 페이지를 렌더링하지 않고 템플릿의 이름과 모델을 검증한다:
+
+[source,java]
+----
+WebResponse response = controller.createDeck(TestRequest.post("/decks")
+        .formParam("name", "   ")
+        .build());
+
+assertThat(response.status()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+WebResponse.Template page = (WebResponse.Template) response.body();
+assertThat(page.name()).isEqualTo("home");
+assertThat(page.model().asMap())
+        .containsEntry("newDeckName", "   ")
+        .containsEntry("newDeckError", "Enter a name for the deck.");
+----
+
+이 테스트는 ``DeckControllerTest``에 있으며, ``ErrorStatusTest``는 같은 폼을 xref:testing.adoc[`WebTest`]로 보내 렌더링된 페이지를 확인한다.

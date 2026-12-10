@@ -16,6 +16,7 @@ repositories {
 
 dependencies {
     implementation '{project-group}:spider-silk-core:{project-version}'
+    runtimeOnly 'ch.qos.logback:logback-classic:{logback-version}'
     testImplementation '{project-group}:spider-silk-test:{project-version}'
 }
 ----
@@ -31,6 +32,12 @@ Maven resolves from Central by default, so `pom.xml` declares the dependencies a
     <groupId>{project-group}</groupId>
     <artifactId>spider-silk-core</artifactId>
     <version>{project-version}</version>
+  </dependency>
+  <dependency>
+    <groupId>ch.qos.logback</groupId>
+    <artifactId>logback-classic</artifactId>
+    <version>{logback-version}</version>
+    <scope>runtime</scope>
   </dependency>
   <dependency>
     <groupId>{project-group}</groupId>
@@ -64,7 +71,10 @@ $ curl localhost:8080/hello/silk
 Hello, silk
 ----
 
-`spider-silk-core` brings embedded Jetty with it, so nothing else is needed to serve a request.
+`spider-silk-core` brings embedded Jetty with it, so serving a request needs no servlet container.
+`logback-classic` is the logging backend for the slf4j calls Jetty makes: without a backend, slf4j discards every line, the exception behind a 500 included.
+Without a `logback.xml`, Logback prints every line down to DEBUG, Jetty's internals included.
+xref:logging.adoc#logback[Logging] gives the `logback.xml` that keeps the console to INFO.
 See xref:deployment.adoc[Deployment] to deploy on an external servlet container instead.
 
 [#modules]

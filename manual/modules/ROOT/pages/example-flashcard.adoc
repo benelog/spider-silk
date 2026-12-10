@@ -44,6 +44,11 @@ HSTS is deliberately absent, since `main` serves the app over `http://localhost`
 `cors(...)` is scoped to `/openapi.json` alone, and not to `/api/decks`, which creates decks.
 That document is the only resource here meant for a client other than this application, such as a Swagger UI served elsewhere.
 
+Forms::
+The new-deck form on the home page shows the xref:forms.adoc[Form Validation] pattern.
+`DeckService` refuses a blank name and one longer than the column holds, and `DeckController.createDeck` answers the home page again under 422 with the message and the name as typed.
+The JSON API and the rename form reach the same rule, and `FlashcardContext` answers it there with 422 in text.
+
 Logging::
 The application logs through the slf4j API, with Logback as the backend and `src/main/resources/logback.xml` as its configuration.
 `FlashcardContext.createApp` registers a xref:request-logging.adoc[request logger] that writes one line per request to the logger `flashcard.access`.

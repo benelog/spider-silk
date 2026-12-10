@@ -44,6 +44,11 @@ HSTS는 의도적으로 뺐는데, ``main``이 앱을 ``http://localhost``로 �
 ``cors(...)``는 ``/openapi.json``에만 한정되고, 덱을 생성하는 ``/api/decks``에는 적용되지 않는다.
 그 문서는 다른 곳에서 제공되는 Swagger UI처럼 이 애플리케이션이 아닌 클라이언트가 읽도록 만든 유일한 리소스다.
 
+폼::
+홈 페이지의 새 덱 폼이 xref:forms.adoc[폼 검증]의 패턴을 보여 준다.
+``DeckService``는 빈 이름과 컬럼이 담을 수 있는 것보다 긴 이름을 거부하고, ``DeckController.createDeck``은 메시지와 입력된 그대로의 이름을 담은 홈 페이지를 422로 다시 응답한다.
+JSON API와 이름 변경 폼도 같은 규칙에 닿으며, 그곳에서는 ``FlashcardContext``가 텍스트로 422를 응답한다.
+
 로깅::
 애플리케이션은 slf4j API로 로깅하며, 백엔드는 Logback이고 설정은 ``src/main/resources/logback.xml``이다.
 ``FlashcardContext.createApp``은 요청마다 한 줄을 `flashcard.access` 로거에 기록하는 xref:request-logging.adoc[요청 로거]를 등록한다.

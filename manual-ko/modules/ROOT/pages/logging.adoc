@@ -70,11 +70,11 @@ Jetty는 ``slf4j-api``를 가져오지만 백엔드는 가져오지 않는다.
 
 Logback은 slf4j API를 직접 구현하므로, 의존성 하나가 설정의 전부다:
 
-[source,groovy]
+[source,groovy,subs="attributes+"]
 ----
 dependencies {
     implementation 'org.slf4j:slf4j-api:2.0.19'
-    runtimeOnly 'ch.qos.logback:logback-classic:1.6.4'
+    runtimeOnly 'ch.qos.logback:logback-classic:{logback-version}'
 }
 ----
 
@@ -96,6 +96,9 @@ Logback은 클래스패스 루트에서 ``logback.xml``을 읽으며, 빌드에�
     </root>
 </configuration>
 ----
+
+설정 파일이 없으면 Logback은 DEBUG 이상을 출력하므로, Jetty 자신의 디버그 로그가 콘솔을 채운다: 시작할 때 이백 줄쯤, 그리고 요청마다 수십 줄이 더 나온다.
+위 파일이 있으면 콘솔에는 INFO 레벨의 Jetty 시작 로그와 스택 트레이스를 붙인 WARN 레벨의 각 ``Error while handling request``가 나오며, 포트는 시작 로그 가운데 커넥터의 `Started` 줄에 있다.
 
 xref:example-flashcard.adoc[예제 애플리케이션]이 이렇게 설정되어 있다.
 테스트 클래스패스의 ``logback-test.xml``은 ``logback.xml``보다 우선하므로, 테스트는 경고와 에러만 남기는 식으로 애플리케이션보다 적게 로깅할 수 있다.

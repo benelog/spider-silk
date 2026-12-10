@@ -1,0 +1,127 @@
+= Form Validation
+:navtitle: Form Validation
+
+A form that fails validation is answered with the same page again, carrying the message and the values the visitor typed, under 422 Unprocessable Content.
+A form that passes is answered with a redirect, the Post/Redirect/Get pattern.
+Core has no validation API: the application's own code checks the fields, and the handler chooses between the two answers.
+
+[#form-param]
+== Why `formParam(name)` is not the check
+
+`formParam(name)` checks one thing: that the form carries the field.
+A browser always sends a text input's field, even an empty one, so a form submitted from the page never meets the 400 that `formParam(name)` answers.
+That 400 is `text/plain`, not a page on which a visitor could correct the form.
+A blank field is a supplied value, so it passes `formParam(name)` and every other read, as xref:request.adoc[The Request] describes.
+A handler therefore reads a field it checks with a default, such as `param(name, "")`.
+An absent field then meets the same check as a blank one.
+
+[#where]
+== Where the rule lives
+
+A rule about the data belongs in the service, which throws when a value breaks it.
+The length a column holds is such a rule, and so is a name that must be unique.
+Every route that writes the data is then held to the rule, a JSON API included.
+The service throws an exception type of the application's own.
+The handler that can show the form again catches it.
+An `exception(...)` handler answers the same exception for every other route.
+A check that concerns one form only, such as two password fields that must match, sits in that form's handler.
+Core has no `Validator` or result type for either case, because business rules already throw from the service layer, as https://github.com/benelog/spider-silk/blob/main/notes/decisions.md[decision 8] records.
+
+[#example]
+== The example's new-deck form
+
+The xref:example-flashcard.adoc[example application] checks the name of a new deck this way.
+`DeckService` holds the rule, and every route that writes a deck's name calls it:
+
+[source,java]
+----
+private static String checkName(String name) {
+    String stripped = name.strip();
+    if (stripped.isEmpty()) {
+        throw new InvalidInputException("Enter a name for the deck.");
+    }
+    if (stripped.length() > Deck.MAX_NAME_LENGTH) {
+        throw new InvalidInputException(
+                "A deck name is at most " + Deck.MAX_NAME_LENGTH + " characters.");
+    }
+    return stripped;
+}
+----
+
+`InvalidInputException` is the example's own type, and its message is written for the visitor.
+`DeckController.createDeck` catches it and answers the home page again:
+
+[source,java]
+----
+public WebResponse createDeck(WebRequest req) {
+    String name = req.param("name", "");
+    try {
+        Deck deck = deckService.createDeck(name);
+        return WebResponse.redirect("/decks/" + deck.id());
+    } catch (InvalidInputException e) {
+        return homeAction.page(req, name, e.getMessage())
+                .status(HttpStatus.UNPROCESSABLE_CONTENT);
+    }
+}
+----
+
+`homeAction.page` builds the same template and model that `GET /` answers with, plus the name as typed and the message.
+The typed name goes back unstripped, so the visitor sees exactly what they sent.
+The status is 422 rather than 400, because the request was well formed and its content broke a rule.
+A browser renders the body of a 422 as it renders a 200, so the visitor sees the page.
+The request log and a client that is not a browser see a refusal rather than a success.
+
+The template shows the message above the form and puts the typed name back into the input:
+
+[source,html]
+----
+@if(newDeckError != null)
+<p class="error">${newDeckError}</p>
+@endif
+<form action="/decks" method="post">
+    <input type="text" name="name" value="${newDeckName}" placeholder="New deck name" required maxlength="100">
+    <button type="submit" class="primary">Create deck</button>
+</form>
+----
+
+`$\{newDeckName}` is escaped like any other `${}` output, so a name the service refused is shown as text.
+`required` and `maxlength` spare a browser the round trip, but they are not the check.
+A name of spaces alone passes `required`, and a client that is not a browser ignores both attributes.
+
+The JSON API and the deck's rename form reach the same rule through `DeckService`.
+`FlashcardContext` answers the exception for them with the message as text:
+
+[source,java]
+----
+app.exception(InvalidInputException.class,
+        (req, e) -> WebResponse.text(e.getMessage()).status(HttpStatus.UNPROCESSABLE_CONTENT));
+----
+
+[#success]
+== A form that passes
+
+A form that passes is answered with a redirect, so reloading the page the visitor lands on does not submit the form again.
+The example redirects to the new deck's page.
+A message for the page after the redirect goes through flash, as xref:sessions-and-flash.adoc[Sessions and Flash] shows.
+A refused form is not redirected, because the typed values would have to travel through the session to survive the redirect.
+
+[#testing]
+== Testing a refused form
+
+A handler test asserts on the template's name and model, without rendering the page:
+
+[source,java]
+----
+WebResponse response = controller.createDeck(TestRequest.post("/decks")
+        .formParam("name", "   ")
+        .build());
+
+assertThat(response.status()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+WebResponse.Template page = (WebResponse.Template) response.body();
+assertThat(page.name()).isEqualTo("home");
+assertThat(page.model().asMap())
+        .containsEntry("newDeckName", "   ")
+        .containsEntry("newDeckError", "Enter a name for the deck.");
+----
+
+`DeckControllerTest` holds this test, and `ErrorStatusTest` posts the same form through xref:testing.adoc[`WebTest`] and checks the rendered page.

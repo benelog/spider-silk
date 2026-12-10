@@ -40,6 +40,8 @@ It counts a release only when its qualifier matches the current one, so a milest
    - **Jetty:** `spider-silk-core`'s `jetty-ee10-servlet` and `spider-silk-jetty-websocket`'s server are one release, or two mix on a classpath.
    - **jte:** core, the Gradle plugin's build and `SpiderSilkExtension.JTE_VERSION`, the Maven parent's `jte.version`, the benchmark app, and the `jte-version` attribute are one release.
      The script moves each coordinate on its own, so a family whose members were published a day apart can land split; rerun the report until they agree.
+   - **Logback:** the example's `logback-classic`, the `logback-version` attribute in both `antora.yml` files and in `README.adoc`, and the Quick Start snippets in `skills/spider-silk/` are one release.
+     They are `MIRRORS` entries, so the script moves them with the example; the native-image table in `logging.adoc` records a measurement and keeps its version.
    - **Jib:** the Maven plugin (`jib.version`) trails the Gradle plugin upstream (3.5.2 against 3.5.4 when this was written).
      The difference is upstream's, not drift; the script reads each from its own repository.
 6. **Look at the base images by hand.**

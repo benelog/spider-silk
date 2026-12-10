@@ -71,7 +71,15 @@ public class DependencyUpdates {
             mirror("manual-ko/antora.yml", "jib-maven-version: (\\S+)", Source.MAVEN, "com.google.cloud.tools:jib-maven-plugin"),
             mirror("manual-ko/antora.yml", "graalvm-buildtools-version: (\\S+)", Source.GRADLE_PLUGIN, "org.graalvm.buildtools.native"),
             mirror("manual-ko/antora.yml", "otel-agent-version: (\\S+)", Source.MAVEN, "io.opentelemetry.javaagent:opentelemetry-javaagent"),
-            mirror("manual-ko/antora.yml", "jsonb-api-version: (\\S+)", Source.MAVEN, "jakarta.json.bind:jakarta.json.bind-api"));
+            mirror("manual-ko/antora.yml", "jsonb-api-version: (\\S+)", Source.MAVEN, "jakarta.json.bind:jakarta.json.bind-api"),
+            mirror("manual/antora.yml", "logback-version: (\\S+)", Source.MAVEN, "ch.qos.logback:logback-classic"),
+            mirror("manual-ko/antora.yml", "logback-version: (\\S+)", Source.MAVEN, "ch.qos.logback:logback-classic"),
+            mirror("README.adoc", ":logback-version: (\\S+)", Source.MAVEN, "ch.qos.logback:logback-classic"),
+            mirror("skills/spider-silk/SKILL.md", "logback-classic:([^']+)'", Source.MAVEN, "ch.qos.logback:logback-classic"),
+            mirror("skills/spider-silk/references/setup.md", "logback-classic:([^']+)'", Source.MAVEN, "ch.qos.logback:logback-classic"),
+            mirror("skills/spider-silk/references/setup.md", "<artifactId>logback-classic</artifactId>\\s*<version>([^<]+)</version>",
+                    Source.MAVEN, "ch.qos.logback:logback-classic"),
+            mirror("skills/spider-silk/references/web-api.md", "logback-classic:([^']+)'", Source.MAVEN, "ch.qos.logback:logback-classic"));
 
     /** The repository's own artifacts, which a release moves, not this script. */
     static final String OWN_GROUP = "net.benelog.";

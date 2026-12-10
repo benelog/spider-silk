@@ -1,4 +1,5 @@
 :project-version: 1.1.0
+:logback-version: 1.6.5
 
 ++++
 <p align="center">
@@ -59,6 +60,7 @@ repositories {
 
 dependencies {
     implementation 'net.benelog.spidersilk:spider-silk-core:{project-version}'
+    runtimeOnly 'ch.qos.logback:logback-classic:{logback-version}'
     testImplementation 'net.benelog.spidersilk:spider-silk-test:{project-version}'
 }
 ----
@@ -72,6 +74,12 @@ dependencies {
     <groupId>net.benelog.spidersilk</groupId>
     <artifactId>spider-silk-core</artifactId>
     <version>{project-version}</version>
+  </dependency>
+  <dependency>
+    <groupId>ch.qos.logback</groupId>
+    <artifactId>logback-classic</artifactId>
+    <version>{logback-version}</version>
+    <scope>runtime</scope>
   </dependency>
   <dependency>
     <groupId>net.benelog.spidersilk</groupId>
@@ -105,7 +113,10 @@ $ curl localhost:8080/hello/silk
 Hello, silk
 ----
 
-`spider-silk-core` includes embedded Jetty, so nothing else is needed.
+`spider-silk-core` includes embedded Jetty, so no servlet container is installed separately.
+`logback-classic` is the logging backend for the slf4j calls Jetty makes: without a backend, slf4j discards every line, the exception behind a 500 included.
+Without a `logback.xml`, Logback prints every line down to DEBUG, Jetty's internals included.
+https://spider-silk.benelog.net/logging.html#logback[Logging] gives the `logback.xml` that keeps the console to INFO.
 The https://spider-silk.benelog.net[manual] covers the rest: the modules, templates, testing, deployment, and the agent skill.
 
 == AI coding agents

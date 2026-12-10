@@ -9,6 +9,7 @@
 ** xref:filters-and-errors.adoc[Filters and Errors]
 ** xref:cors-compression-and-security-headers.adoc[CORS, Compression, and Security]
 ** xref:sessions-and-flash.adoc[Sessions and Flash]
+** xref:forms.adoc[Form Validation]
 
 * Content
 ** xref:json.adoc[JSON]

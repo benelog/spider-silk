@@ -102,8 +102,9 @@ What each thing *does* is the [manual](https://spider-silk.benelog.net).
 | 86 | `req.attributes()`: request attributes as one object, in the shape the session has | ✅ shipped |
 | 87 | `req.errorStatus()`, so one status page answers every status in one shape | ✅ shipped |
 | 88 | `TestForm` for a multipart or repeated-field form, and a `WebTest` body that may throw | ✅ shipped |
+| 89 | A refused form answers its page again under 422, with the rule in the service | ✅ shipped |
 
-Ninety of the ninety-one shipped.
+Ninety-one of the ninety-two shipped.
 The exception, 15b, is a decision rather than a gap.
 "WebSocket / SSE" split into 15a–15c because SSE is HTTP and rides through `AppServlet`, while WebSocket is a protocol upgrade that does not.
 
@@ -1860,6 +1861,23 @@ Rejected: per-status shorthands and a path-scoped status page, for decision 6's 
 Rejected: wrapping a checked exception in an unchecked one, which hides the body's exception behind a wrapper.
 Rejected: declaring `throws Exception` on `test`, which breaks every caller without a `throws` clause.
 Rejected: keeping a `Consumer<TestClient>` overload, which makes every `client -> ...` lambda ambiguous.
+
+## 89 · A form that fails validation
+
+### 89. A refused form answers its page again under 422, and the rule stays in the service
+
+The manual and the example show the flow a server-rendered form needs, with nothing added to core.
+
+- **The rule is the service's.**
+  `DeckService` refuses a blank or over-long deck name with an exception type of the example's own, so the form, the rename form, and the JSON API are held to one rule.
+- **The handler that can show the form catches it.**
+  It answers the same template with the message and the values as typed, under 422 Unprocessable Content, and a success redirects.
+  An `exception(...)` handler answers the same exception with 422 for every other route.
+- **A field the handler checks is read with a default.**
+  `formParam(name)` answers 400 as `text/plain` for an absent field, which a browser never sends for a text input, and passes a blank one, so it is not the check.
+
+Rejected: a `Validator`, a result type, or a binding of form fields in core, for decision 8's reason.
+Rejected: redirecting a refused form with its values in flash, which puts what the visitor typed into the session for one request.
 
 ## Rejected — decisions, with the reason
 

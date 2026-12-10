@@ -28,11 +28,29 @@ public class DeckService {
     }
 
     public Deck createDeck(String name) {
-        return tx.write(() -> deckRepository.insert(Deck.create(name, LocalDateTime.now(ZoneId.systemDefault()))));
+        String checked = checkName(name);
+        return tx.write(() -> deckRepository.insert(Deck.create(checked, LocalDateTime.now(ZoneId.systemDefault()))));
     }
 
     public void renameDeck(Long deckId, String newName) {
-        tx.writeVoid(() -> deckRepository.update(getDeck(deckId).rename(newName)));
+        String checked = checkName(newName);
+        tx.writeVoid(() -> deckRepository.update(getDeck(deckId).rename(checked)));
+    }
+
+    /**
+     * The name without its surrounding spaces, or the reason it cannot name a deck.
+     * Every route that writes a name comes through here, the form and the JSON API alike.
+     */
+    private static String checkName(String name) {
+        String stripped = name.strip();
+        if (stripped.isEmpty()) {
+            throw new InvalidInputException("Enter a name for the deck.");
+        }
+        if (stripped.length() > Deck.MAX_NAME_LENGTH) {
+            throw new InvalidInputException(
+                    "A deck name is at most " + Deck.MAX_NAME_LENGTH + " characters.");
+        }
+        return stripped;
     }
 
     public void deleteDeck(Long deckId) {

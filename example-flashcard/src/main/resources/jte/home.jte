@@ -11,6 +11,8 @@
 @param StudyDirection[] directions
 @param String message = null
 @param String error = null
+@param String newDeckName = ""
+@param String newDeckError = null
 
 <!DOCTYPE html>
 <html lang="en">
@@ -94,8 +96,11 @@
     @endfor
 </ul>
 
+@if(newDeckError != null)
+<p class="error">${newDeckError}</p>
+@endif
 <form action="/decks" method="post">
-    <input type="text" name="name" placeholder="New deck name" required>
+    <input type="text" name="name" value="${newDeckName}" placeholder="New deck name" required maxlength="100">
     <button type="submit" class="primary">Create deck</button>
 </form>
 

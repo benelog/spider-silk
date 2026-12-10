@@ -55,6 +55,7 @@ Map<String, String> all = req.cookies(); // a repeated name keeps the first valu
 마지막 인자로 기본값을 주면 null 없이 선택적인 읽기가 된다: `param(name, default)`, `paramLong(name, default)`.
 `header(name)`, `cookie(name)`, `session().get(key)`, ``attributes().get(key)``는 기본 이름으로 null을 답하는데, 그 헤더나 쿠키나 속성이 없는 요청은 잘못된 요청이 아니라 흔한 경우이기 때문이다.
 ``JsonObject``도 xref:json.adoc[JSON]에서 설명하듯이 같은 규칙을 따른다.
+이 읽기들은 빈 값을 거부하지 않으므로, 방문자가 비워 둔 폼 필드는 xref:forms.adoc[폼 검증]이 다룬다.
 
 == 반복 파라미터
 
@@ -78,7 +79,7 @@ null 기본값은 ``paramOrNull(name)``으로 쓰는데, ``param(name, null)``�
 
 == 그 밖의 타입: 파서
 
-``param(name, parser)``는 `paramLong`이나 ``paramEnum`` 같은 전용 메서드가 없는 타입을 읽으며, 파서는 호출 지점에서 작성한 ``Function<String, T>``이다.
+``param(name, parser)``는 ``paramLong``이나 ``paramEnum`` 같은 전용 메서드가 없는 타입을 읽으며, 파서는 호출 지점에서 작성한 ``Function<String, T>``이다.
 
 [source,java]
 ----

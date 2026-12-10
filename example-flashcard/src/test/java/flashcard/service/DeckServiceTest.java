@@ -54,6 +54,43 @@ class DeckServiceTest extends RepositoryTestSupport {
     }
 
     @Test
+    void aDeckNameIsStoredWithoutItsSurroundingSpaces() {
+        Deck deck = deckService.createDeck("  English  ");
+
+        assertThat(deckService.getDeck(deck.id()).name()).isEqualTo("English");
+    }
+
+    @Test
+    void aNameAsLongAsTheColumnIsStored() {
+        String longest = "x".repeat(Deck.MAX_NAME_LENGTH);
+
+        assertThat(deckService.getDeck(deckService.createDeck(longest).id()).name())
+                .isEqualTo(longest);
+    }
+
+    @Test
+    void aBlankOrOverLongNameIsRefusedBeforeAnythingIsStored() {
+        assertThatThrownBy(() -> deckService.createDeck(" \t "))
+                .isExactlyInstanceOf(InvalidInputException.class)
+                .hasMessage("Enter a name for the deck.");
+        assertThatThrownBy(() -> deckService.createDeck("x".repeat(Deck.MAX_NAME_LENGTH + 1)))
+                .isExactlyInstanceOf(InvalidInputException.class)
+                .hasMessage("A deck name is at most 100 characters.");
+
+        assertThat(deckService.deckSummaries()).isEmpty();
+    }
+
+    @Test
+    void renamingHoldsToTheSameRule() {
+        Deck deck = deckService.createDeck("English");
+
+        assertThatThrownBy(() -> deckService.renameDeck(deck.id(), ""))
+                .isExactlyInstanceOf(InvalidInputException.class);
+
+        assertThat(deckService.getDeck(deck.id()).name()).isEqualTo("English");
+    }
+
+    @Test
     void aMissingDeckIsNotFoundRatherThanAnIllegalArgument() {
         assertThatThrownBy(() -> deckService.getDeck(9999L))
                 .isExactlyInstanceOf(NotFoundException.class)

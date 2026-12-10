@@ -16,6 +16,7 @@ repositories {
 
 dependencies {
     implementation 'net.benelog.spidersilk:spider-silk-core:1.1.0'
+    runtimeOnly 'ch.qos.logback:logback-classic:1.6.5'
     testImplementation 'net.benelog.spidersilk:spider-silk-test:1.1.0'
 }
 ```
@@ -30,6 +31,12 @@ dependencies {
     <version>1.1.0</version>
   </dependency>
   <dependency>
+    <groupId>ch.qos.logback</groupId>
+    <artifactId>logback-classic</artifactId>
+    <version>1.6.5</version>
+    <scope>runtime</scope>
+  </dependency>
+  <dependency>
     <groupId>net.benelog.spidersilk</groupId>
     <artifactId>spider-silk-test</artifactId>
     <version>1.1.0</version>
@@ -37,6 +44,9 @@ dependencies {
   </dependency>
 </dependencies>
 ```
+
+`logback-classic` is the logging backend in both builds: Jetty logs through slf4j, which discards every line without one, the exception behind a 500 included.
+Without a `logback.xml` Logback prints at DEBUG; web-api.md (Logging) has the file that keeps the console to INFO.
 
 ## Modules
 

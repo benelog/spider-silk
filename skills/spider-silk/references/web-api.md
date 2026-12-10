@@ -262,6 +262,30 @@ app.beforeRequest(req -> {
 Behind a TLS proxy the `Origin` fallback needs the server's forwarded-header setup, or `req.scheme()` reads `http`.
 `bodyJson` reads a `text/plain` body, or one with no `Content-Type`, which another site can send without a preflight, so a JSON endpoint behind the session needs the same filter.
 
+## Forms that fail validation
+
+A refused form answers the same template again with the message and the values as typed, under 422; a form that passes redirects (Post/Redirect/Get, success message through `flash`).
+
+```java
+public WebResponse createDeck(WebRequest req) {
+    String name = req.param("name", ""); // absent reads as blank, so it meets the same check
+    try {
+        Deck deck = deckService.createDeck(name); // the service holds the rule and throws InvalidInputException
+        return WebResponse.redirect("/decks/" + deck.id());
+    } catch (InvalidInputException e) {
+        return homeAction.page(req, name, e.getMessage()) // the same template and model, plus the typed name and the message
+                .status(HttpStatus.UNPROCESSABLE_CONTENT);
+    }
+}
+```
+
+- `formParam(name)` is not the check: it answers 400 as `text/plain` for an absent field, which a browser never produces for a text input, and an empty or blank field passes it as a supplied value.
+- A rule about the data (a length the column holds, a unique name) lives in the service, which throws an exception type the application defines; the handler that can show the form catches it, and `app.exception(Type, ...)` answers it with 422 for the other routes (a JSON API).
+  A check about one form only (two passwords match) sits in its handler.
+  Core has no `Validator` or result type, and the code you write must not add one.
+- The template puts the typed value back with `value="${name}"`, escaped like any `${}`, and shows the message beside the field; `required` and `maxlength` are a convenience a non-browser client ignores, never the check.
+- Test the handler without rendering: cast `response.body()` to `WebResponse.Template` and assert on `status()`, `name()`, and `model().asMap()`.
+
 ## Response-wide concerns
 
 CORS, compression, and security headers are named on `App`, not registered as filters, because they must also reach answers no route-scoped filter sees (preflights, 404s, static files, error pages).
@@ -323,9 +347,28 @@ Jetty brings `slf4j-api` and no backend, and without one slf4j discards every li
 
 ```groovy
 implementation 'org.slf4j:slf4j-api:2.0.19'
-runtimeOnly 'ch.qos.logback:logback-classic:1.6.4' // Logback, reads logback.xml
+runtimeOnly 'ch.qos.logback:logback-classic:1.6.5' // Logback, reads logback.xml
 // runtimeOnly 'org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1' // Log4j, reads log4j2.xml
 // runtimeOnly 'org.slf4j:slf4j-jdk14:2.0.19' // JDK logging, -Djava.util.logging.config.file=...
+```
+
+Logback without a `logback.xml` prints DEBUG and above, about two hundred Jetty lines at startup alone.
+This `src/main/resources/logback.xml` keeps the console to INFO, where Jetty's startup lines (the port in the connector's `Started` line) and each `Error while handling request` at WARN with its stack trace still appear:
+
+```xml
+<configuration>
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <logger name="org.eclipse.jetty" level="INFO"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>
 ```
 
 On Tomcat with Logback or Log4j, add `org.slf4j:jul-to-slf4j` and call `SLF4JBridgeHandler.removeHandlersForRootLogger(); SLF4JBridgeHandler.install();` before starting the server; never combine it with `slf4j-jdk14`.

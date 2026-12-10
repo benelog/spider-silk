@@ -16,6 +16,7 @@ repositories {
 
 dependencies {
     implementation '{project-group}:spider-silk-core:{project-version}'
+    runtimeOnly 'ch.qos.logback:logback-classic:{logback-version}'
     testImplementation '{project-group}:spider-silk-test:{project-version}'
 }
 ----
@@ -31,6 +32,12 @@ Maven은 기본적으로 Central에서 의존성을 받아 오므로, ``pom.xml`
     <groupId>{project-group}</groupId>
     <artifactId>spider-silk-core</artifactId>
     <version>{project-version}</version>
+  </dependency>
+  <dependency>
+    <groupId>ch.qos.logback</groupId>
+    <artifactId>logback-classic</artifactId>
+    <version>{logback-version}</version>
+    <scope>runtime</scope>
   </dependency>
   <dependency>
     <groupId>{project-group}</groupId>
@@ -64,7 +71,10 @@ $ curl localhost:8080/hello/silk
 Hello, silk
 ----
 
-``spider-silk-core``는 내장 Jetty를 함께 가져오므로, 요청을 처리하는 데 더 추가할 것이 없다.
+``spider-silk-core``는 내장 Jetty를 함께 가져오므로, 요청을 처리하는 데 서블릿 컨테이너가 필요 없다.
+``logback-classic``은 Jetty가 호출하는 slf4j의 로깅 백엔드다: 백엔드가 없으면 slf4j는 500의 원인이 된 예외까지 포함해 모든 로그를 버린다.
+``logback.xml``이 없으면 Logback은 Jetty 내부의 로그까지 포함해 DEBUG 이상의 모든 로그를 출력한다.
+xref:logging.adoc#logback[로깅]에 콘솔을 INFO로 제한하는 ``logback.xml``이 있다.
 내장 Jetty 대신 외부 서블릿 컨테이너에 배포하려면 xref:deployment.adoc[배포]를 참고한다.
 
 [#modules]

@@ -70,11 +70,11 @@ An application on Jetty therefore adds one of the backends below.
 
 Logback implements the slf4j API directly, so one dependency is the whole setup:
 
-[source,groovy]
+[source,groovy,subs="attributes+"]
 ----
 dependencies {
     implementation 'org.slf4j:slf4j-api:2.0.19'
-    runtimeOnly 'ch.qos.logback:logback-classic:1.6.4'
+    runtimeOnly 'ch.qos.logback:logback-classic:{logback-version}'
 }
 ----
 
@@ -96,6 +96,9 @@ Logback reads `logback.xml` from the classpath root, which is `src/main/resource
     </root>
 </configuration>
 ----
+
+Without a configuration file, Logback prints DEBUG and above, so Jetty's own debug lines fill the console: about two hundred at startup, and dozens more for each request.
+With the file above, the console shows Jetty's startup lines at INFO, the port among them in the connector's `Started` line, and each `Error while handling request` at WARN with its stack trace.
 
 The xref:example-flashcard.adoc[example application] is set up this way.
 A `logback-test.xml` on the test classpath takes precedence over `logback.xml`, so the tests can log less than the application does, such as warnings and errors only.

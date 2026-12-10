@@ -66,9 +66,13 @@ repositories {
 
 dependencies {
     implementation 'net.benelog.spidersilk:spider-silk-core:1.1.0'
+    runtimeOnly 'ch.qos.logback:logback-classic:1.6.5'
     testImplementation 'net.benelog.spidersilk:spider-silk-test:1.1.0'
 }
 ```
+
+Keep the `logback-classic` line: Jetty logs through slf4j, and without a backend slf4j discards every line, so a handler's exception answers 500 with nothing on the console.
+Logback with no `logback.xml` prints at DEBUG, Jetty's internals included; add the INFO `logback.xml` in [references/web-api.md](references/web-api.md#logging) to `src/main/resources`.
 
 The most common first-run failure is `Plugin [id: 'net.benelog.spidersilk'] was not found`: Gradle searches the Plugin Portal alone for a plugin id unless `settings.gradle` adds `mavenCentral()` to `pluginManagement.repositories`.
 Modules come in four groups: core (`spider-silk-core`, `spider-silk-test`), optional extensions (Tomcat/Undertow servers, FreeMarker/Handlebars/Thymeleaf templates, Jetty WebSocket, Jackson binding, OpenAPI, an OpenTelemetry agent extension), optional build conventions (Gradle plugin, Maven parent), and the example app.
@@ -90,7 +94,7 @@ public class Main {
 }
 ```
 
-Embedded Jetty ships with core, so nothing else is needed to serve a request.
+Embedded Jetty ships with core, so serving a request needs no servlet container; the `logback-classic` line above is what puts a handler's exception on the console.
 `start` returns once the port is bound and the server's threads keep the JVM alive; `stop()` shuts down gracefully.
 
 ## The core API at a glance
@@ -230,7 +234,7 @@ To watch it serve a real request, `app.start(8080)` and `curl` it.
 | Task | Read |
 |---|---|
 | Dependencies, Maven, modules and exclusions, Gradle plugin, Maven parent | [references/setup.md](references/setup.md) |
-| Routing, handlers, request/response API, filters, errors, sessions, CORS/gzip/security headers, logging, introspection | [references/web-api.md](references/web-api.md) |
+| Routing, handlers, request/response API, filters, errors, sessions, forms that fail validation, CORS/gzip/security headers, logging, introspection | [references/web-api.md](references/web-api.md) |
 | JSON (including large answers, NDJSON, and binding with another library), templates (jte/FreeMarker/Handlebars/Thymeleaf), static files, SSE, WebSocket, OpenAPI export | [references/content.md](references/content.md) |
 | Server tuning, virtual threads, Tomcat/Undertow, external containers, Jib/Docker images, native image | [references/servers-and-deployment.md](references/servers-and-deployment.md) |
 | WebTest and TestRequest in full | [references/testing.md](references/testing.md) |

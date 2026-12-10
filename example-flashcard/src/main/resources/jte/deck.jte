@@ -80,7 +80,7 @@
 
 <h3>Manage deck</h3>
 <form action="/decks/${deck.id()}/rename" method="post">
-    <input type="text" name="name" value="${deck.name()}" required>
+    <input type="text" name="name" value="${deck.name()}" required maxlength="100">
     <button type="submit">Rename</button>
 </form>
 <form action="/decks/${deck.id()}/delete" method="post">

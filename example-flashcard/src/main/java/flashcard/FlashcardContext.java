@@ -34,6 +34,7 @@ import flashcard.repository.TagRepository;
 import flashcard.service.CardService;
 import flashcard.service.CsvFormatException;
 import flashcard.service.DeckService;
+import flashcard.service.InvalidInputException;
 import flashcard.service.NotFoundException;
 import flashcard.service.SmartDeckService;
 import flashcard.service.StatsService;
@@ -95,7 +96,7 @@ public class FlashcardContext {
                 reviewLogRepository, deckService, smartDeckService, tx);
 
         this.homeAction = new HomeAction(deckService, studyService, smartDeckService);
-        this.deckController = new DeckController(deckService, cardService);
+        this.deckController = new DeckController(deckService, cardService, homeAction);
         this.studyController = new StudyController(studyService, smartDeckService);
         this.smartDeckController = new SmartDeckController(smartDeckService);
         this.statsAction = new StatsAction(statsService);
@@ -170,6 +171,11 @@ public class FlashcardContext {
         // or JSON body is already a 400 HttpException that never reaches here.
         app.exception(NotFoundException.class,
                 (req, e) -> WebResponse.text(e.getMessage()).status(HttpStatus.NOT_FOUND));
+        // A value a rule of the data refused, such as a blank deck name. The
+        // new-deck form catches it to show its page again; the JSON API and the
+        // rename form answer it here.
+        app.exception(InvalidInputException.class,
+                (req, e) -> WebResponse.text(e.getMessage()).status(HttpStatus.UNPROCESSABLE_CONTENT));
 
         registerRoutes(app);
         return app;

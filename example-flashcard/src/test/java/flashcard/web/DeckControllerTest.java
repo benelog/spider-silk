@@ -10,9 +10,14 @@ import flashcard.domain.Deck;
 import flashcard.repository.CardRepository;
 import flashcard.repository.DeckRepository;
 import flashcard.repository.RepositoryTestSupport;
+import flashcard.repository.ReviewLogRepository;
+import flashcard.repository.ReviewStateRepository;
+import flashcard.repository.SmartDeckRepository;
 import flashcard.repository.TagRepository;
 import flashcard.service.CardService;
 import flashcard.service.DeckService;
+import flashcard.service.SmartDeckService;
+import flashcard.service.StudyService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -30,7 +35,15 @@ class DeckControllerTest extends RepositoryTestSupport {
             new CardService(cardRepository, tagRepository, tx);
     private final DeckService deckService =
             new DeckService(deckRepository, cardRepository, cardService, tx);
-    private final DeckController controller = new DeckController(deckService, cardService);
+    private final SmartDeckService smartDeckService =
+            new SmartDeckService(new SmartDeckRepository(dataSource), cardRepository, tx);
+    private final StudyService studyService = new StudyService(cardRepository,
+            new ReviewStateRepository(dataSource), new ReviewLogRepository(dataSource),
+            deckService, smartDeckService, tx);
+    private final HomeAction homeAction =
+            new HomeAction(deckService, studyService, smartDeckService);
+    private final DeckController controller =
+            new DeckController(deckService, cardService, homeAction);
 
     @Test
     void createDeckRedirectsToTheNewDeck() {
@@ -42,6 +55,58 @@ class DeckControllerTest extends RepositoryTestSupport {
         assertThat(response.header("Location"))
                 .as("unexpected redirect: " + response.header("Location"))
                 .matches("/decks/\\d+");
+    }
+
+    @Test
+    void aBlankNameAnswersTheHomePageAgainWithTheMessageAndWhatWasTyped() {
+        WebResponse response = controller.createDeck(TestRequest.post("/decks")
+                .formParam("name", "   ")
+                .build());
+
+        assertThat(response.status()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        WebResponse.Template page = (WebResponse.Template) response.body();
+        assertThat(page.name()).isEqualTo("home");
+        assertThat(page.model().asMap())
+                .containsEntry("newDeckName", "   ")
+                .containsEntry("newDeckError", "Enter a name for the deck.");
+        assertThat(deckService.deckSummaries()).isEmpty();
+    }
+
+    @Test
+    void anOverLongNameAnswersTheHomePageAgainWithTheMessageAndWhatWasTyped() {
+        String typed = "x".repeat(Deck.MAX_NAME_LENGTH + 1);
+
+        WebResponse response = controller.createDeck(TestRequest.post("/decks")
+                .formParam("name", typed)
+                .build());
+
+        assertThat(response.status()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        WebResponse.Template page = (WebResponse.Template) response.body();
+        assertThat(page.name()).isEqualTo("home");
+        assertThat(page.model().asMap())
+                .containsEntry("newDeckName", typed)
+                .containsEntry("newDeckError", "A deck name is at most 100 characters.");
+        assertThat(deckService.deckSummaries()).isEmpty();
+    }
+
+    @Test
+    void aFormWithoutTheFieldIsAnsweredLikeABlankOneRatherThanWith400() {
+        WebResponse response = controller.createDeck(TestRequest.post("/decks").build());
+
+        assertThat(response.status()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(((WebResponse.Template) response.body()).model().asMap())
+                .containsEntry("newDeckName", "")
+                .containsEntry("newDeckError", "Enter a name for the deck.");
+    }
+
+    @Test
+    void theHomePageItselfHasAnEmptyFormAndNoMessage() {
+        WebResponse response = homeAction.handle(TestRequest.get("/").build());
+
+        assertThat(response.status()).isEqualTo(HttpStatus.OK);
+        assertThat(((WebResponse.Template) response.body()).model().asMap())
+                .containsEntry("newDeckName", "")
+                .containsEntry("newDeckError", null);
     }
 
     @Test

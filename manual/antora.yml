@@ -23,6 +23,8 @@ asciidoc:
     jsonb-api-version: 3.0.4
     # The agent spider-silk-opentelemetry-agent is built and tested against; kept in step with its build.gradle.
     otel-agent-version: 2.32.0
+    # The Logback the installation and logging pages add; kept in step with example-flashcard/build.gradle.
+    logback-version: 1.6.5
     source-highlighter: highlight.js
 nav:
   - modules/ROOT/nav.adoc

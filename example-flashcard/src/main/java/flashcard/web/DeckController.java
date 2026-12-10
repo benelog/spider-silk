@@ -2,27 +2,40 @@ package flashcard.web;
 
 import java.nio.charset.StandardCharsets;
 
+import net.benelog.spidersilk.HttpStatus;
 import net.benelog.spidersilk.Model;
 import net.benelog.spidersilk.WebRequest;
 import net.benelog.spidersilk.WebResponse;
 
+import flashcard.domain.Deck;
 import flashcard.service.CardService;
 import flashcard.service.DeckService;
+import flashcard.service.InvalidInputException;
 import flashcard.service.StudyDirection;
 
 public class DeckController {
 
     private final DeckService deckService;
     private final CardService cardService;
+    private final HomeAction homeAction;
 
-    public DeckController(DeckService deckService, CardService cardService) {
+    public DeckController(DeckService deckService, CardService cardService,
+                          HomeAction homeAction) {
         this.deckService = deckService;
         this.cardService = cardService;
+        this.homeAction = homeAction;
     }
 
 
     public WebResponse createDeck(WebRequest req) {
-        return WebResponse.redirect("/decks/" + deckService.createDeck(req.param("name")).id());
+        String name = req.param("name", "");
+        try {
+            Deck deck = deckService.createDeck(name);
+            return WebResponse.redirect("/decks/" + deck.id());
+        } catch (InvalidInputException e) {
+            return homeAction.page(req, name, e.getMessage())
+                    .status(HttpStatus.UNPROCESSABLE_CONTENT);
+        }
     }
 
     public WebResponse showDeck(WebRequest req) {

@@ -82,6 +82,9 @@ Every rename is a compile error whose fix is the new name, and no deprecated ali
 - `spider-silk-test`: `TestForm`, a form body built with the `formParam(name, value)` and `file(...)` calls `TestRequest` takes, and `TestClient.postForm(path, form)`, `putForm(path, form)`, and `patchForm(path, form)` to send one.
   A name called twice is sent twice, so a checkbox group reaches `req.params(name)` and several files reach `req.files(name)`.
   A form with no file goes URL-encoded, and a form with a file goes as `multipart/form-data`, so a test no longer writes a boundary by hand.
+- `example-flashcard`: the new-deck form answers the home page again under 422 with its message and the name as typed when `DeckService` refuses a blank name or one longer than the column holds, and a success still redirects.
+  The JSON API and the rename form are held to the same rule and answer 422 with the message as text.
+  The manual's new Form Validation chapter shows the pattern.
 - The manual: a section on cross-site request forgery on the Sessions and Flash page, and a section that gives a JSON API one error shape on the Filters and Errors page.
 
 ### Changed
@@ -179,6 +182,8 @@ Every rename is a compile error whose fix is the new name, and no deprecated ali
   A body calls what throws a checked exception without wrapping it, and `test` stops the app and rethrows the exception unchanged while declaring none itself.
   Every lambda and method reference compiles as before.
   A `Consumer<TestClient>` variable no longer does, and a test compiled against the old signature is recompiled.
+- The Quick Start in `README.adoc` and on the Installation page adds `logback-classic`, the logging backend the slf4j calls of embedded Jetty need.
+  Without one, slf4j discards every line, the `Error while handling request` behind a 500 included.
 
 ### Removed
 
