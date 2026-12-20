@@ -1,6 +1,7 @@
 # 13. Route introspection *(the differentiator)*
 
 `app.routes()` reads back the list the dispatcher walks, as data and with no reflection, where Javalin needs a plugin.
+This decision and decisions [14](014-router-indexing.md) to [16](016-virtual-threads.md) decide whether Spider Silk is more than a teaching framework.
 
 - **The handler is left out**, since a lambda's only name is what reflection digs out of its synthetic class.
   `PathPattern` stays package-private: plain strings are exposed, not a matching engine.
