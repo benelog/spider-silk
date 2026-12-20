@@ -9,4 +9,4 @@ The packaging block every application would copy became the convention plugin `n
 - **Overrides are plain `jib { }` / `graalvmNative { }`**, since the plugin's settings land before the script's blocks.
   The manual gives each convention's expanded form.
 - **Cost**: jte, Jib, and GraalVM build tool upgrades arrive as plugin releases, and the DSL joins the API frozen at 1.0.
-- The Maven counterpart, first deferred, shipped as decision 26.
+- The Maven counterpart, first deferred, shipped as [decision 26](026-maven-counterpart.md).

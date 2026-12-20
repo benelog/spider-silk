@@ -3,7 +3,7 @@
 A third server was built to show what the seam costs, not just that it works.
 
 - **Undertow was the easiest of the three to embed**, unexpectedly.
-  - Its graceful shutdown is a request-counting handler, so decision 12's guarantee is a wire-up.
+  - Its graceful shutdown is a request-counting handler, so [decision 12](012-graceful-shutdown.md)'s guarantee is a wire-up.
   - Counting requests, it is the only one whose drain survives a virtual-thread executor.
   - It needs no working directory, and its logging finds slf4j itself.
 - **The default still did not move, for non-technical reasons.**

@@ -1,6 +1,6 @@
 # 26. `spider-silk-maven-parent`: a parent POM, not a Maven plugin
 
-Decision 25's conventions ship for Maven as a parent POM, because a Mojo runs goals and cannot configure other plugins.
+[Decision 25](025-gradle-plugin.md)'s conventions ship for Maven as a parent POM, because a Mojo runs goals and cannot configure other plugins.
 
 - `pluginManagement` entries stay inert until the child declares the plugin, so the declaration is the opt-in, like `spiderSilk { jte() }`.
 - **The `-Pnative` tag** cannot be a profile appending to the child's value.

@@ -8,4 +8,4 @@
   The compressed length is known only by compressing the whole body, which for a static file means reading it.
   The HEAD carries the GET's `Content-Encoding` and `Vary` and no `Content-Length`, and the headers are committed so the container cannot announce a length of 0.
 
-Rejected: compressing on HEAD to report the exact length, which is what decision 9's "a HEAD opens nothing" rules out.
+Rejected: compressing on HEAD to report the exact length, which is what [decision 9](009-static-file-caching.md)'s "a HEAD opens nothing" rules out.

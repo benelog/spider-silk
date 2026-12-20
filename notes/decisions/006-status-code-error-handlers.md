@@ -3,7 +3,7 @@
 One place renders a 404 or 500, whatever set the status.
 
 - A response that already carries a body is left alone, which the sealed `WebResponse.Body` states without sniffing the servlet response.
-- `error(HttpStatus.NOT_FOUND, handler)` names the status, as `redirect(url, HttpStatus.MOVED_PERMANENTLY)` does in decision 24.
+- `error(HttpStatus.NOT_FOUND, handler)` names the status, as `redirect(url, HttpStatus.MOVED_PERMANENTLY)` does in [decision 24](024-redirect-default.md).
 
 Rejected: per-status shorthands such as `notFound(handler)`, which existed and went.
 

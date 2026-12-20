@@ -39,9 +39,9 @@ Most of the surface was already deliberate, so the pass mostly wrote down why th
     - A `Template` holds its model, because a model takes null values that unmodifiable copies refuse.
 - **`AppServlet` stays non-final.**
   A `web.xml` calls a no-argument constructor, so a subclass that builds its `App` is the only way to deploy that way.
-  `dispatch` and `write` are private, so the two halves of decision 18's split are not an extension point.
+  `dispatch` and `write` are private, so the two halves of [decision 18](018-webcontext-split-into-webrequest-and-sealed-webresponse.md)'s split are not an extension point.
 - **`net.benelog.spidersilk.server` and `net.benelog.spidersilk.test` stay as they are.**
-  - The server package is decision 2's seam: `WebServer`, `WebServerFactory`, and `JettyServer`.
+  - The server package is [decision 2](002-server-seam.md)'s seam: `WebServer`, `WebServerFactory`, and `JettyServer`.
     It is in core while `TomcatServer` is not because Jetty is the default, and the servers core does not bundle name what they are tied to.
   - In the test package, `StubServletRequest` and `TestClient`'s constructor were already package-private, and the three public types are the three a test calls.
 

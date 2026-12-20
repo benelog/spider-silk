@@ -1,7 +1,7 @@
 # 76. `JsonOutput` and `JsonInput` are the engine, and a mapping is a lambda over them or a codec the build generates
 
 Every document goes through one byte-level writer and one byte-level pull parser, and a mapping is either written against them or generated from the type by `silk-json-processor`.
-The tree of decision 75 stayed as a value type, and stopped being the way out and in.
+The tree of [decision 75](075-json-body-is-bytes-it-was-written.md) stayed as a value type, and stopped being the way out and in.
 
 - **The tree was the cost.**
   - A list of 100 records took 12.6 µs and 29.8 KB to write through the tree and 25.5 µs and 82 KB to read through it, against Jackson's 12.0 µs and 25.0 µs: level, not ahead.
@@ -16,7 +16,7 @@ The tree of decision 75 stayed as a value type, and stopped being the way out an
   - A key repeated across the records of one document is encoded once on the way out and is one string on the way in.
 - **Bytes go in and out eight at a time, through the JDK's byte-array view.**
   - `MethodHandles.byteArrayViewVarHandle` checks its index as an array access does, and the compiler makes each call one load or one store.
-  - It looks up no class and no member, so decision 8's rule holds, and a native image built from it needs no configuration.
+  - It looks up no class and no member, so [decision 8](008-jsoncodec-seam.md)'s rule holds, and a native image built from it needs no configuration.
   - A string is scanned a word at a time for a byte it cannot hold as itself, a short integer is counted and converted with three multiplications, and a key is written with two stores.
   - Reading the list went from 13.0 µs to fastjson2's 6.0 µs this way, and writing it from 7.0 µs to 5.2 µs.
   - A quote or a backslash is escaped in the loop that writes plain ASCII, and that loop compares each character instead of looking it up in a table, which took writing the list from 5.3 µs to 4.7 µs against fastjson2's 4.5 µs.
@@ -44,14 +44,14 @@ The tree of decision 75 stayed as a value type, and stopped being the way out an
   - Writing the places went from 16.5 µs and 35.6 KB to 9.3 µs and 8.5 KB, against fastjson2's 9.4 µs and Jackson's 19.2 µs.
   - `value(float)` writes the text of `Float.toString`, since the `double` a float widens to writes `0.1f` as `0.10000000149011612`.
 - **The processor is a module of its own, and ships nothing.**
-  - It runs inside javac, and the code it writes calls the type's own accessors and constructor, so decision 8's rule holds: no reflection, no registry, no `ServiceLoader`, and no native-image entry.
+  - It runs inside javac, and the code it writes calls the type's own accessors and constructor, so [decision 8](008-jsoncodec-seam.md)'s rule holds: no reflection, no registry, no `ServiceLoader`, and no native-image entry.
   - The vocabulary is Jakarta JSON Binding's, read by qualified name, so the processor depends on the API no more than the runtime does, and a type annotated for Yasson keeps its annotations.
-  - `@JsonBound(Other.class)` on a mixin binds a type the web tier does not own, which is how the example binds `DeckSummary` without the domain importing the framework: decision 8's seam, kept.
-  - Declaration order, not JSON-B's lexicographical default, and a component is required unless it is `@Nullable` or an `Optional`, which is decision 34's contract carried into the generated code.
-- **The rename decision 33 held against generated code is now an option.**
+  - `@JsonBound(Other.class)` on a mixin binds a type the web tier does not own, which is how the example binds `DeckSummary` without the domain importing the framework: [decision 8](008-jsoncodec-seam.md)'s seam, kept.
+  - Declaration order, not JSON-B's lexicographical default, and a component is required unless it is `@Nullable` or an `Optional`, which is [decision 34](034-contract-checked-against-code.md)'s contract carried into the generated code.
+- **The rename [decision 33](033-json-too-big-to-hold.md) held against generated code is now an option.**
   `-Asilkjson.names=explicit` fails the build on a property without a `@JsonbProperty` name, and the manual states the trade either way.
 - **The body is kept as bytes**, and `bodyJson` parses them as they arrived, so a malformed UTF-8 sequence is a 400 rather than a replacement character in a value.
-- **A `Bytes` body carries its length on every method**, which decision 75 left to HEAD alone, so a 10 KB answer no longer goes out chunked.
+- **A `Bytes` body carries its length on every method**, which [decision 75](075-json-body-is-bytes-it-was-written.md) left to HEAD alone, so a 10 KB answer no longer goes out chunked.
 
 Rejected: a registry from `Class` to codec in core, which is `json(Object)` with the reflection taken out and the lookup by name left in.
 Rejected: generating on top of jackson-core, as avaje-jsonb does, since its generator wrote the same list in 13.7 µs.
@@ -67,7 +67,7 @@ Rejected: writing an enum as `put(key, constant.name())`, which measured the sam
 Rejected: giving the short-string loop a body apart from the long-string branch, which wrote the list in 4.77 µs against 4.82 µs; the 2% the long path had cost the list no longer shows (4.68 µs without it, 4.72 µs with it).
 Rejected: a string's bytes from `getBytes(UTF_8)`, checked a word at a time and copied, which wrote the plain list in 4.37 µs against 4.33 µs.
 Rejected: carrying only the first eight digits of a long integer into the scanning loop, which read the 18-digit ids in 6.1 µs against two words' 5.9 µs.
-Rejected: copying a string's Latin-1 bytes with `MemorySegment.setString` and checking them a word at a time, final since Java 22 and in reach once Java 25 became the floor (decision 79).
+Rejected: copying a string's Latin-1 bytes with `MemorySegment.setString` and checking them a word at a time, final since Java 22 and in reach once Java 25 became the floor ([decision 79](079-java-release.md)).
 Under 64 characters it wrote the list in 5.43 µs against 4.91 µs and the 27-byte object in 36 ns against 28 ns, the call's own cost outweighing the copy it saves.
 From 64 on it wrote the long descriptions in 7.05 µs to 7.13 µs against 6.70 µs to 6.85 µs, where the `US_ASCII` encoder already narrows through an intrinsic.
 Rejected: a switch on a hash of the key's head, a multiplication and a shift into a table twice the heads' size, which the compiler makes a jump table where it makes a search of the heads themselves.

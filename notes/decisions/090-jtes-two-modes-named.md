@@ -1,6 +1,6 @@
 # 90. `JteTemplates.directory(path)` and `JteTemplates.precompiled()`, beside the constructors
 
-jte's development and production modes are named by static factories, as decision 71 named `StaticFiles.classpath(root)` and `StaticFiles.directory(path)`, so an application picks a mode without importing a jte type.
+jte's development and production modes are named by static factories, as [decision 71](071-second-pass-over-first-reader-guesses.md) named `StaticFiles.classpath(root)` and `StaticFiles.directory(path)`, so an application picks a mode without importing a jte type.
 The constructors stay.
 
 - **What the factories replace.**

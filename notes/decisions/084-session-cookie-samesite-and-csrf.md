@@ -6,7 +6,7 @@ Core gains no CSRF type: the Sessions and Flash page prints a `beforeRequest` fi
 - **Each server module sets it, beside `HttpOnly`.**
   - Jetty calls `SessionHandler.setSameSite(LAX)`.
   - Tomcat sets the `SessionCookieConfig` attribute in the initializer that already sets the tracking modes, since it takes the attribute only while the context starts, and an initializer a `customizeContext` adds runs after it.
-  - Undertow sets the attribute on the deployment's `ServletSessionConfig`, and decision 70's commit listener sends it.
+  - Undertow sets the attribute on the deployment's `ServletSessionConfig`, and [decision 70](070-request-path-refused-alike-on-every-server.md)'s commit listener sends it.
 - **No setter.**
   A customizer reaches the value on every server, and a test per server runs the snippet the manual prints.
 - **`Lax`, not `Strict`.**

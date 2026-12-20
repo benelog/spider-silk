@@ -1,6 +1,6 @@
 # 81. silk-json takes every part of JSON-B that needs no reflection, and leaves the rest out rather than behind an opt-in
 
-This settles what decision 77 left open as "the JSON-P and JSON-B runtimes" and `@JsonbTypeInfo`.
+This settles what [decision 77](077-json-library-of-its-own.md) left open as "the JSON-P and JSON-B runtimes" and `@JsonbTypeInfo`.
 The processor reads more of the annotations, and `silk-json-jsonb` holds what runs at run time (`notes/jakarta-json-support.md` has the review).
 
 - **What needs a class looked up or read is out.**
@@ -8,7 +8,7 @@ The processor reads more of the annotations, and `silk-json-jsonb` holds what ru
   - The module is not a JSON-B implementation, and does not run the JSON-B TCK, most of which binds unannotated types.
 - **`SilkJsonb` is a map the application fills, one instance at a time.**
   - `Jsonb.fromJson(text, Deck.class)` cannot be implemented without one, so the map is the price of the interface.
-  - It differs from the registry decision 76 rejected in three ways: it is not in core or in generated code, nothing fills it but a line naming the type, and nothing global holds it.
+  - It differs from the registry [decision 76](076-one-json-engine-two-ways-to-state.md) rejected in three ways: it is not in core or in generated code, nothing fills it but a line naming the type, and nothing global holds it.
 - **A subtype is chosen without a tree.**
   - `JsonInput.peekOneOf` finds the key, wherever it stands, and leaves the input before the object, so a subtype's codec reads it unchanged and skips the key as a member it does not know.
   - The key goes out first through `writeMembers`, which every codec has, since a subtype cannot know its parents when one is bound through a mixin.

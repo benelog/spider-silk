@@ -14,7 +14,7 @@
   The exception only means the client is gone after the commit, and `req.body()` set the precedent.
 - **NDJSON is bulk transfer, and SSE stays the live one.**
   Each line stands alone, so a consumer acts on record one immediately and a cut-off transfer leaves whole records.
-  It neither flushes per value nor reconnects, which is decision 15a's job.
+  It neither flushes per value nor reconnects, which is [decision 15a](015a-sse.md)'s job.
 - **`bodyNdjson` is lazy, and says which line.**
   A hundred thousand records never become a list, and a rejected line answers 400 naming it.
   The failure surfaces where the stream is consumed, so the javadoc says to consume it before returning the response.

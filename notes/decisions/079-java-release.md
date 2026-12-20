@@ -4,10 +4,10 @@ Every module compiles with `release = 25`, the Jib base of the Gradle plugin and
 25 is the first long-term release with both of what 21 lacked.
 
 - **What 21 lacked.**
-  - A `synchronized` block pinned a virtual thread to its carrier, so decision 16 had to warn against one around a blocking call.
+  - A `synchronized` block pinned a virtual thread to its carrier, so [decision 16](016-virtual-threads.md) had to warn against one around a blocking call.
     Java 24 stopped that (JEP 491), and a handler on virtual threads needs no `ReentrantLock` in its place.
   - The foreign memory API was a preview, and `MemorySegment.setString` is the one public way to copy a Latin-1 string's bytes with no widening to `char`.
-    Measured on 25, it does not pay, so silk-json does not use it (decision 76's Rejected line).
+    Measured on 25, it does not pay, so silk-json does not use it ([decision 76](076-one-json-engine-two-ways-to-state.md)'s Rejected line).
     The floor still matters to it: a multi-release jar is no longer the cost of trying the next public path.
 - **Why not 22, 23, or 24.**
   - None is a long-term release, and their updates have ended, so an application on one runs with no security fixes.

@@ -1,6 +1,6 @@
 # 19. The example's routing table, in one place
 
-The example registers every route in one explicit list, which item 13's trust in `app.routes()` depends on.
+The example registers every route in one explicit list, which [item 13](013-route-introspection.md)'s trust in `app.routes()` depends on.
 
 - **A handler has one of three shapes**: a lambda with no state, an `Action` class answering one route, or public methods registered by reference when one class answers several.
 - **Handler methods are public**, the price of the path and its handler sitting on one line in a list nothing else adds to.

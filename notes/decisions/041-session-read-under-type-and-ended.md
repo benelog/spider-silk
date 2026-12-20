@@ -9,7 +9,7 @@ The unchecked `sessionAttr(key)` fails on the assignment instead.
   The application put the value there, so the mismatch is its own, as with `pathParam(name)`.
 - `sessionAttr(key, User.class)` reads rather than writes, because `Class<T>` is more specific than `Object`.
   Storing a `Class` needs an `(Object)` cast, a price paid by nobody.
-- **`invalidateSession()`** replaces `raw().getSession(false).invalidate()`, the escape hatch decision 40 had just narrowed.
+- **`invalidateSession()`** replaces `raw().getSession(false).invalidate()`, the escape hatch [decision 40](040-reads-that-only-raw-reached.md) had just narrowed.
   With no session it does nothing, so logging out twice is not an error.
 
 Rejected: a `ClassCastException` with a better message.

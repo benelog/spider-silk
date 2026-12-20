@@ -6,7 +6,7 @@ Each new type used to cost two or four overloads, and `int`, `double`, `UUID`, a
 - **The named forms stay.**
   `paramLong`, `paramBoolean`, and `paramEnum` (required and default forms, for parameters and path variables) are shorter for common types, as `req.paramLong("id")` against `req.param("id", Long::parseLong)` shows.
   The seam covers the rest, so the overload list stops growing.
-- **The contract is decision 8's, the one `bodyJson(reader)` has.**
+- **The contract is [decision 8](008-jsoncodec-seam.md)'s, the one `bodyJson(reader)` has.**
   A parser that rejects the text answers 400 naming the parameter.
   Rejecting is throwing `IllegalArgumentException` **or `DateTimeException`**, because `DateTimeParseException` descends from `DateTimeException`, not `IllegalArgumentException`, and `LocalDate::parse` would otherwise give a 500.
 

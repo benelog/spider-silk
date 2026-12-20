@@ -11,12 +11,12 @@ Rocker and JStachio compile too, and jte's costs against them are recorded here 
 - **Costs accepted:**
   - **Two modes.**
     Runtime compilation needs the JDK's `jdk.compiler`, so a JRE-only image or a native image must precompile.
-    Decisions 25 and 26 carry that setting so an application does not restate it.
+    Decisions [25](025-gradle-plugin.md) and [26](026-maven-counterpart.md) carry that setting so an application does not restate it.
   - **The caller's side is not type-checked.**
     A template's `@param` declarations are checked inside the template, but a model passed as a `Map` or `Model.of` is checked only when the page renders.
     JStachio binds a template to a model class, so `javac` catches the mismatch.
     jte's `jte-models` extension generates a typed facade, a `Templates` interface with a method per template, and `WebResponse.template(name, model)` does not use it.
-    An application that wants the check uses the facade with `WebResponse.html(templates.deck(deck).render())`, as decision 73 records.
+    An application that wants the check uses the facade with `WebResponse.html(templates.deck(deck).render())`, as [decision 73](073-template-model-is-value-not-map.md) records.
   - **A template can hold any Java expression**, so logic can drift into it.
     Logic-less Mustache, as in JStachio and Handlebars, prevents that by construction.
   - **A smaller ecosystem**: one principal maintainer, less editor support outside IntelliJ, and fewer designers who know it than know FreeMarker or Thymeleaf.

@@ -1,7 +1,7 @@
 # 50. A response copies its cookies and its template model, and not its bytes
 
 `WebResponse` clones a `Cookie` when it is added and again when it is read, and `Template` copies its model into a read-only map.
-Before, decision 18's immutable response could change after an `AfterFilter` or a test had read it.
+Before, [decision 18](018-webcontext-split-into-webrequest-and-sealed-webresponse.md)'s immutable response could change after an `AfterFilter` or a test had read it.
 
 - `Cookie.clone()` keeps `SameSite`, and a test asserts it.
   Cloning is a declared method, not reflection.

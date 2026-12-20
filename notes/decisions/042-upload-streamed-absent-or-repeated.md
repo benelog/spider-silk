@@ -10,8 +10,8 @@
   It joins `cookie`, `queryParam`, `formParam`, and `flashed`, and `file(name)` answers 400.
 - **A part counts only with a submitted file name.**
   A browser sends an untouched file input as an empty part, and text fields are parts too.
-  `file(name)` therefore answers 400 where it used to hand back an empty file, the mismatch decision 34 describes.
+  `file(name)` therefore answers 400 where it used to hand back an empty file, the mismatch [decision 34](034-contract-checked-against-code.md) describes.
 - **`files(name)` is empty when nothing was sent**, like `params(name)`, and `file(name)` stays the first file.
-- `TestRequest` keeps parts as a list, and its stub `write` makes `writeTo` testable without a server, as decision 20 asks.
+- `TestRequest` keeps parts as a list, and its stub `write` makes `writeTo` testable without a server, as [decision 20](020-testrequest-and-no-mock-library.md) asks.
 
 Rejected: `Optional<UploadedFile>`, which would be the only `Optional` in the API.

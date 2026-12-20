@@ -3,8 +3,8 @@
 `isSecure()`, `remoteAddress()`, `contentType()`, `queryString()`, `scheme()`, `host()`, `headers(name)`, and `headers()` are `WebRequest` methods, where each went through `raw()` before.
 They are ordinary request questions, and `SecurityHeaders` calling `request.raw().isSecure()` was core bypassing its own API.
 
-- **The bar is decision 32's**: a use a handler or `RequestLogger` has today, such as a logger's client address, a signature's raw query string, or HSTS's scheme, not parity with `HttpServletRequest`.
-- **`raw()` stays what decision 32 made it**, the escape hatch for an async context, a client certificate, or a container attribute.
+- **The bar is [decision 32](032-public-surface-before-1-0.md)'s**: a use a handler or `RequestLogger` has today, such as a logger's client address, a signature's raw query string, or HSTS's scheme, not parity with `HttpServletRequest`.
+- **`raw()` stays what [decision 32](032-public-surface-before-1-0.md) made it**, the escape hatch for an async context, a client certificate, or a container attribute.
   The eight are read-only, so the class's one deliberate write is unchanged.
 - **`host()` carries the port when it is not the scheme's default.**
   Otherwise `scheme() + "://" + host() + path()` breaks on every development server off port 80.

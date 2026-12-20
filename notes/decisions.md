@@ -108,7 +108,7 @@ What each thing *does* is the [manual](https://spider-silk.benelog.net).
 | [90](decisions/090-jtes-two-modes-named.md) | `JteTemplates.directory(path)` and `JteTemplates.precompiled()`, beside the constructors | ✅ shipped |
 
 Ninety-two of the ninety-three shipped.
-The exception, 15b, is a decision rather than a gap.
+The exception, [15b](decisions/015b-websocket-in-core-rejected.md), is a decision rather than a gap.
 "WebSocket / SSE" split into 15a–15c because SSE is HTTP and rides through `AppServlet`, while WebSocket is a protocol upgrade that does not.
 
 ## Rejected — decisions, with the reason
@@ -117,14 +117,14 @@ These are closed: reopening one changes what the framework is.
 
 | Idea | Why not |
 |---|---|
-| `WebResponse.json(Object)`, `req.bodyAsClass(Foo.class)` | Reflection. The whole point is that the wire format changes only when someone edits it. The reflection-free form is decision 76's `json(deck, DeckJson.CODEC)`, a codec named at the call site. |
+| `WebResponse.json(Object)`, `req.bodyAsClass(Foo.class)` | Reflection. The whole point is that the wire format changes only when someone edits it. The reflection-free form is [decision 76](decisions/076-one-json-engine-two-ways-to-state.md)'s `json(deck, DeckJson.CODEC)`, a codec named at the call site. |
 | Annotation-driven routing | Reflection, plus scanning. |
 | Renaming `Handler` to `Action` | In MVC frameworks an `Action` is a per-request object populated by reflection, returning a *result name* that XML or an annotation resolves to a view. `Handler` is a stateless function returning the response itself. The name also breaks the suffix rule (`…Handler` answers a request, `…Writer` fills a body) and strands `ExceptionHandler`. `Action` stays a naming convention for classes that implement `Handler`. |
 | A `Controller` interface with `register(App)` in the example | Reading the routes would mean reading every controller. Things that register themselves are the container this framework exists without. |
 | A DI container | Not the web tier, and `FlashcardContext` shows the alternative. |
 | `silk-json-processor` claiming `@JsonBound`, or codecs without `@Generated`, so that `-Xlint:all -Werror` passes | A claimed `@JsonBound` keeps a processor that supports `*` from running in a round where it is the only annotation. Claiming would not pass such a build anyway: javac's `processing` lint warns about every declaration annotation no processor claims, JUnit's `@Test` included. `-Xlint:all,-processing` is the answer, and the manual says so. |
 | `ServiceLoader`-based server discovery | Classpath-driven binding is the magic this framework exists without. |
-| Javalin-style plugin registry | Things that configure themselves are how a container starts. Decision 27 is the alternative: three named methods, each taking an inert value. |
+| Javalin-style plugin registry | Things that configure themselves are how a container starts. [Decision 27](decisions/027-three-every-deployment-turns-on.md) is the alternative: three named methods, each taking an inert value. |
 | Spark's static-import DSL | Process-global mutable state: one app per JVM, no parallel tests. |
-| Path-scoped `error(status, handler)`, or `RouteGroup.error(...)` | JSON under `/api` and HTML elsewhere is one visible branch on `req.path()` or `req.acceptedTypes()`; `req.accepts(...)` throws its 406 inside the page (decision 87). A path on `Guard.Error` would split decision 6's one place that renders a 404, and report a status handler as covering a pattern. |
-| `app.ws(path, config)` in core | An upgrade leaves servlet dispatch, so the router, `before`/`after`, `error(status, ...)`, `requestLogger`, `routes()`, and `WebTest` silently stop applying. It would also end the no-lock-in claim of `WebServer`, since `AppServlet` on another container cannot follow. `jakarta.websocket`'s default `Configurator` instantiates endpoints reflectively. It lives in `spider-silk-jetty-websocket` instead (decision 15c). |
+| Path-scoped `error(status, handler)`, or `RouteGroup.error(...)` | JSON under `/api` and HTML elsewhere is one visible branch on `req.path()` or `req.acceptedTypes()`; `req.accepts(...)` throws its 406 inside the page ([decision 87](decisions/087-status-status-page-fills.md)). A path on `Guard.Error` would split [decision 6](decisions/006-status-code-error-handlers.md)'s one place that renders a 404, and report a status handler as covering a pattern. |
+| `app.ws(path, config)` in core | An upgrade leaves servlet dispatch, so the router, `before`/`after`, `error(status, ...)`, `requestLogger`, `routes()`, and `WebTest` silently stop applying. It would also end the no-lock-in claim of `WebServer`, since `AppServlet` on another container cannot follow. `jakarta.websocket`'s default `Configurator` instantiates endpoints reflectively. It lives in `spider-silk-jetty-websocket` instead ([decision 15c](decisions/015c-websocket-as-spider-silk-jetty-websocket.md)). |

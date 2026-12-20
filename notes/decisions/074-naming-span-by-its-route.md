@@ -13,7 +13,7 @@ The instrumentation came over from Spider Sense, so the core method it advises a
   It carries no OpenTelemetry dependency and no instrumentation, and an application started without the agent runs none of the advice.
 - **It is tied to an agent release.**
   The extension API is published as alpha, so the module names the agent version it is built and tested against, and a new agent is a test run.
-- A request no route matched keeps `/*`, since no route answered it, which is decision 56's null case.
+- A request no route matched keeps `/*`, since no route answered it, which is [decision 56](056-route-request-matched.md)'s null case.
 
 Rejected: an instrumentation in the agent's own repository, whose release cadence the framework would not control.
 Rejected: a `beforeRoute` filter that sets the route through the OpenTelemetry API, which every application would have to register against an attribute the agent owns.

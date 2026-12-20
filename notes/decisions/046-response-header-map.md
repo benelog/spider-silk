@@ -4,7 +4,7 @@
 `header("content-type", ...)` then `header("Content-Type")` used to answer null.
 
 - The package-private `headerIgnoringCase` workaround is gone.
-- **The map stays single-valued**, the shape decision 18 published and decision 32 freezes.
+- **The map stays single-valued**, the shape [decision 18](018-webcontext-split-into-webrequest-and-sealed-webresponse.md) published and [decision 32](032-public-surface-before-1-0.md) freezes.
   Cookies have their own list, and a repeated header such as `Link` goes through `WebResponse.raw`.
 - **Insertion order is kept**, so the map is a package-private `Headers` over a `LinkedHashMap` keyed by the lower-cased name, not a sorted `TreeMap`.
 - The first spelling and position go on the wire, and a later spelling changes only the value.

@@ -1,6 +1,6 @@
 # 53. Filter scope, parameter absence, response mutation, and transmission results are explicit
 
-This decision supersedes the API contracts in decisions 4, 10b, 11, 37, 46, 48, and 52 where they differ below, and those sections keep their original reasons.
+This decision supersedes the API contracts in decisions [4](004-path-scoped-filters.md), [10b](010b-rest-of-request-api.md), [11](011-request-logging-hook.md), [37](037-type-of-elapsed-time.md), [46](046-response-header-map.md), [48](048-parser-on-named-source.md), and [52](052-filter-over-every-response.md) where they differ below, and those sections keep their original reasons.
 The changes land before 1.0 without deprecated aliases.
 
 - **Filter scope.**
@@ -13,7 +13,7 @@ The changes land before 1.0 without deprecated aliases.
   `BeforeFilter` keeps null as "continue", having no response yet.
 - **Parameter absence.**
   - `queryParam(name)` and `formParam(name)` require a value, like their parser overloads.
-    `queryParamOrNull` and `formParamOrNull` are the optional reads, replacing decision 48's overload-dependent policy.
+    `queryParamOrNull` and `formParamOrNull` are the optional reads, replacing [decision 48](048-parser-on-named-source.md)'s overload-dependent policy.
   - A default makes a parser read optional, and a value in another source never counts as present.
 - **Body readers** reject input with `IllegalArgumentException` or `DateTimeException`, like parameter parsers, so a malformed date is a 400 from a query string or a JSON field alike.
   Other reader exceptions stay server errors, and NDJSON errors still name the line and surface during consumption.

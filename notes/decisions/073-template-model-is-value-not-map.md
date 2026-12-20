@@ -4,7 +4,7 @@
 A handler that built or passed a map had two ways to write one model, and a `HashMap` it kept writing to could still change before the copy was taken.
 
 - **`Model` is an immutable value.**
-  - `Model.of(...)` builds it, with decision 71's rules for null values and keys.
+  - `Model.of(...)` builds it, with [decision 71](071-second-pass-over-first-reader-guesses.md)'s rules for null values and keys.
   - `model.with(key, value)` answers a new model, for an entry added under a condition.
   - Equality is by entries, so a test compares a `Template` body with `equals`.
 - **`TemplateRenderer` takes the `Model` too.**

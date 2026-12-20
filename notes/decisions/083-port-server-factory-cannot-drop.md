@@ -1,6 +1,6 @@
 # 83. Each server takes the port in its constructor, as a breaking 1.2.0
 
-`JettyServer`, `TomcatServer`, and `UndertowServer` take the port in their constructor, and the `port(int)` setter goes, with no deprecated alias, for decision 59's reason.
+`JettyServer`, `TomcatServer`, and `UndertowServer` take the port in their constructor, and the `port(int)` setter goes, with no deprecated alias, for [decision 59](059-names-first-reader-guesses-wrong.md)'s reason.
 A factory received the port and had to pass it on by hand, and one that tuned the server and forgot `.port(port)` compiled and bound 8080 whatever `start(port)` asked for.
 
 - **The constructor is the factory's signature.**

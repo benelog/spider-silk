@@ -4,7 +4,7 @@ The engine, the tree, the writers and readers, and `@JsonBound` moved out of `sp
 Core depends on it, and it needs nothing but the JDK at run time.
 
 - **It is worth having on its own.**
-  - It reads at fastjson2's speed with neither `sun.misc.Unsafe` nor reflection, generates codecs from the JSON-B annotations, and runs in a native image with no configuration (decision 76), which serves an application on any framework.
+  - It reads at fastjson2's speed with neither `sun.misc.Unsafe` nor reflection, generates codecs from the JSON-B annotations, and runs in a native image with no configuration ([decision 76](076-one-json-engine-two-ways-to-state.md)), which serves an application on any framework.
   - The package had no tie to the web already, apart from two types.
     `JsonSink` and `JsonStreamWriter` frame a streamed answer, so they went to `net.benelog.spidersilk`, beside `StreamWriter`.
 - **The name is the library's, not the framework's.**

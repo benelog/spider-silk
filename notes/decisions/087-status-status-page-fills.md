@@ -10,4 +10,4 @@ Inside a status page, `req.errorStatus()` reports the status being filled, besid
   A branch on `req.accepts(...)` throws its 406 inside the page for a caller that takes none of the types, so a page that negotiates reads `acceptedTypes()`.
 
 Rejected: a catch-all `statusPage(handler)`, since the loop says which statuses take the shape and `hooks()` reports each.
-Rejected: per-status shorthands and a path-scoped status page, for decision 6's reasons and the rejected table's.
+Rejected: per-status shorthands and a path-scoped status page, for [decision 6](006-status-code-error-handlers.md)'s reasons and the rejected table's.

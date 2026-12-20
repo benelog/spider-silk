@@ -10,5 +10,5 @@ The manual and the example show the flow a server-rendered form needs, with noth
 - **A field the handler checks is read with a default.**
   `formParam(name)` answers 400 as `text/plain` for an absent field, which a browser never sends for a text input, and passes a blank one, so it is not the check.
 
-Rejected: a `Validator`, a result type, or a binding of form fields in core, for decision 8's reason.
+Rejected: a `Validator`, a result type, or a binding of form fields in core, for [decision 8](008-jsoncodec-seam.md)'s reason.
 Rejected: redirecting a refused form with its values in flash, which puts what the visitor typed into the session for one request.

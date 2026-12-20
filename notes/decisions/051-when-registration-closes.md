@@ -1,7 +1,7 @@
 # 51. Registration closes when `AppServlet` is initialized, and a setting is copied when it is registered
 
 `AppServlet.init` snapshots the routes and settings, and registration stays closed until `destroy`.
-Decision 34 closed it at `start()`, which `new JettyServer(app).start()` and external containers bypassed.
+[Decision 34](034-contract-checked-against-code.md) closed it at `start()`, which `new JettyServer(app).start()` and external containers bypassed.
 
 - **The servlet lifecycle is what all deployments share.**
   `App` counts live servlets, so two servers keep registration closed until both are gone.
@@ -9,7 +9,7 @@ Decision 34 closed it at `start()`, which `new JettyServer(app).start()` and ext
 - **The snapshot is a copy**, a package-private `Deployment`, so a restart builds a new table instead of changing one a draining request reads.
 - **Every server module loads the servlet on startup**, since containers default to the first request.
   An external deployment uses `<load-on-startup>`.
-- `stop()` works as decision 34 promised, registration stays closed during the drain, and a failed start reopens it through `destroy`.
+- `stop()` works as [decision 34](034-contract-checked-against-code.md) promised, registration stays closed during the drain, and a failed start reopens it through `destroy`.
 - **A setting is copied when registered.**
   `gzip`, `cors`, `securityHeaders`, and `staticFiles` copy their values, so a kept `Gzip` can no longer retune `minBytes` on a running server.
   A `TemplateRenderer` is not copied, since an interface has no general copy.
