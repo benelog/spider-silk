@@ -93,3 +93,5 @@ java scripts/DependencyUpdates.java  # outdated dependencies; --apply moves them
   No `#12`, no `Fixes #34`, no tracker URL: a commit message says what the change does and stops there.
   The link runs the other way — once the commit is pushed, comment its SHA on the related issue.
   The history then stays readable on its own if the issue tracker is ever replaced, and the mapping lives in the tracker, which is the thing a migration would carry across.
+- **What an issue waits on is GitHub's "blocked by" relation**, as well as a sentence in its text.
+  An issue whose blocker is still open waits for it; `.claude/skills/issue-relations/SKILL.md` says when an issue waits on another and how to set and read the relation.
