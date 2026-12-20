@@ -1,4 +1,6 @@
-# 22. `spider-silk-tomcat`, with Jetty still the default
+# 22–23 · The other servers
+
+## 22. `spider-silk-tomcat`, with Jetty still the default
 
 Tomcat ships as a module, following [17](017-split-spider-silk-test.md), and Jetty stays the default.
 It cashes in [decision 2](002-server-seam.md): `WebServer` has four methods so a second server is a small job.

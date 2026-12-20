@@ -1,4 +1,6 @@
-# 81. silk-json takes every part of JSON-B that needs no reflection, and leaves the rest out rather than behind an opt-in
+# 81 · JSON-B without reflection
+
+## 81. silk-json takes every part of JSON-B that needs no reflection, and leaves the rest out rather than behind an opt-in
 
 This settles what [decision 77](077-json-library-of-its-own.md) left open as "the JSON-P and JSON-B runtimes" and `@JsonbTypeInfo`.
 The processor reads more of the annotations, and `silk-json-jsonb` holds what runs at run time (`notes/jakarta-json-support.md` has the review).

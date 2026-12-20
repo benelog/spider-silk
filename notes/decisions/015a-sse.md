@@ -1,4 +1,6 @@
-# 15a. SSE
+# 13–16 · Introspection, routing index, streaming, threads
+
+## 15a. SSE
 
 `text/event-stream` is plain HTTP through `AppServlet`, so a servlet deployment gets it too, which is why this is in and [15b](015b-websocket-in-core-rejected.md) is out.
 Core adds only the framing, with no new dependency.

@@ -1,4 +1,6 @@
-# 56. `req.route()` reports the route that answered
+# 56 · The route a request matched
+
+## 56. `req.route()` reports the route that answered
 
 `WebRequest.route()` returns the `Route` the router chose, as listed by `app.routes()` with the group prefix resolved, because the router knows it at match time and [decision 13](013-route-introspection.md)'s list is already data.
 

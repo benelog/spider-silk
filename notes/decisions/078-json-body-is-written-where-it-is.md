@@ -1,4 +1,6 @@
-# 78. `WebResponse.json` answers with a `Json` body, which the servlet writes into the thread's buffer and sends from there
+# 78 · A JSON body is written where it is sent
+
+## 78. `WebResponse.json` answers with a `Json` body, which the servlet writes into the thread's buffer and sends from there
 
 The body holds the value and its writer, and `AppServlet` writes the document when the answer goes out, so no array the size of the document is copied out of the buffer.
 That copy was 16% of a write profile, and 10 KB of allocation per request for the benchmark's list of 100 records.

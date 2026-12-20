@@ -1,4 +1,6 @@
-# 88. `TestClient` sends a form built as `TestRequest` builds one, and a `WebTest` body may throw what a test method may
+# 88 · A form and a throwing body in WebTest
+
+## 88. `TestClient` sends a form built as `TestRequest` builds one, and a `WebTest` body may throw what a test method may
 
 `TestForm` carries a form field by field, so one name holds several values or files, and `TestClient` sends it URL-encoded without a file and as `multipart/form-data` with one.
 `WebTest.test` takes a `WebTest.Body` whose method declares `throws Exception`, and rethrows a checked exception unchanged.

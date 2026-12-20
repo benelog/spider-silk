@@ -1,4 +1,6 @@
-# 20. `TestRequest`, and no mock library
+# 17–20 · Structural
+
+## 20. `TestRequest`, and no mock library
 
 [Item 18](018-webcontext-split-into-webrequest-and-sealed-webresponse.md) left handler tests needing no `MockHttpServletResponse`, but the request half still meant adding two Spring artifacts.
 `TestRequest` builds the request, so testing a handler needs no mock library.

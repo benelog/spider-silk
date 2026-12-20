@@ -1,4 +1,6 @@
-# 79. Spider Silk requires Java 25, the long-term release after 21
+# 79 · The Java release
+
+## 79. Spider Silk requires Java 25, the long-term release after 21
 
 Every module compiles with `release = 25`, the Jib base of the Gradle plugin and the Maven parent is `eclipse-temurin:25-jre`, and CI builds on 25.
 25 is the first long-term release with both of what 21 lacked.

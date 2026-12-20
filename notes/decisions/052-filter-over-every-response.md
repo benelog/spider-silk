@@ -1,4 +1,6 @@
-# 52. `responseFilter(filter)`, which sees every response and runs before CORS, security headers, and gzip
+# 52 · A filter over every response
+
+## 52. `responseFilter(filter)`, which sees every response and runs before CORS, security headers, and gzip
 
 `app.responseFilter((req, res) -> ...)` runs on, and may replace, every response `AppServlet` answers.
 [Decision 4](004-path-scoped-filters.md)'s after-filter misses early before-filter answers, exception-handler answers, router 404 and 405, automatic `OPTIONS`, and static files, and [decision 27](027-three-every-deployment-turns-on.md) left no application extension point there.

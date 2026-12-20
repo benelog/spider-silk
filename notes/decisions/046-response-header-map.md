@@ -1,4 +1,6 @@
-# 46. Header names compare without regard to case, and a field still holds one value
+# 46 · The response header map
+
+## 46. Header names compare without regard to case, and a field still holds one value
 
 `WebResponse.headers()` stays a `Map<String, String>` whose keys compare case-insensitively, as HTTP field names do.
 `header("content-type", ...)` then `header("Content-Type")` used to answer null.

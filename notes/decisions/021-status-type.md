@@ -1,4 +1,6 @@
-# 21. `HttpStatus`: an enum, not an int
+# 21 · The status type
+
+## 21. `HttpStatus`: an enum, not an int
 
 A status is an enum, because an int accepts `42` and `4040` as readily as `404`.
 It is the same bet as `paramEnum`.

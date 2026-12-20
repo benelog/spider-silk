@@ -1,4 +1,6 @@
-# 66. An `Error` is answered and reported as an exception is
+# 66 · An `Error` from the application
+
+## 66. An `Error` is answered and reported as an exception is
 
 `AppServlet` catches `Throwable` wherever it caught `Exception`: in dispatch, the response filters, the exception and status-page handlers, and the write.
 

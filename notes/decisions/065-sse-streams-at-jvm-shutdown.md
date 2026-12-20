@@ -1,4 +1,6 @@
-# 65. The application's own shutdown hook closes open SSE streams
+# 65 · SSE streams at JVM shutdown
+
+## 65. The application's own shutdown hook closes open SSE streams
 
 Ctrl-C and SIGTERM stop the server through its own hook, which calls the server's stop rather than `App.stop()`.
 

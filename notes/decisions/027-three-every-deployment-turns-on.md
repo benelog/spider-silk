@@ -1,4 +1,6 @@
-# 27. CORS, gzip, and security headers: named on `App`, not filters and not plugins
+# 27 · The three every deployment turns on
+
+## 27. CORS, gzip, and security headers: named on `App`, not filters and not plugins
 
 Each is one method on `App` taking an inert value: `cors(Cors)`, `gzip(Gzip)`, `securityHeaders(SecurityHeaders)`.
 They cannot be `before`/`after` filters, which run only after a route matches.

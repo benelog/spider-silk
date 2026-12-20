@@ -1,4 +1,6 @@
-# 71. Five shapes that read one way and behaved another, changed before 1.2.0 ships
+# 71 · A second pass over what a first reader guesses wrong
+
+## 71. Five shapes that read one way and behaved another, changed before 1.2.0 ships
 
 [Decision 59](059-names-first-reader-guesses-wrong.md)'s pass looked at names, and this one looks at the shapes around them.
 Each change lands in the same breaking 1.2.0, with no deprecated alias, for [decision 59](059-names-first-reader-guesses-wrong.md)'s reason.

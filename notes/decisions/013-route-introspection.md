@@ -1,4 +1,6 @@
-# 13. Route introspection *(the differentiator)*
+# 13–16 · Introspection, routing index, streaming, threads
+
+## 13. Route introspection *(the differentiator)*
 
 `app.routes()` reads back the list the dispatcher walks, as data and with no reflection, where Javalin needs a plugin.
 This decision and decisions [14](014-router-indexing.md) to [16](016-virtual-threads.md) decide whether Spider Silk is more than a teaching framework.

@@ -1,4 +1,6 @@
-# 42. `inputStream()` and `writeTo(Path)`, an absent upload as null, and `files(name)`
+# 42 · An upload the handler need not hold, and one it need not have
+
+## 42. `inputStream()` and `writeTo(Path)`, an absent upload as null, and `files(name)`
 
 `inputStream()` and `writeTo(path)` hand an upload over without holding it in memory, as `bytes()` and `asText()` do.
 

@@ -1,4 +1,6 @@
-# 70. A path is refused alike on every server, and a server module makes up for what its container leaves out
+# 70 · A request path each container reads its own way
+
+## 70. A path is refused alike on every server, and a server module makes up for what its container leaves out
 
 Jetty, Tomcat, and Undertow each normalise and check a request-target in their own way, so the same URL bound different variables, or none, on each.
 

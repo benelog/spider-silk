@@ -1,4 +1,6 @@
-# 45. `SseStream.retry(Duration)`, written where it is called
+# 45 · The fourth SSE field
+
+## 45. `SseStream.retry(Duration)`, written where it is called
 
 `stream.retry(Duration.ofSeconds(2))` writes a `retry:` line in milliseconds.
 `SseStream` wrote only `id`, `event`, `data`, and [decision 15a](015a-sse.md)'s heartbeat, so `retry` used to need `WebResponse.raw`.

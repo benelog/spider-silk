@@ -1,4 +1,6 @@
-# 74. `spider-silk-opentelemetry-agent` reports the matched route to the OpenTelemetry Java agent
+# 74 · Naming a span by its route
+
+## 74. `spider-silk-opentelemetry-agent` reports the matched route to the OpenTelemetry Java agent
 
 An extension of the agent reports the route a request matched, because the agent sees one servlet at `/*` and named every span `GET /*`.
 The instrumentation came over from Spider Sense, so the core method it advises and the advice change in one build.

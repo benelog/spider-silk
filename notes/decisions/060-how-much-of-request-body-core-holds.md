@@ -1,4 +1,6 @@
-# 60. `body()` and each `bodyNdjson` line are bounded in bytes, 1MB each by default
+# 60 · How much of a request body core holds
+
+## 60. `body()` and each `bodyNdjson` line are bounded in bytes, 1MB each by default
 
 A body over its limit is a 413; `app.bodyLimits(BodyLimits)` changes the limits, and `BodyLimits.unlimited()` lifts them.
 

@@ -1,4 +1,6 @@
-# 19. The example's routing table, in one place
+# 17–20 · Structural
+
+## 19. The example's routing table, in one place
 
 The example registers every route in one explicit list, which [item 13](013-route-introspection.md)'s trust in `app.routes()` depends on.
 

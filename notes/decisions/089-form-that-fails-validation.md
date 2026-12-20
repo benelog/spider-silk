@@ -1,4 +1,6 @@
-# 89. A refused form answers its page again under 422, and the rule stays in the service
+# 89 · A form that fails validation
+
+## 89. A refused form answers its page again under 422, and the rule stays in the service
 
 The manual and the example show the flow a server-rendered form needs, with nothing added to core.
 

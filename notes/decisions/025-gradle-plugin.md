@@ -1,4 +1,6 @@
-# 25. `spider-silk-gradle-plugin`: packaging conventions, in an included build
+# 25 · The Gradle plugin
+
+## 25. `spider-silk-gradle-plugin`: packaging conventions, in an included build
 
 The packaging block every application would copy became the convention plugin `net.benelog.spidersilk`, an included build the example applies as a published app would.
 

@@ -1,4 +1,6 @@
-# 63. A body the container or the JVM cannot read is a 4xx, never a 500
+# 63 · A body core cannot read
+
+## 63. A body the container or the JVM cannot read is a 4xx, never a 500
 
 The request carried the fault, so the answer names the client's side, whichever container parsed the body.
 

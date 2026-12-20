@@ -1,4 +1,6 @@
-# 72. jte is the default engine, with its costs against the other engines that compile
+# 72 · Why jte, among the engines that compile
+
+## 72. jte is the default engine, with its costs against the other engines that compile
 
 jte is core's template engine because it compiles a template to Java, so rendering takes no reflection.
 Rocker and JStachio compile too, and jte's costs against them are recorded here as accepted.

@@ -1,4 +1,6 @@
-# 80. `silk-json-jsonp` implements JSON-P 2.1 on silk-json, as a module apart from core
+# 80 · JSON-P on silk-json
+
+## 80. `silk-json-jsonp` implements JSON-P 2.1 on silk-json, as a module apart from core
 
 `SilkJsonProvider` parses with `JsonInput`, writes with `JsonOutput`, and builds an immutable tree of its own, and the build runs the JSON-P TCK 2.1.1 against it in `check`.
 `JsonpCodecs` hands the JSON-P tree to core through `JsonWriter` and `JsonReader`, so core's API stays silk-json's (`notes/jakarta-json-support.md` has the review).

@@ -1,4 +1,6 @@
-# 61. A body that fails after the response is committed is rethrown into the container
+# 61 · A body that fails halfway
+
+## 61. A body that fails after the response is committed is rethrown into the container
 
 The status can no longer change, but the container can still abort the transfer, and an aborted transfer is the only signal left for the client.
 

@@ -1,4 +1,6 @@
-# 28. Content negotiation: `accepts(...)` answers with a type, not a serializer
+# 28 · The Accept header
+
+## 28. Content negotiation: `accepts(...)` answers with a type, not a serializer
 
 Handlers used to parse `Accept` themselves, and `accepts(...)` replaces that without reflection.
 

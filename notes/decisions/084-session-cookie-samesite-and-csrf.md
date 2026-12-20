@@ -1,4 +1,6 @@
-# 84. The session cookie is `SameSite=Lax` on every embedded server, and the rest of cross-site request forgery is a request filter the manual prints
+# 84 · The session cookie's SameSite, and cross-site request forgery
+
+## 84. The session cookie is `SameSite=Lax` on every embedded server, and the rest of cross-site request forgery is a request filter the manual prints
 
 The session cookie goes out with `SameSite=Lax`, the value `cookie(name, value)` already set, and an application states another value through its server's own customizer.
 Core gains no CSRF type: the Sessions and Flash page prints a `beforeRequest` filter that a test runs as printed.

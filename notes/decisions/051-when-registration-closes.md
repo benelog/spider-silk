@@ -1,4 +1,6 @@
-# 51. Registration closes when `AppServlet` is initialized, and a setting is copied when it is registered
+# 51 · When registration closes
+
+## 51. Registration closes when `AppServlet` is initialized, and a setting is copied when it is registered
 
 `AppServlet.init` snapshots the routes and settings, and registration stays closed until `destroy`.
 [Decision 34](034-contract-checked-against-code.md) closed it at `start()`, which `new JettyServer(app).start()` and external containers bypassed.

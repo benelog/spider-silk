@@ -1,4 +1,6 @@
-# 64. A modification time before 2000 is a build's stamp, and the tag comes from the content
+# 64 · Validators for a file a build stamped
+
+## 64. A modification time before 2000 is a build's stamp, and the tag comes from the content
 
 Jib stamps every file of an image with 1970-01-01T00:00:01Z, so a time-and-length `ETag` stayed the same across releases for a same-length edit.
 

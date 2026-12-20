@@ -1,4 +1,6 @@
-# 44. `JsonObject` iterates as members, rather than handing out a `Map`
+# 44 · Reading an object whose keys are data
+
+## 44. `JsonObject` iterates as members, rather than handing out a `Map`
 
 `JsonObject` is `Iterable<Map.Entry<String, JsonValue>>` with `size()` and `keys()`, mirroring `JsonArray`.
 With only `has` and `get`, an object whose keys are data could not be read.

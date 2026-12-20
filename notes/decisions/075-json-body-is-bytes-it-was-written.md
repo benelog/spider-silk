@@ -1,4 +1,6 @@
-# 75. `WebResponse.json` answers with `Bytes`, written as UTF-8 straight from the tree
+# 75 · A JSON body is the bytes it was written as
+
+## 75. `WebResponse.json` answers with `Bytes`, written as UTF-8 straight from the tree
 
 The tree is written once, as UTF-8 into a byte array, and that array is the body.
 The benchmark's list of 100 records answered 0.6 times what Spring Boot with Jackson did, and now answers 1.05 times as much on Jetty and 1.02 times on Tomcat.

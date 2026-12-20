@@ -1,4 +1,6 @@
-# 15c. WebSocket as `spider-silk-jetty-websocket`
+# 13–16 · Introspection, routing index, streaming, threads
+
+## 15c. WebSocket as `spider-silk-jetty-websocket`
 
 The Jetty recipe is a module named for its server, as [22](022-spider-silk-tomcat-with-jetty-still-default.md)'s `spider-silk-tomcat` is, in place of the `app.ws(path, config)` [15b](015b-websocket-in-core-rejected.md) rejected.
 `WebSockets` maps paths to a `WebSocketHandler` and is a `Consumer<Server>` for [item 3](003-jetty-configuration.md)'s `customizeServer`, so core does not change.

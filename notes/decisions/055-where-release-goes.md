@@ -1,4 +1,6 @@
-# 55. Releases go to Maven Central from a tag, as one signed bundle
+# 55 · Where a release goes
+
+## 55. Releases go to Maven Central from a tag, as one signed bundle
 
 All artifacts go to Maven Central, replacing GitHub Packages, which demanded a personal access token and credentials block even for a public repository.
 Central needs no Maven repository declaration and one `mavenCentral()` line in Gradle.

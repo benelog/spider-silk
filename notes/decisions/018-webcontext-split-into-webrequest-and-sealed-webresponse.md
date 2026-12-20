@@ -1,4 +1,6 @@
-# 18. `WebContext` split into `WebRequest` and a sealed `WebResponse`
+# 17–20 · Structural
+
+## 18. `WebContext` split into `WebRequest` and a sealed `WebResponse`
 
 `WebContext` held the request, the response, the session, and every way of answering, so it was split along the HTTP metaphor.
 `Handler` returns the answer, so the compiler checks every branch answers and answering twice is inexpressible.

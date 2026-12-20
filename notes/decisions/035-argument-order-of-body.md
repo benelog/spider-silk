@@ -1,4 +1,6 @@
-# 35. The content type first, on every body that takes one
+# 35 · The argument order of a body
+
+## 35. The content type first, on every body that takes one
 
 `bytes` takes the content type first, as `stream` does, so every body that takes a content type takes it first.
 The two are the same answer, held or streamed, and opposite orders made a reader of one guess the other wrong.

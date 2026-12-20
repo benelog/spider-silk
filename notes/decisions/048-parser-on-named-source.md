@@ -1,4 +1,6 @@
-# 48. `queryParam(name, parser)` and `formParam(name, parser)`, with the contract `param(name, parser)` has
+# 48 · A parser on a named source
+
+## 48. `queryParam(name, parser)` and `formParam(name, parser)`, with the contract `param(name, parser)` has
 
 [Decision 10b](010b-rest-of-request-api.md) chose the source and [decision 38](038-typed-parameters-beyond-named-forms.md) added a parser, and these give both at once.
 

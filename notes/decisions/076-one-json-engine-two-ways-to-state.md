@@ -1,4 +1,6 @@
-# 76. `JsonOutput` and `JsonInput` are the engine, and a mapping is a lambda over them or a codec the build generates
+# 76 · One JSON engine, two ways to state a mapping
+
+## 76. `JsonOutput` and `JsonInput` are the engine, and a mapping is a lambda over them or a codec the build generates
 
 Every document goes through one byte-level writer and one byte-level pull parser, and a mapping is either written against them or generated from the type by `silk-json-processor`.
 The tree of [decision 75](075-json-body-is-bytes-it-was-written.md) stayed as a value type, and stopped being the way out and in.

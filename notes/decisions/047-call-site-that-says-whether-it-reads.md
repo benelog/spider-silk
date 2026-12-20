@@ -1,4 +1,6 @@
-# 47. `setSessionAttr(key, value)` for the write, and `paramOrNull(name)` for the optional string
+# 47 · A call site that says whether it reads or writes
+
+## 47. `setSessionAttr(key, value)` for the write, and `paramOrNull(name)` for the optional string
 
 A session write is `setSessionAttr(key, value)`, so `sessionAttr` is only ever a read.
 

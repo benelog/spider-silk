@@ -1,4 +1,6 @@
-# 67. Closing an SSE stream does not wait for a blocked write
+# 67 · A stream whose client stopped reading
+
+## 67. Closing an SSE stream does not wait for a blocked write
 
 A client that stops reading blocks the write in a flush until the connector gives up, which was 30 seconds on Jetty, and `close()` used to wait for it on the stream's monitor.
 

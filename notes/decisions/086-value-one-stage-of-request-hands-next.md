@@ -1,4 +1,6 @@
-# 86. Request attributes are one object, in the shape the session has
+# 86 · A value one stage of a request hands the next
+
+## 86. Request attributes are one object, in the shape the session has
 
 A value one stage of a request works out for the next is stored and read through `req.attributes()`, a `RequestAttributes` with `get(key)`, `get(key, Class<T>)`, `set(key, value)`, and `remove(key)`.
 

@@ -1,4 +1,6 @@
-# 12. Graceful shutdown
+# 8–12 · JSON, static files, the request API, logging, shutdown
+
+## 12. Graceful shutdown
 
 Graceful shutdown is on by default, and each half can be turned off.
 

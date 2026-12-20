@@ -1,4 +1,6 @@
-# 49. `body()` keeps the text it read, and the unread body goes out once
+# 49 · A body read twice
+
+## 49. `body()` keeps the text it read, and the unread body goes out once
 
 `body()` reads the body once and keeps the text.
 A second call used to answer `""`, so a signature-checking filter left `bodyJson()` rejecting a valid body.

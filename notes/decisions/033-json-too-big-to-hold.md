@@ -1,4 +1,6 @@
-# 33. Streamed JSON and NDJSON, on the `Stream` body already there
+# 33 · JSON too big to hold
+
+## 33. Streamed JSON and NDJSON, on the `Stream` body already there
 
 `jsonArray(sink -> ...)` and `ndjson(sink -> ...)` write elements as they are produced, and `req.bodyNdjson(reader)` reads them the same way.
 `WebResponse.json(list, JsonWriter.list(w))` holds a large answer in memory twice, as a tree and as its bytes, which suits an answer that fits but not an export.

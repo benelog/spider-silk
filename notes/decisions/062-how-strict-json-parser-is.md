@@ -1,4 +1,6 @@
-# 62. The parser accepts RFC 8259 and nothing more, and whole-number checks read the token's digits
+# 62 · How strict the JSON parser is
+
+## 62. The parser accepts RFC 8259 and nothing more, and whole-number checks read the token's digits
 
 - **The grammar is the parser's, not the JDK's.**
   Number syntax, raw control characters in strings, JSON whitespace, and hex digits are checked by the parser, because `Double.parseDouble`, `Character.isWhitespace`, and `Character.digit` accept more than JSON does.

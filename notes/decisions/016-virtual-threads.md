@@ -1,4 +1,6 @@
-# 16. Virtual threads
+# 13–16 · Introspection, routing index, streaming, threads
+
+## 16. Virtual threads
 
 Virtual threads are documented, not wrapped.
 

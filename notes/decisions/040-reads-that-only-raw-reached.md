@@ -1,4 +1,6 @@
-# 40. Eight read-only delegates on `WebRequest`, and `SecurityHeaders` stops going behind the API
+# 40 · The reads that only `raw()` reached
+
+## 40. Eight read-only delegates on `WebRequest`, and `SecurityHeaders` stops going behind the API
 
 `isSecure()`, `remoteAddress()`, `contentType()`, `queryString()`, `scheme()`, `host()`, `headers(name)`, and `headers()` are `WebRequest` methods, where each went through `raw()` before.
 They are ordinary request questions, and `SecurityHeaders` calling `request.raw().isSecure()` was core bypassing its own API.

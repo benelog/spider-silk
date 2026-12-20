@@ -1,4 +1,6 @@
-# 82. Malformed segments and covered routes throw where they are written, before 1.2.0 ships
+# 82 · A route or pattern that could never match
+
+## 82. Malformed segments and covered routes throw where they are written, before 1.2.0 ships
 
 A pattern segment is a literal, `{name}`, a final `*`, or a final `{name*}`, and a route that earlier routes of its method already answer in full throws.
 Registration order stays the tie-break, and the check reports the cases that order would leave dead.

@@ -1,4 +1,6 @@
-# 23. `spider-silk-undertow`
+# 22–23 · The other servers
+
+## 23. `spider-silk-undertow`
 
 A third server was built to show what the seam costs, not just that it works.
 

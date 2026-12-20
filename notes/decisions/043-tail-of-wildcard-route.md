@@ -1,4 +1,6 @@
-# 43. A named tail variable, `/files/{path*}`
+# 43 · The tail of a wildcard route
+
+## 43. A named tail variable, `/files/{path*}`
 
 `/files/{path*}` binds the rest of the path, slashes included, to `req.pathParam("path")`.
 `/files/*` matched the same requests but dropped the tail, so handlers cut `req.path()` themselves.

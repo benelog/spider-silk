@@ -1,4 +1,6 @@
-# 57. An `HttpException` passes a broader exception handler by
+# 57 · What an exception handler catches
+
+## 57. An `HttpException` passes a broader exception handler by
 
 Only a handler for `HttpException` or a subtype catches one.
 A `RuntimeException` or `Exception` handler never sees it, so it answers with its status and message via `error(status, ...)`, as with no handler at all.

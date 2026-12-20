@@ -1,4 +1,6 @@
-# 5. Route groups
+# 1–7 · Server, lifecycle, routing, and the test harness
+
+## 5. Route groups
 
 `app.path("/api", api -> ...)` passes the group as an argument.
 

@@ -1,4 +1,6 @@
-# 54. Every published package is `@NullMarked`, and NullAway checks it at compile time
+# 54 · Nullness in the signatures
+
+## 54. Every published package is `@NullMarked`, and NullAway checks it at compile time
 
 Every published package carries JSpecify's `@NullMarked`, so nullability is in signatures rather than Javadoc, and NullAway fails the build when they disagree with the code.
 

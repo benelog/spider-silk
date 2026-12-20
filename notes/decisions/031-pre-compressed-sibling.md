@@ -1,4 +1,6 @@
-# 31. `.br` and `.gz` siblings: `precompressed()` on `StaticFiles`, not on by default
+# 31 · The pre-compressed sibling
+
+## 31. `.br` and `.gz` siblings: `precompressed()` on `StaticFiles`, not on by default
 
 With `precompressed()`, `StaticFiles` serves a `.br` or `.gz` sibling a build left beside an asset.
 [Decision 27](027-three-every-deployment-turns-on.md)'s `gzip()` recompresses every request and cannot produce brotli, since the JDK has no encoder.

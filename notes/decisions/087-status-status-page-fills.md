@@ -1,4 +1,6 @@
-# 87. `req.errorStatus()`, so one status page answers every status in one shape
+# 87 · The status a status page fills
+
+## 87. `req.errorStatus()`, so one status page answers every status in one shape
 
 Inside a status page, `req.errorStatus()` reports the status being filled, beside `errorMessage()`, so one handler registered for several statuses answers each in one shape.
 

@@ -1,4 +1,6 @@
-# 11. Request logging hook
+# 8–12 · JSON, static files, the request API, logging, shutdown
+
+## 11. Request logging hook
 
 The hook is one lambda, with no logging framework in core.
 

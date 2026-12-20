@@ -1,4 +1,6 @@
-# 41. `sessionAttr(key, Class<T>)` and `invalidateSession()`
+# 41 · The session, read under a type and ended
+
+## 41. `sessionAttr(key, Class<T>)` and `invalidateSession()`
 
 `sessionAttr(key, User.class)` casts with `Class.cast` and fails on the reading line, naming the key and both types.
 The unchecked `sessionAttr(key)` fails on the assignment instead.

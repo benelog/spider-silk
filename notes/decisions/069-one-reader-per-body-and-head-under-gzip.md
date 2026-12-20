@@ -1,4 +1,6 @@
-# 69. A body goes to one reader, and a HEAD under gzip carries no length
+# 69 · Readers of one body, and a HEAD whose length is unknown
+
+## 69. A body goes to one reader, and a HEAD under gzip carries no length
 
 - **One reader takes the body.**
   After `bodyStream()`, `bodyReader()`, or `bodyNdjson`, any other reader throws `IllegalStateException`.

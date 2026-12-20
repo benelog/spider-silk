@@ -1,4 +1,6 @@
-# 37. `RequestLogger` reports a `Duration`
+# 37 · The type of an elapsed time
+
+## 37. `RequestLogger` reports a `Duration`
 
 `RequestLogger.log` takes a `Duration` instead of a `long` of milliseconds, the API's one duration handed out as a number.
 

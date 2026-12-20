@@ -1,4 +1,6 @@
-# 58. `RequestCompletion` carries the exception the request was answered for
+# 58 · What the request logger is told
+
+## 58. `RequestCompletion` carries the exception the request was answered for
 
 `RequestCompletion.exception()` holds what a handler, filter, or template threw, whether an exception handler or the framework's 500 answered it, because the logger already sees every outcome.
 

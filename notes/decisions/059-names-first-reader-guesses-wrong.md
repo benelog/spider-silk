@@ -1,4 +1,6 @@
-# 59. A pass over the public names, taken as a breaking 1.2.0
+# 59 · Names a first reader guesses wrong
+
+## 59. A pass over the public names, taken as a breaking 1.2.0
 
 Every name a first-time reader would guess wrong was renamed outright, with no deprecated alias.
 The framework has one user, and every break is a compile error whose fix the error shows.

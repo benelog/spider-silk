@@ -1,4 +1,6 @@
-# 9. Static file caching
+# 8–12 · JSON, static files, the request API, logging, shutdown
+
+## 9. Static file caching
 
 `StaticFiles.directory(path)` serves a directory on disk, because uploads and mounted volumes are not on the classpath.
 

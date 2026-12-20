@@ -1,4 +1,6 @@
-# 26. `spider-silk-maven-parent`: a parent POM, not a Maven plugin
+# 26 · The Maven counterpart
+
+## 26. `spider-silk-maven-parent`: a parent POM, not a Maven plugin
 
 [Decision 25](025-gradle-plugin.md)'s conventions ship for Maven as a parent POM, because a Mojo runs goals and cannot configure other plugins.
 

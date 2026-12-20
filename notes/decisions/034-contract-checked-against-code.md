@@ -1,4 +1,6 @@
-# 34. Six places the contract and the behaviour disagreed
+# 34 · The contract, checked against the code
+
+## 34. Six places the contract and the behaviour disagreed
 
 The input contract is "a value or a 400", and six places did something else.
 [Decision 32](032-public-surface-before-1-0.md) read what was public, and this one read what it did.

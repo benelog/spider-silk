@@ -1,4 +1,6 @@
-# 29. `spider-silk-openapi`, outside core
+# 29 · The OpenAPI export
+
+## 29. `spider-silk-openapi`, outside core
 
 The export moved from the example into a module, as [15c](015c-websocket-as-spider-silk-jetty-websocket.md) did for a server, because [decision 13](013-route-introspection.md) judged it not worth putting in every application's dependency.
 

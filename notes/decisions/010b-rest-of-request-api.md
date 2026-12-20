@@ -1,4 +1,6 @@
-# 10b. The rest of the request API
+# 8–12 · JSON, static files, the request API, logging, shutdown
+
+## 10b. The rest of the request API
 
 The query string is parsed here, because the servlet API merges it with the form body.
 

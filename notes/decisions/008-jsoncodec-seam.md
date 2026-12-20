@@ -1,4 +1,6 @@
-# 8. `JsonCodec<T>` seam
+# 8–12 · JSON, static files, the request API, logging, shutdown
+
+## 8. `JsonCodec<T>` seam
 
 Codecs stay hand-written, so the mapping stays visible, but they are no longer re-inlined in every handler.
 

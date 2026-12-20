@@ -1,4 +1,6 @@
-# 6. Status-code error handlers
+# 1–7 · Server, lifecycle, routing, and the test harness
+
+## 6. Status-code error handlers
 
 One place renders a 404 or 500, whatever set the status.
 

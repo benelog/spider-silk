@@ -1,4 +1,6 @@
-# 39. `WebResponse.file(Path)`, and the content-type table stays private
+# 39 · A file a handler chose
+
+## 39. `WebResponse.file(Path)`, and the content-type table stays private
 
 `WebResponse.file(path)` answers with the content type the name implies, the size as `Content-Length`, and a `Stream` body.
 Handlers were writing `stream(contentType, out -> Files.copy(path, out))` plus their own content type, while `ContentTypes.byPath` and `StaticFiles` already did this.

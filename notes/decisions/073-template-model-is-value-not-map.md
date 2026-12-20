@@ -1,4 +1,6 @@
-# 73. A template takes an immutable `Model`, and a `Map` comes out only at the engine's edge
+# 73 · The template model is a value, not a map
+
+## 73. A template takes an immutable `Model`, and a `Map` comes out only at the engine's edge
 
 `WebResponse.template(name, model)` takes a `Model`, and no API takes a model as a `Map` any longer.
 A handler that built or passed a map had two ways to write one model, and a `HashMap` it kept writing to could still change before the copy was taken.

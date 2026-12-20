@@ -1,4 +1,6 @@
-# 36. The request first, in `ExceptionHandler` too
+# 36 · The argument order of an exception handler
+
+## 36. The request first, in `ExceptionHandler` too
 
 `ExceptionHandler.handle` takes `(WebRequest request, E exception)`, where it was the one handler interface taking the exception first.
 `Handler`, `BeforeFilter`, `AfterFilter`, and `RequestLogger` name the request first, so [decision 18](018-webcontext-split-into-webrequest-and-sealed-webresponse.md)'s naming rule now has an argument rule: the request first, then the rest.

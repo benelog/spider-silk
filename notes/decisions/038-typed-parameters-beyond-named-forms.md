@@ -1,4 +1,6 @@
-# 38. `param(name, parser)`, alongside the named forms rather than in their place
+# 38 · Typed parameters beyond the named forms
+
+## 38. `param(name, parser)`, alongside the named forms rather than in their place
 
 `param(name, parser)`, `param(name, parser, default)`, and `pathParam(name, parser)` read any type through a `Function<String, T>` at the call site, with no reflection.
 Each new type used to cost two or four overloads, and `int`, `double`, `UUID`, and `LocalDate` had none.

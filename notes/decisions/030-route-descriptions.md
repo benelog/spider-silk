@@ -1,4 +1,6 @@
-# 30. An overload, not an annotation
+# 30 · Route descriptions
+
+## 30. An overload, not an annotation
 
 A route takes an optional description as a `String`, because [29](029-openapi-export.md) gave [13](013-route-introspection.md)'s deferred parameter a reader: OpenAPI's `summary`.
 

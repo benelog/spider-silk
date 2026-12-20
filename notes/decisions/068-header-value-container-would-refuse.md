@@ -1,4 +1,6 @@
-# 68. A header value core writes is made valid, or refused, where it is set
+# 68 · A header value the container would refuse
+
+## 68. A header value core writes is made valid, or refused, where it is set
 
 A container checks a header value only while the response is written, after the handler has returned, and each one fails in its own way: Jetty replaced a character, Undertow kept its low byte, and Tomcat dropped the header or threw.
 

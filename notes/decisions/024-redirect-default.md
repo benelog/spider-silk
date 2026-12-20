@@ -1,4 +1,6 @@
-# 24. `redirect` defaults to 302, and only accepts a 3xx
+# 24 · The redirect default
+
+## 24. `redirect` defaults to 302, and only accepts a 3xx
 
 `redirect` defaults to 302, because a 302 can be taken back and a 301 cannot.
 

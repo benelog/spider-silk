@@ -1,4 +1,6 @@
-# 77. The JSON engine is `silk-json`, a module tied to nothing, which core is built on
+# 77 · A JSON library of its own
+
+## 77. The JSON engine is `silk-json`, a module tied to nothing, which core is built on
 
 The engine, the tree, the writers and readers, and `@JsonBound` moved out of `spider-silk-core` into `silk-json`, under the group and the package `net.benelog.silkjson`, and the processor became `silk-json-processor`.
 Core depends on it, and it needs nothing but the JDK at run time.

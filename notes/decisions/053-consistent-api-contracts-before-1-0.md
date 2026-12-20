@@ -1,4 +1,6 @@
-# 53. Filter scope, parameter absence, response mutation, and transmission results are explicit
+# 53 · Consistent API contracts before 1.0
+
+## 53. Filter scope, parameter absence, response mutation, and transmission results are explicit
 
 This decision supersedes the API contracts in decisions [4](004-path-scoped-filters.md), [10b](010b-rest-of-request-api.md), [11](011-request-logging-hook.md), [37](037-type-of-elapsed-time.md), [46](046-response-header-map.md), [48](048-parser-on-named-source.md), and [52](052-filter-over-every-response.md) where they differ below, and those sections keep their original reasons.
 The changes land before 1.0 without deprecated aliases.

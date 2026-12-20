@@ -1,4 +1,6 @@
-# 4. Path-scoped filters
+# 1–7 · Server, lifecycle, routing, and the test harness
+
+## 4. Path-scoped filters
 
 A before-filter that returns a response ends the request, so the handler cannot answer a caller the guard turned away.
 

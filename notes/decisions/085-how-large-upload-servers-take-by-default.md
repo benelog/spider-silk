@@ -1,4 +1,6 @@
-# 85. The default multipart configuration caps a file and a request at 10MB on every server
+# 85 · How large an upload the servers take by default
+
+## 85. The default multipart configuration caps a file and a request at 10MB on every server
 
 Each server's default `MultipartConfigElement` caps one file and the whole request at 10MB, keeps the 1MB in-memory threshold, and answers an upload over it 413.
 `multipart(...)` raises it as before.

@@ -1,4 +1,6 @@
-# 32. One name — `net.benelog.spidersilk` — and a pass over what is public
+# 32 · The public surface, before 1.0
+
+## 32. One name — `net.benelog.spidersilk` — and a pass over what is public
 
 1.0 promises that what is public keeps its shape, so everything public was read once before it became permanent.
 The name came first, since a package rename decides what the other answers are written in.
