@@ -3,7 +3,7 @@
 
 This appendix lists the techniques Spider Silk uses to keep a request cheap, from the route lookup to the bytes of a JSON body.
 Each entry states what the technique does, and the measurement that justified it where one was taken.
-The numbers come from xref:benchmark.adoc[Appendix: Benchmark] and from the measurements `notes/decisions.md` records, and they hold for the machine the benchmark describes.
+The numbers come from xref:benchmark.adoc[Appendix: Benchmark] and from the measurements `notes/decisions/` records, and they hold for the machine the benchmark describes.
 
 [#principles]
 == Principles
@@ -17,7 +17,7 @@ xref:reflection-scope.adoc[The Scope of "No Reflection"] states where that appli
 A route table, a filter list, a JSON codec, and a template are each prepared once, and a request only reads them.
 * A change stays only when a measurement shows that it pays.
 Each candidate was measured back to back against the build before it.
-A candidate that did not pay is recorded as a Rejected line in `notes/decisions.md`, and <<rejected>> lists the ones that were alternatives to a technique in this appendix.
+A candidate that did not pay is recorded as a Rejected line in `notes/decisions/`, and <<rejected>> lists the ones that were alternatives to a technique in this appendix.
 
 [#request-path]
 == The request path
@@ -270,7 +270,7 @@ An SSE stream holds one thread for as long as it is open.
 == Rejected candidates
 
 The candidates below were rejected: the first and the last for what each would give up, stated in its entry, and the others because they measured no faster.
-`notes/decisions.md` records the rejected candidates not listed here.
+`notes/decisions/` records the rejected candidates not listed here.
 
 * An output that writes a generated codec's bytes unchecked wrote the list 5% faster, and would let a codec write a document that is not JSON.
 * A pass over the whole string that only flags what needs an escape took the list from 5.3 µs to between 7.4 µs and 9.2 µs.

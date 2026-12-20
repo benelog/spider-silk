@@ -4,7 +4,7 @@ silk-json이 Jakarta JSON Binding(JSON-B)과 Jakarta JSON Processing(JSON-P)을 
 결론은 둘이 다르다: JSON-B의 완전한 지원(TCK 통과)은 리플렉션 없이 불가능하고, JSON-P는 원칙을 지키면서 TCK 통과까지 노릴 수 있다.
 core API의 `JsonValue`와 `JsonSink`는 JSON-P로 바꾸지 않고, JSON-P 트리는 `silk-json-p`의 `JsonWriter`와 `JsonReader`로 주고받는다("core API에 JSON-P를 쓸 수 있는가").
 Jackson은 `spider-silk-jackson` 모듈로 같은 자리에 붙었고, 쓰기는 `JsonOutput` 위의 `JsonGenerator` 구현으로 한다("Jackson을 같은 방식으로 붙일 수 있는가").
-근거는 `AGENTS.md`의 설계 원칙, 결정 76·77(`notes/decisions.md`), 2026-10-10 시점의 `silk-json`과 `silk-json-processor` 코드이다.
+근거는 `AGENTS.md`의 설계 원칙, 결정 76·77(`notes/decisions/`), 2026-10-10 시점의 `silk-json`과 `silk-json-processor` 코드이다.
 다른 라이브러리가 두 스펙을 어떻게 지원하는지는 2026-10-13에 조사해 마지막 절에 적었다.
 JSON-P는 2026-10-23에 `silk-json-jsonp`로 구현했고, JSON-P TCK 2.1.1의 178개 테스트를 통과한다("구현 결과", 결정 80).
 

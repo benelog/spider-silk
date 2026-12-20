@@ -1,7 +1,7 @@
 # JSON 성능 튜닝 기록
 
 silk-json의 쓰기·읽기를 fastjson2 수준으로 끌어올리는 작업의 기록과 작전이다: 무엇이 통했고, 무엇이 통하지 않았고, 무엇이 남았고, 남은 것을 어떤 순서로 실험하는가.
-근거는 결정 75·76(`notes/decisions.md`), 부록 `benchmark.adoc`, 커밋 `49e3f5a`·`68f5478`·`a64dd2d`·`474dc47`이다.
+근거는 결정 75·76(`notes/decisions/`), 부록 `benchmark.adoc`, 커밋 `49e3f5a`·`68f5478`·`a64dd2d`·`474dc47`이다.
 "다음 작전" 절부터는 2026-10-10에 "다음 후보"를 검증을 거친 실험 순서로 바꾼 것이다.
 2026-10-11에 작전 0단계 일부와 2-1~2-5를 실행했고, 결과는 "성공한 작업"의 6절과 "작전 실행 결과" 절에 있다.
 4단계(부록 문서)는 같은 날 `-prof gc` 전체 실행으로 했고, 3단계(빌린 버퍼 본문)는 같은 날 결정 78로 구현했다.
@@ -867,7 +867,7 @@ fastjson2 대비 1000자에서는 동급이지 우위가 아니다.
 - gzip과 테스트는 `toBytes()` 복사본으로 지금처럼 동작한다.
   결정 75가 "테스트가 확인할 것이 없다"고 기각한 스트림 본문과 다른 점이 이것이다.
 - 바뀌는 문서와 테스트는 `manual/modules/ROOT/pages/response.adoc`과 `manual-ko`의 같은 페이지, `skills/spider-silk/references/testing.md`의 `((WebResponse.Bytes) response.body()).data()` 패턴, `ReadmeSnippets`, `ApiControllerTest`, `WebResponseTest`, `ResponseBodiesTest`다.
-- `notes/decisions.md`에 결정 75의 Rejected 줄에 답하는 항목을 더한다.
+- `notes/decisions/075-json-body-is-bytes-it-was-written.md`의 Rejected 줄에 답하는 항목을 더한다.
 
 기대 효과와 측정은 다음과 같다.
 

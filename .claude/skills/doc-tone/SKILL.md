@@ -4,7 +4,7 @@ description: >-
   The prose style for this repository's documentation: lead with the conclusion, one idea per sentence,
   the register of a technical reference manual.
   Use this skill when writing or editing any prose under `manual/` (the Antora pages), `manual-ko/`
-  (their Korean translation), `README.adoc`, or `notes/` (positioning.md, decisions.md) — a new chapter,
+  (their Korean translation), `README.adoc`, or `notes/` (positioning.md, decisions.md, decisions/) — a new chapter,
   a new section, a rewrite, a translation, or a paragraph added to an existing page.
   It governs how a sentence is built, not what the documentation says, and how a `//` comment sits in a code block.
 ---
@@ -121,7 +121,7 @@ WebResponse.file(path); // type from the name, length from the file
   The spacing of a `//` comment in a code block is the one exception, under the section above.
 - `xref:` anchors and link targets. A heading is an anchor target: `## Rejected — decisions, with the reason`
   is linked as `#rejected--decisions-with-the-reason`, so its em-dash stays.
-- In `notes/decisions.md`, the decision numbers and the cross-references between them ("decision 27's rule",
+- In `notes/decisions.md` and `notes/decisions/`, the decision numbers and the cross-references between them ("decision 27's rule",
   "item 16's argument", "15b"). They are load-bearing, and splitting a compound sentence is the easiest way
   to orphan one.
 - A deliberate tagline, such as `Thin call stack, strong signature.`

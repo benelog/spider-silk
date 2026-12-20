@@ -191,4 +191,4 @@ It is not published.
 
 The xref:gradle-plugin.adoc[Gradle plugin] is applied by that same id, `{project-group}`, and the xref:maven-parent.adoc[Maven parent] is `{project-group}:spider-silk-maven-parent`.
 xref:json.adoc#silk-json[silk-json], a library of its own, follows the same rule under a string of its own, `{silk-json-group}`: the artifacts `{silk-json-group}:silk-json`, `{silk-json-group}:silk-json-processor`, `{silk-json-group}:silk-json-jsonp`, and `{silk-json-group}:silk-json-jsonb`, the package root `{silk-json-group}`, and `{silk-json-group}.processor`, `{silk-json-group}.jsonp`, and `{silk-json-group}.jsonb` for the other three.
-https://github.com/benelog/spider-silk/blob/main/notes/decisions.md[Decision 32] gives the reasoning.
+https://github.com/benelog/spider-silk/blob/main/notes/decisions/032-public-surface-before-1-0.md[Decision 32] gives the reasoning.

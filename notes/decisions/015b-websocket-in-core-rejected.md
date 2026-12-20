@@ -1,0 +1,5 @@
+# 15b. WebSocket in core — *rejected*
+
+See [the rejected list](../decisions.md#rejected--decisions-with-the-reason).
+It is not in core and will not be.
+Where it does live is 15c.

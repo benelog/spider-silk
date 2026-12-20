@@ -58,6 +58,9 @@
   `scripts/docs-branch.sh x.y.z` cuts the branch from the tag at release time (RELEASING.md has the step); a fix to a released manual is a commit on its branch.
   The language switch, the `hreflang` links, and the locale redirect are `supplemental-ui/`, laid over the default UI bundle, and the diagrams are copied into `manual-ko/` by `npm run diagrams`.
 - `notes/positioning.md` and `notes/decisions.md` stay Markdown; they are background, not the manual.
+- **A design decision is a file of its own under `notes/decisions/`, named by its number** (`079-java-release.md`, `010a-…`).
+  `notes/decisions.md` keeps the index, which links every file, and the rejected list.
+  A new decision is a new file with the next number plus a row in the index, and the released manuals still link to `notes/decisions.md`, so it stays.
 - **Diagrams are draw.io sources in `manual/diagrams/`, exported to SVG in `manual/modules/ROOT/images/`.**
   Edit the `.drawio` file and run `npm run diagrams` to regenerate the SVG; never edit an exported SVG by hand, and commit both files.
   The export runs the draw.io desktop app (`drawio` on the path, under `xvfb-run` when there is no display), and the snap build of it cannot read `/tmp`.

@@ -25,7 +25,7 @@
 폼을 다시 보여 줄 수 있는 핸들러가 그 예외를 잡는다.
 나머지 라우트에서는 `exception(...)` 핸들러가 같은 예외에 응답한다.
 두 비밀번호 필드가 일치해야 한다는 것처럼 폼 하나에만 관련된 검사는 그 폼의 핸들러에 둔다.
-https://github.com/benelog/spider-silk/blob/main/notes/decisions.md[결정 8]이 기록하듯 비즈니스 규칙은 이미 서비스 계층에서 예외를 던지므로, 코어에는 어느 경우를 위한 `Validator` 타입도 결과 타입도 없다.
+https://github.com/benelog/spider-silk/blob/main/notes/decisions/008-jsoncodec-seam.md[결정 8]이 기록하듯 비즈니스 규칙은 이미 서비스 계층에서 예외를 던지므로, 코어에는 어느 경우를 위한 `Validator` 타입도 결과 타입도 없다.
 
 [#example]
 == 예제의 새 덱 폼

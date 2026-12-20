@@ -191,4 +191,4 @@ xref:logging.adoc#logback[로깅]에 콘솔을 INFO로 제한하는 ``logback.xm
 
 xref:gradle-plugin.adoc[Gradle 플러그인]은 같은 id인 ``{project-group}``으로 적용되고, xref:maven-parent.adoc[Maven 부모 POM]은 ``{project-group}:spider-silk-maven-parent``다.
 독립된 라이브러리인 xref:json.adoc#silk-json[silk-json]은 자신의 문자열인 `{silk-json-group}` 아래에서 같은 규칙을 따른다: 아티팩트 ``{silk-json-group}:silk-json``, ``{silk-json-group}:silk-json-processor``, ``{silk-json-group}:silk-json-jsonp``, ``{silk-json-group}:silk-json-jsonb``, 패키지 루트 ``{silk-json-group}``, 그리고 나머지 셋의 ``{silk-json-group}.processor``, ``{silk-json-group}.jsonp``, ``{silk-json-group}.jsonb``다.
-https://github.com/benelog/spider-silk/blob/main/notes/decisions.md[결정 32]가 그 근거를 제시한다.
+https://github.com/benelog/spider-silk/blob/main/notes/decisions/032-public-surface-before-1-0.md[결정 32]가 그 근거를 제시한다.

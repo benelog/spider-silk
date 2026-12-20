@@ -25,7 +25,7 @@ The service throws an exception type of the application's own.
 The handler that can show the form again catches it.
 An `exception(...)` handler answers the same exception for every other route.
 A check that concerns one form only, such as two password fields that must match, sits in that form's handler.
-Core has no `Validator` or result type for either case, because business rules already throw from the service layer, as https://github.com/benelog/spider-silk/blob/main/notes/decisions.md[decision 8] records.
+Core has no `Validator` or result type for either case, because business rules already throw from the service layer, as https://github.com/benelog/spider-silk/blob/main/notes/decisions/008-jsoncodec-seam.md[decision 8] records.
 
 [#example]
 == The example's new-deck form

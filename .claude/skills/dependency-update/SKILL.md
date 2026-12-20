@@ -47,7 +47,7 @@ It counts a release only when its qualifier matches the current one, so a milest
 6. **Look at the base images by hand.**
    The script lists them and looks none up: `eclipse-temurin:25-jre` and `-jdk` name a JDK line, and `gcr.io/distroless/base-debian12` a Debian release.
    They sit in `SpiderSilkPlugin.JRE_BASE_IMAGE` and `NATIVE_BASE_IMAGE`, the Maven parent's `<image>` elements, and `example-flashcard/Dockerfile`, and each pair moves together.
-   A new JDK line is a decision about the Java release (`notes/decisions.md`, decision 79), so report one and do not move it.
+   A new JDK line is a decision about the Java release (decision 79, `notes/decisions/079-java-release.md`), so report one and do not move it.
 7. **Verify.**
    - `./gradlew build`, which compiles every module and runs every test, the Gradle plugin's included build too.
    - `../gradlew build` in `benchmark/`, a build of its own, when anything under `benchmark/` moved.
