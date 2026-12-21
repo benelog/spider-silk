@@ -1,12 +1,12 @@
 = Handlers
 :navtitle: Handlers
 
-`Handler` has a single method, so the application decides what shape a handler takes.
+`Handler` is a functional interface, so a lambda, an instance of a class, and a method reference all register the same way.
 The example app uses all three shapes: a lambda, an `Action` class, and public methods registered by reference.
 
 == A lambda
 
-Use a lambda when there is no state worth a class:
+Use a lambda for a short handler that does not need a class of its own:
 
 [source,java]
 ----
@@ -43,10 +43,9 @@ public class StatsAction implements Handler {
 app.get("/stats", statsAction);
 ----
 
-`Action` is the A of the ADR (Action-Domain-Responder) pattern: a web-tier class that answers exactly one route.
-Laravel's single action controllers follow the same convention.
-The framework has no type named `Action`.
-`Handler` is the interface, and `…Action` is a naming convention for the classes that implement it directly.
+`Action` is the A of the ADR (Action-Domain-Responder) pattern.
+Laravel's single action controllers follow the same convention of one class per route.
+The framework has no type named `Action`: `…Action` is only a naming convention for a class that implements `Handler` directly.
 
 == Public methods, registered by reference
 
@@ -68,7 +67,6 @@ app.get("/decks/{deckId}", deckController::showDeck);
 app.post("/decks/{deckId}/rename", deckController::renameDeck);
 ----
 
-The methods are `public` because registration deliberately happens outside the class.
+The methods are `public` because the routes are registered outside the class, in one list with the application's other routes.
 There is no `Controller` interface and no `register(App)` method to implement.
-Every route the application answers is therefore one statement in one list, and `app.routes()` reports exactly what is written there.
-A class that registers its own routes moves part of the routing table out of that one list and into the class, which is the result annotation scanning produces, written by hand.
+If each class registered its own routes, the routing table would be scattered over those classes, as it is with annotation scanning.

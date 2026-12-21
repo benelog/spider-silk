@@ -3,7 +3,7 @@
 
 The repository carries an agent skill at `skills/spider-silk/`, in the https://agentskills.io[Agent Skills] format: a `SKILL.md` the agent loads once a task uses Spider Silk, and reference files it reads only as the task needs them.
 An AI coding agent that has never seen Spider Silk guesses its API from the conventions of other frameworks, and Spider Silk departs from those conventions often enough that the guesses are wrong.
-The Gradle plugin resolves from Maven Central rather than the Plugin Portal, JSON mapping is written rather than reflected, and the `Controller` interface an agent invents out of habit is exactly what xref:handlers.adoc[Handlers] says not to build.
+The Gradle plugin resolves from Maven Central rather than the Plugin Portal, JSON mapping is written rather than reflected, and there is no `Controller` interface to implement (xref:handlers.adoc[Handlers]).
 The skill is distilled from this manual, and the manual stays the source of truth: a question the skill does not answer is answered here, and a release that changes an API changes the skill alongside it.
 Every installation below takes the skill from the latest release's tag, `v{project-version}`, so the skill describes the API of the jars on Maven Central rather than the unreleased one on `main`.
 
@@ -98,12 +98,11 @@ https://agentskills.io keeps the list of them.
 `SKILL.md` carries what every task needs: the framework's principles stated as rules the agent's code must respect, the dependency and plugin repositories a first build needs, and the core API at a glance.
 Five reference files carry the rest, one per territory: setup, the web API, content, servers and deployment, and testing.
 An agent then reads only the file for the territory its task needs.
-Nothing in the skill is new information: every statement comes from this manual, compressed for an agent's context window instead of a reader's screen.
 
 == The measured effect
 
 The skill was benchmarked in 2026-08 by running the same three tasks twice, once with the skill installed and once without, on three Claude models: Fable 5, Opus 5, and Sonnet 5.
-Every result was graded against eighteen behavioural assertions per arm.
+The results of each arm, with the skill and without, were graded against the same eighteen behavioural assertions.
 The tasks were a notes API built from an empty directory, a content-negotiation-plus-API-key change to a working app, and an SSE endpoint whose literal path had to be registered ahead of an existing `\{id}` route.
 
 Every assertion passed in every run, with the skill and without, on all three models.
@@ -112,11 +111,12 @@ An agent without the skill still works the API out: given the published jars, ev
 The skill cuts the tokens that reconstruction takes.
 With the skill the same tasks completed with 12% fewer tokens on Fable 5, 16% fewer on Opus 5, and 22% fewer on Sonnet 5.
 The saving grows as the model tier goes down, because the reconstruction costs more on a lower tier: the skill-less baseline cost 80k tokens per task on Fable, 100k on Opus, and 130k on Sonnet.
-Wall-clock time moved only three to six percent, because Gradle dominates it.
-Even on the top model tier, where correctness converges, the skill's advantage is token savings: the API reconstruction an agent would otherwise repeat in every project is done once, in the skill.
+Wall-clock time changed by only three to six percent, because Gradle takes most of it.
+With correctness equal, the skill's advantage is the tokens it saves: the API reconstruction an agent would otherwise repeat in every project is done once, in the skill.
 
-Two effects never reached the pass rate but are worth recording.
-The skill-less agents, told the benchmark machine held the artifacts in mavenLocal, shipped builds that resolve nowhere else, while the skill's agents declared the GitHub Packages repository and its credential pattern alongside.
-The one run that stumbled into the registration-order trap fixed it by matching the failure to the skill's own warning, while the skill-less runs had to derive the rule from scratch before writing code.
+Two effects did not show in the pass rate but are worth recording.
+The agents without the skill, told that the benchmark machine held the artifacts in mavenLocal, shipped builds that resolve on no other machine.
+The agents with the skill also declared the GitHub Packages repository, where the project was published at the time, and its credential pattern.
+The one run that fell into the registration-order trap had the skill, and fixed it by matching the failure to the skill's own warning, while the runs without the skill had to derive the rule from scratch before writing code.
 
 The numbers are single runs of each task on one machine, so read them as a tendency, not a precise measurement.

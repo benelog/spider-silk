@@ -1,7 +1,7 @@
 = API Summary
 :navtitle: API Summary
 
-This chapter lists the whole API surface, each entry pointing at the chapter that describes it.
+This chapter lists the public API, each entry pointing at the chapter that describes it.
 
 Every published package is `@NullMarked` with https://jspecify.dev[JSpecify], so a parameter or return value excludes null unless its signature says `@Nullable`.
 Tools that read JSpecify, such as NullAway and IntelliJ IDEA, report code that passes null to a non-null parameter.
@@ -35,7 +35,7 @@ Tools that read JSpecify, such as NullAway and IntelliJ IDEA, report code that p
 * The matched route: `route()`, the `Route` that answered, with its pattern and description; null before routing and where no route matched, see xref:route-introspection.adoc#matched-route[Route Introspection]
 * Path variables: `pathParam`, `pathParamLong`, `pathParamEnum`, and `pathParam(name, parser)` for any other type.
   A name the pattern never declared throws `IllegalStateException`, not a 400.
-  A `\{name*}` tail binds the rest of the path with its slashes, and `""` when it matched nothing
+  A `++{name*}++` tail binds the rest of the path with its slashes, and `""` when it matched nothing
 * Parameters: `param` (400 when missing), `paramOrNull` (null when missing), `paramLong`, `paramBoolean` (`true` or `false` only), `paramEnum`, each with a `(..., default)` form for optional parameters; `params(name)` for repeated values
 * Any other type: `param(name, parser)` and `param(name, parser, default)`, where the parser is a `Function<String, T>` such as `UUID::fromString` or `LocalDate::parse`.
   A parser that throws `IllegalArgumentException` or `DateTimeException` answers 400 naming the parameter
@@ -55,7 +55,7 @@ Tools that read JSpecify, such as NullAway and IntelliJ IDEA, report code that p
 * Flash: `flash(key, value)`, read exactly once with `flashed(key)` on the request after a redirect, and a null value removes the key as it does for a session attribute
 * Request attributes: `attributes()` answers a `RequestAttributes`, which carries a value from a filter to the handler in the servlet request's attributes, with `get(key, Class<T>)`, `get(key)`, `set(key, value)`, and `remove(key)` as on `WebSession`.
   A key that starts with `net.benelog.spidersilk.` is refused; see xref:filters-and-errors.adoc#request-attributes[Filters and Errors]
-* Errors: `errorMessage()` and `errorStatus()` inside a `statusPage(status, handler)` handler, the message the framework would have used and the status being filled.
+* Errors: inside a `statusPage(status, handler)` handler, `errorMessage()` answers the message the framework would have used, and `errorStatus()` the status whose body the handler fills in.
   `errorStatus()` is null elsewhere; see xref:filters-and-errors.adoc#json-errors[Filters and Errors]
 
 == What `WebResponse` provides

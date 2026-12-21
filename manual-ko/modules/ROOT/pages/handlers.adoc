@@ -1,12 +1,12 @@
 = 핸들러
 :navtitle: 핸들러
 
-``Handler``에는 메서드가 하나뿐이므로, 핸들러가 어떤 형태를 띨지는 애플리케이션이 정한다.
+``Handler``는 함수형 인터페이스이므로 람다, 클래스의 인스턴스, 메서드 참조를 모두 같은 방식으로 등록한다.
 예제 앱은 세 가지 형태를 모두 쓴다: 람다, `Action` 클래스, 참조로 등록하는 public 메서드.
 
 == 람다
 
-클래스로 만들 만한 상태가 없을 때는 람다를 쓴다:
+별도 클래스가 필요 없는 짧은 핸들러에는 람다를 쓴다:
 
 [source,java]
 ----
@@ -43,10 +43,9 @@ public class StatsAction implements Handler {
 app.get("/stats", statsAction);
 ----
 
-``Action``은 ADR(Action-Domain-Responder) 패턴의 A다: 정확히 하나의 라우트에 답하는 웹 계층 클래스.
-Laravel의 단일 액션 컨트롤러가 같은 관례를 따른다.
-프레임워크에는 `Action`이라는 타입이 없다.
-``Handler``가 인터페이스이고, ``…Action``은 ``Handler``를 직접 구현하는 클래스의 이름 관례다.
+``Action``은 ADR(Action-Domain-Responder) 패턴의 A다.
+Laravel의 단일 액션 컨트롤러도 라우트 하나에 클래스 하나를 두는 같은 관례를 따른다.
+프레임워크에 ``Action``이라는 타입은 없으며, ``…Action``은 ``Handler``를 직접 구현하는 클래스에 붙이는 이름 관례일 뿐이다.
 
 == 참조로 등록하는 public 메서드
 
@@ -68,7 +67,6 @@ app.get("/decks/{deckId}", deckController::showDeck);
 app.post("/decks/{deckId}/rename", deckController::renameDeck);
 ----
 
-메서드가 ``public``인 이유는 등록이 의도적으로 클래스 바깥에서 일어나기 때문이다.
-`Controller` 인터페이스도 없고 구현해야 할 `register(App)` 메서드도 없다.
-따라서 애플리케이션이 답하는 모든 라우트는 한 목록 안의 문장 하나이며, ``app.routes()``는 거기 쓰인 것을 정확히 보고한다.
-자기 라우트를 스스로 등록하는 클래스는 라우팅 테이블의 일부를 그 한 목록에서 클래스 안으로 옮기며, 이는 애너테이션 스캔이 내는 결과를 손으로 만든 것이다.
+메서드가 ``public``인 이유는 라우트를 클래스 바깥에서, 애플리케이션의 다른 라우트와 함께 한 목록으로 등록하기 때문이다.
+구현해야 할 `Controller` 인터페이스나 `register(App)` 메서드는 없다.
+클래스마다 자기 라우트를 직접 등록하면, 애너테이션 스캔을 쓸 때처럼 라우팅 테이블이 여러 클래스에 흩어진다.

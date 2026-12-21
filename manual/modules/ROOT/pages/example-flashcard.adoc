@@ -9,18 +9,16 @@ There is no `Controller` interface.
 `FlashcardContext.registerRoutes` holds the whole routing table, and handlers are registered as an `Action` class, a public method reference, or a lambda.
 
 DB::
-Repositories use `NamedParameterJdbcTemplate` directly.
-The executed SQL is visible in the code.
+Repositories use `NamedParameterJdbcTemplate` directly, so the SQL they run is visible in the code.
 Inserts are the exception: `SimpleJdbcInsert` reads the table metadata and returns the generated key, with `SimplePropertySqlParameterSource` taking the values straight off the domain record.
-`SmartDeckRepository` still spells its parameters out, because its `SmartCondition` enum has to reach the driver as `name()` rather than as an enum.
+`SmartDeckRepository` still spells its parameters out, because its `SmartCondition` enum has to reach the driver as the string `name()` returns.
 Row mapping goes through `DataClassRowMapper`.
 The reflection that `DataClassRowMapper` and `SimplePropertySqlParameterSource` need under a xref:native-image.adoc[native image] comes from a config the build generates from the domain package.
 `FlashcardDatabase` creates the H2 `DataSource` and applies `schema.sql` to it before handing it out.
 Its `file()` serves the running app, and its `inMemory()` gives each test a database of its own.
 
 DI::
-There is no container.
-`FlashcardContext` wires everything by calling constructors directly, playing the role of Spring's `ApplicationContext` by hand.
+There is no container: `FlashcardContext` wires everything by calling constructors directly, the job Spring's `ApplicationContext` does in a Spring application.
 
 Transactions::
 Instead of AOP, services call `Transactions.write()/read()`, a thin wrapper around `TransactionTemplate`.
@@ -33,21 +31,22 @@ Its wire format is in `flashcard.web.Codecs`, as hand-written `JsonWriter`/`Json
 Introspection::
 `/_routes` lists every route, and `/openapi.json` is the same list as an OpenAPI 3.1 document.
 Both are built from `app.routes()`, which exposes the routing table as data.
-The document goes through xref:openapi.adoc[`spider-silk-openapi`], and the app decides what it covers: the `/api` routes, since everything else here answers with HTML.
+The document goes through xref:openapi.adoc[`spider-silk-openapi`], and the app decides what it covers: the `/api` routes, since the rest serve the app's own pages.
 Those are also the only routes registered with a description, which `/_routes` shows in a column of its own and `/openapi.json` carries as each operation's `summary`.
 
 Every response::
 `FlashcardContext.createApp` configures all three of xref:cors-compression-and-security-headers.adoc[the response-wide concerns], as a real application would.
-`securityHeaders(...)` takes the defaults plus a policy this app can run under: `default-src 'self'` covers everything it loads, and `style-src` also allows inline because `stats.jte` sizes its chart bars with a style attribute, which no stylesheet can do.
+`securityHeaders(...)` takes the defaults plus a content security policy whose `default-src 'self'` covers everything the app loads.
+Its `style-src` also allows inline styles, because `stats.jte` sizes each chart bar with a style attribute computed per row, which no stylesheet can do.
 HSTS is deliberately absent, since `main` serves the app over `http://localhost`.
 `gzip()` covers the pages, the stylesheet, the JSON, and the CSV export alike.
-`cors(...)` is scoped to `/openapi.json` alone, and not to `/api/decks`, which creates decks.
-That document is the only resource here meant for a client other than this application, such as a Swagger UI served elsewhere.
+`cors(...)` admits any origin, so it is scoped to `/openapi.json` alone: on `/api/decks` it would let any site create decks.
+That document is the only resource here meant for a client served from elsewhere, such as a Swagger UI.
 
 Forms::
 The new-deck form on the home page shows the xref:forms.adoc[Form Validation] pattern.
 `DeckService` refuses a blank name and one longer than the column holds, and `DeckController.createDeck` answers the home page again under 422 with the message and the name as typed.
-The JSON API and the rename form reach the same rule, and `FlashcardContext` answers it there with 422 in text.
+The JSON API and the rename form go through the same rule, and there `FlashcardContext` answers 422 with the message as plain text.
 
 Logging::
 The application logs through the slf4j API, with Logback as the backend and `src/main/resources/logback.xml` as its configuration.
@@ -79,4 +78,4 @@ gradle test
 ----
 
 Repository and service tests run against the in-memory H2 that `FlashcardDatabase.inMemory()` creates, without mocking.
-The rollback test in `DeckServiceTest` shows the `TransactionTemplate` boundary actually working.
+In `DeckServiceTest`, importing a CSV with a malformed line shows `TransactionTemplate` rolling the whole import back.

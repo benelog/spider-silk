@@ -81,7 +81,8 @@ xref:logging.adoc#logback[로깅]에 콘솔을 INFO로 제한하는 ``logback.xm
 == 모듈
 
 모듈은 네 묶음으로 나뉜다.
-필요한 것은 코어 묶음뿐이며, 확장과 빌드 모듈은 애플리케이션에 필요할 때 하나씩 추가한다.
+꼭 필요한 것은 코어 묶음뿐이다.
+확장과 빌드 모듈은 애플리케이션이 쓸 때 추가한다.
 
 === 코어
 
@@ -100,8 +101,7 @@ xref:logging.adoc#logback[로깅]에 콘솔을 INFO로 제한하는 ``logback.xm
 
 === 확장
 
-확장은 선택 사항이다.
-모듈 이름에 있는 기술을 코어 기본값 대신 쓰거나 함께 쓰고 싶을 때만 추가한다.
+확장은 코어에 기능을 더하거나, 코어의 기본 서버나 템플릿 엔진을 대체한다.
 
 [cols="2,3",options="header"]
 |===
@@ -162,7 +162,7 @@ xref:logging.adoc#logback[로깅]에 콘솔을 INFO로 제한하는 ``logback.xm
 | xref:maven-parent.adoc[Maven], 부모 POM으로 쓴다
 
 | `silk-json-processor`
-| 어느 빌드 도구에서든 javac이 애너테이션 프로세서로 실행한다: ``@JsonBound``가 붙은 타입의 xref:json-codegen.adoc[생성되는 JSON 코덱]이며, 런타임에는 아무것도 더하지 않는다
+| 둘 다: javac이 애너테이션 프로세서로 실행하여 ``@JsonBound``가 붙은 타입의 xref:json-codegen.adoc[JSON 코덱]을 생성하며, 런타임 의존성은 추가하지 않는다
 |===
 
 === 예제
@@ -173,7 +173,7 @@ xref:logging.adoc#logback[로깅]에 콘솔을 INFO로 제한하는 ``logback.xm
 [#names]
 == 좌표, 패키지, 모듈 이름
 
-``{project-group}``이라는 한 문자열이 의도적으로 세 가지 용도로 쓰인다.
+``{project-group}``은 그룹 id이자 패키지 루트이며, 모듈 이름의 뿌리이기도 하다.
 
 [cols="1,3",options="header"]
 |===
@@ -190,5 +190,7 @@ xref:logging.adoc#logback[로깅]에 콘솔을 INFO로 제한하는 ``logback.xm
 |===
 
 xref:gradle-plugin.adoc[Gradle 플러그인]은 같은 id인 ``{project-group}``으로 적용되고, xref:maven-parent.adoc[Maven 부모 POM]은 ``{project-group}:spider-silk-maven-parent``다.
-독립된 라이브러리인 xref:json.adoc#silk-json[silk-json]은 자신의 문자열인 `{silk-json-group}` 아래에서 같은 규칙을 따른다: 아티팩트 ``{silk-json-group}:silk-json``, ``{silk-json-group}:silk-json-processor``, ``{silk-json-group}:silk-json-jsonp``, ``{silk-json-group}:silk-json-jsonb``, 패키지 루트 ``{silk-json-group}``, 그리고 나머지 셋의 ``{silk-json-group}.processor``, ``{silk-json-group}.jsonp``, ``{silk-json-group}.jsonb``다.
+독립된 라이브러리인 xref:json.adoc#silk-json[silk-json]은 ``{silk-json-group}`` 아래에서 같은 규칙을 따른다.
+아티팩트는 ``{silk-json-group}:silk-json``, ``{silk-json-group}:silk-json-processor``, ``{silk-json-group}:silk-json-jsonp``, ``{silk-json-group}:silk-json-jsonb``다.
+``silk-json``의 패키지 루트는 ``{silk-json-group}``이고, 나머지 셋은 ``{silk-json-group}.processor``, ``{silk-json-group}.jsonp``, ``{silk-json-group}.jsonb``다.
 https://github.com/benelog/spider-silk/blob/main/notes/decisions/032-public-surface-before-1-0.md[결정 32]가 그 근거를 제시한다.

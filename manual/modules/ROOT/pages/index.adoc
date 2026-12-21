@@ -11,22 +11,20 @@ Spider Silk is a web framework built on the Jakarta Servlet API.
 
 === Fast startup
 An application's startup time is kept to a minimum.
-Startup is a cost paid again at every main point of development and operation: autoscaled containers, serverless environments, test runs, and development-server restarts.
+That time is spent again every time a container scales out, a serverless function cold-starts, a test run begins, or a development server restarts.
 
 === An intuitive execution flow
 The code the server runs between receiving an HTTP request and delivering the response must be easy to read and follow.
-Code that is easy to follow lowers the cost for an AI coding agent of predicting how it will run.
+An AI coding agent, too, reads less of such code to predict how it will run.
 
 === Harmony with the open-source ecosystem
 Spider Silk uses proven open-source technology instead of reinventing it.
 Where several technologies play the same role, as with web servers, template engines, and JSON libraries, it leaves an extension point open for the user to choose one.
 
 == Design and technology choices
-This section describes the design and the technology the framework chose to realize the three values above.
 
 === A simple, intuitive API
-Spider Silk keeps its core API intuitive and simple, so that the execution flow is easy to follow.
-A handler, the core interface, receives the HTTP request as a method parameter of type `WebRequest` and returns the response as a `WebResponse`.
+`Handler`, the core interface, has a single method, which receives the HTTP request as a `WebRequest` and returns the response as a `WebResponse`.
 
 [source,java]
 .The Handler interface
@@ -37,7 +35,7 @@ public interface Handler {
 }
 ----
 
-A handler is mapped to a URL and an HTTP method as a lambda expression or a method reference.
+A handler is written as a lambda expression or a method reference, and mapped to an HTTP method and a URL path.
 
 [source,java]
 .Registering routes
@@ -76,13 +74,13 @@ app.start(8080);
 
 === No reflection
 The Spider Silk framework's own code uses no reflection.
-There is no annotation scanning and no proxy generation at application startup, so startup is faster.
+It scans no annotations and generates no proxies at application startup, so startup spends no time on either.
 The framework puts no reflective call and no proxy into the call stack, so the execution flow is easier to follow as well.
 The framework's code also needs no reflection config when an application compiles to a GraalVM native image.
 
 === A minimal call stack
-On its main call path, the handler, the framework adds only two stack frames above `HttpServlet.service`.
-The other places the framework calls application code, such as filters, exception handlers, and streamed bodies, stay within four frames.
+When it calls a handler, the framework adds only two stack frames on top of `HttpServlet.service`.
+The other places where the framework calls application code, such as filters, exception handlers, and streamed bodies, stay within four frames.
 The fewer frames a stack trace holds, the easier it is to follow the execution flow and to find the code at fault.
 This is a stack trace taken inside a handler.
 
@@ -97,7 +95,6 @@ java.lang.Throwable: where a handler stands
 ----
 
 === A default stack for fast startup and an intuitive flow
-Spider Silk chose its default stack for fast startup and an intuitive execution flow.
 `spider-silk-core` includes Jetty as its web server and jte as its template engine by default.
 With one dependency, an application starts with a server and a template engine in place.
 
@@ -105,11 +102,11 @@ With one dependency, an application starts with a server and a template engine i
 The default web server is embedded Jetty.
 Of the three servers Spider Silk supports, Jetty, Tomcat, and Undertow, only Jetty provides graceful shutdown, the shutdown hook, and keeping the JVM alive all as its own features.
 With Jetty, therefore, less of this framework's code stands between the application and the server than with Tomcat or Undertow.
-Jetty provides these features on its own:
+Jetty differs from the other two in these points:
 
 * Jetty's own `stopTimeout` handles a graceful stop, `setStopAtShutdown` the shutdown hook, and Jetty's non-daemon threads keep the JVM alive.
-* It runs without a working directory on disk.
-* Sessions can be turned off with `sessions(false)`.
+* It runs without a working directory on disk, which Tomcat needs.
+* Sessions can be turned off with `sessions(false)`, which neither `TomcatServer` nor `UndertowServer` offers.
 
 ==== jte
 The default template engine is https://jte.gg[jte].
@@ -120,8 +117,9 @@ A precompiled template needs no compiler at runtime, so it runs in a xref:native
 In development, `JteTemplates.directory(path)` reads the source directory and shows an edited template without a rebuild (xref:templates.adoc#production[Development and production]).
 
 === An extensible module structure
-Spider Silk provides optional modules so that widely used technologies beyond the default stack can be used as well.
-Every module except those whose names begin with `silk-json` depends on `spider-silk-core`, and core depends on none of them but xref:json.adoc#silk-json[`silk-json`], the JSON library it is built on.
+Spider Silk provides optional modules for widely used technologies outside the default stack.
+Every other module below depends on `spider-silk-core`, except those whose names begin with `silk-json`.
+Core depends on none of them but xref:json.adoc#silk-json[`silk-json`], the JSON library it is built on.
 
 [cols="1,2,4,2",options="header"]
 |===
@@ -180,7 +178,7 @@ Undertow's graceful stop counts requests, so draining works on a virtual-thread 
 | WebSocket
 | xref:websocket.adoc[`spider-silk-jetty-websocket`]
 | Maps WebSocket endpoints beside the application's HTTP routes.
-It is Jetty-only by construction, so it is a module named after Jetty rather than a method of `App`.
+It is built on Jetty's own WebSocket API and runs on Jetty only, so it is a module named after Jetty rather than a method of `App`.
 | core, `jetty-websocket-jetty-server`
 
 | Testing
@@ -207,7 +205,7 @@ The dependencies between the modules are shown in the figure below.
 image::modules.svg[Every module depends on spider-silk-core, and core on silk-json; the example application depends on core and openapi, and on the test harness and the server modules in test scope,link=self]
 
 === Development tool integration
-Spider Silk provides tools for testing, API documentation, observability, builds, and AI coding agents as separate modules and a skill, so that it fits the development tool ecosystem.
+Spider Silk provides tools for testing, API documentation, observability, builds, and AI coding agents as separate modules and a skill.
 
 .Testing
 * The `WebTest` harness of xref:testing.adoc[`spider-silk-test`] starts the application on a free port and hands over a client that keeps cookies.
@@ -260,9 +258,9 @@ The benchmark ran both frameworks on one laptop with the same JVM and the same l
 | Startup as a GraalVM native image | 24 ms | 37 ms
 |===
 
-At the JSON list, where the serializer does most of the work, Spider Silk answers about 1.7 times as many requests as Spring Boot with Jackson, and about twice as many when it reads the list from a request body.
+Against Spring Boot with Jackson, Spider Silk answers about 1.4 times as many requests on the small JSON object, 1.7 times on the list of 100 records, and twice as many when it reads that list from a request body.
 With Thymeleaf on both sides and the same container, the two render a page within 2% of each other, so the margin on the HTML page comes from jte.
-As a GraalVM native image, Spider Silk keeps more of its JVM throughput than Spring Boot does, both as a GraalVM CE image and as an Oracle GraalVM image built with profile-guided optimization (PGO).
+Compiled to a GraalVM native image, Spider Silk keeps more of its JVM throughput than Spring Boot does in every case below, both as a GraalVM CE image and as an Oracle GraalVM image built with profile-guided optimization (PGO).
 Each cell below is a native image's throughput as a share of the same application's on the JVM.
 
 [cols="3,>1,>1,>1,>1",options="header"]
@@ -276,5 +274,5 @@ Each cell below is a native image's throughput as a share of the same applicatio
 | HTML page (jte vs. Thymeleaf) | 71% | 57% | 92% | 89%
 |===
 
-With Thymeleaf on both sides, Spider Silk's images keep less: 40% on GraalVM CE and 79% with PGO, against Spring Boot's 57% and 89%.
+The HTML page row, too, depends on jte: when Spider Silk also renders with Thymeleaf, its images keep less than Spring Boot's, 40% against 57% on GraalVM CE and 79% against 89% with PGO.
 The appendix covers the method, the machine, the native images, and the limits of these numbers.

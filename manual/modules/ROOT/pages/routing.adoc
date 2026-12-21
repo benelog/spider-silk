@@ -2,11 +2,11 @@
 :navtitle: Routing
 
 A route maps an HTTP method and a path pattern to a handler, and registers as one statement.
-`get`, `post`, `put`, `patch`, and `delete` each register one.
+`get`, `post`, `put`, `patch`, and `delete` each register a route for the HTTP method they are named after.
 HEAD and OPTIONS requests are answered automatically, so `head` and `options` are rarely registered.
 The routing table is an explicit list.
 There is no annotation scanning, so only what is registered runs, and xref:route-introspection.adoc[`app.routes()`] hands the list back as data.
-Each of those methods also accepts a xref:route-introspection.adoc#descriptions[description] between the path and the handler, for what the path itself does not say.
+Each of these methods also accepts a xref:route-introspection.adoc#descriptions[description] between the path and the handler, for what the path itself does not say.
 A `null` handler throws `NullPointerException` at registration, as a `null` filter does.
 
 == Path patterns
@@ -28,24 +28,22 @@ The 400 is the app's own, so `statusPage(HttpStatus.BAD_REQUEST, ...)` renders i
 `/a//b` and `/files/../secret` therefore never bind a variable to `""` or a tail to `../secret`.
 
 A final `*` matches the rest of the path, including nothing at all.
-`/admin/*` therefore covers `/admin`, `/admin/users`, and `/admin/users/7`, which is what a filter path usually means: the prefix itself and everything under it.
+`/admin/*` therefore covers `/admin`, `/admin/users`, and `/admin/users/7`: the prefix itself and everything under it.
 `*` is allowed only as the last segment.
 A route can end in `*` as well.
-A bare `*` captures nothing, so a handler that needs the remainder registers a named tail such as `\{path*}` instead.
+A bare `*` captures nothing, so a handler that needs the remainder registers a named tail such as `++{path*}++` instead.
 
-A final `\{name*}` matches exactly what `*` matches, and binds what it matched.
-`/files/\{path*}` therefore covers `/files`, `/files/a.txt`, and `/files/docs/2026/a.txt`, and `req.pathParam("path")` reads `""`, `a.txt`, and `docs/2026/a.txt` in turn.
-The slashes inside the tail are kept, because the tail is a remainder and not a segment.
-An empty tail matches, exactly as it does for `*`, so `/files` and `/files/` reach the route with the variable bound to the empty string.
+A final `++{name*}++` matches exactly what `*` matches, and binds what it matched.
+`++/files/{path*}++` therefore covers `/files`, `/files/a.txt`, and `/files/docs/2026/a.txt`, and `req.pathParam("path")` reads `""`, `a.txt`, and `docs/2026/a.txt` in turn.
 A named tail is allowed only as the last segment.
-`/files/*` and `/files/\{path*}` match the same requests, so registering both under one method throws `IllegalStateException`, as any two routes that match the same requests do.
+`/files/*` and `++/files/{path*}++` match the same requests, so registering both under one method throws `IllegalStateException`, as any two routes that match the same requests do.
 
 Every segment of a pattern is a literal, a `\{name}` variable, a final `++*++`, or a final `++{name*}++` tail.
 Anything else throws `IllegalArgumentException` at registration, and the message names the pattern.
 A `*` inside a segment, as in `++/admin*++` or `++/admin/*.json++`, is refused.
 A brace that does not enclose a whole segment, as in `++/y/{id++` or `++/files/{name}.json++`, is refused as well.
 `++/admin/**++` is refused with a pointer to `++/admin/*++`, which already covers the prefix and everything under it.
-The router would otherwise take each of these as a literal that no request spells, so a filter written that way would register and guard nothing.
+Taken as literals, these patterns would match no real request, so a filter written that way would register and guard nothing.
 Filter paths and `Cors.forPath` are checked the same way.
 
 == Path variables
@@ -61,10 +59,10 @@ Direction direction = req.pathParamEnum("direction", Direction.class);
 
 The value always exists when the handler runs, because a request without the segment would not have matched the route.
 A 400 from a path variable read therefore reports a value of the wrong type, not a missing one.
-A `\{name*}` tail is read the same way, and is the one variable that can come back empty.
+A `++{name*}++` tail is read the same way, and is the one variable that can come back empty.
 
 A variable name appears once per pattern, a named tail included.
-`/tenants/\{id}/items/\{id}` and `/files/\{id}/\{id*}` throw `IllegalArgumentException` at registration.
+`/tenants/\{id}/items/\{id}` and `++/files/{id}/{id*}++` throw `IllegalArgumentException` at registration.
 The message names the pattern and the repeated variable.
 A second binding would overwrite the first, so the handler would read the wrong identifier.
 A group's prefix is part of the pattern, so a route `/items/\{id}` under the prefix `/tenants/\{id}` throws as well.
@@ -72,7 +70,7 @@ Filter paths and `Cors.forPath` are checked the same way.
 
 A variable needs a name.
 `{}` and `{*}` throw `IllegalArgumentException` at registration, because they would otherwise match one segment under the name `""` or `*`.
-A pattern that should match the rest of the path ends in `*` or in a named tail such as `\{path*}`.
+A pattern that should match the rest of the path ends in `*` or in a named tail such as `++{path*}++`.
 
 == Groups
 
@@ -111,9 +109,8 @@ Registering a route that the routes before it already answer in full throws `Ill
 Registered the other way round, `++/study/{mode}++` answers every request `/study/today` matches, so `/study/today` would never run.
 The message names both routes, and registering the narrower route first resolves it.
 The check covers the same path registered twice, the same shape with a variable renamed, and an earlier pattern that matches more.
-`++/items/{id}++` before `/items/new`, `++/admin/*++` before `/admin/users`, and `/files/\{path*}` before `/files/a.txt` each throw.
-Two earlier routes can also cover one between them: `/files` and `++/files/{name}/*++` together match every request `/files/\{path*}` matches.
-Such a route could never run, and the exception reports it at registration instead of leaving a dead entry in the table.
+`++/items/{id}++` before `/items/new`, `++/admin/*++` before `/admin/users`, and `++/files/{path*}++` before `/files/a.txt` each throw.
+Two earlier routes can also cover one between them: `/files` and `++/files/{name}/*++` together match every request `++/files/{path*}++` matches.
 Routes of different methods never cover each other.
 
 [#registration-closes]
@@ -134,7 +131,7 @@ xref:filters-and-errors.adoc[Filters and Errors] covers how a status page fills 
 
 == HEAD and OPTIONS
 
-HEAD and OPTIONS requests are both answered without registering anything.
+HEAD and OPTIONS requests are both answered without a route registered for them.
 A `HEAD` runs the `GET` route and drops the body.
 The headers are kept, including a `Content-Length` counted from what the `GET` would have sent.
 An `OPTIONS` answers with the `Allow` header the path's routes imply, and answers 404 when the path has no routes:

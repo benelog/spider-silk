@@ -9,22 +9,20 @@ ch07-jdbc-plus는 Spring JDBC, Spring Boot, Spring JDBC Plus 위에 이 앱을 �
 라우팅 테이블 전체가 ``FlashcardContext.registerRoutes``에 있고, 핸들러는 `Action` 클래스, public 메서드 참조, 또는 람다로 등록한다.
 
 DB::
-리포지토리는 ``NamedParameterJdbcTemplate``을 직접 사용한다.
-실행되는 SQL이 코드에 그대로 보인다.
+리포지토리는 ``NamedParameterJdbcTemplate``을 직접 사용하므로, 실행되는 SQL이 코드에 그대로 보인다.
 insert는 예외다: ``SimpleJdbcInsert``가 테이블 메타데이터를 읽고 생성된 키를 반환하며, ``SimplePropertySqlParameterSource``가 도메인 레코드에서 값을 바로 가져온다.
-``SmartDeckRepository``는 여전히 파라미터를 하나하나 적는데, 이 리포지토리의 `SmartCondition` enum이 enum이 아니라 ``name()``으로 드라이버에 도달해야 하기 때문이다.
+``SmartDeckRepository``는 파라미터를 하나하나 적는데, `SmartCondition` enum을 ``name()``이 반환하는 문자열로 드라이버에 넘겨야 하기 때문이다.
 행 매핑은 ``DataClassRowMapper``를 거친다.
 ``DataClassRowMapper``와 ``SimplePropertySqlParameterSource``가 xref:native-image.adoc[네이티브 이미지]에서 필요로 하는 리플렉션 설정은 빌드가 도메인 패키지에서 생성한다.
 ``FlashcardDatabase``는 H2 ``DataSource``를 만들고, 내주기 전에 ``schema.sql``을 적용한다.
 ``file()``은 실행되는 앱에 쓰이고, ``inMemory()``는 테스트마다 따로 쓸 데이터베이스를 준다.
 
 DI::
-컨테이너는 없다.
-``FlashcardContext``가 생성자를 직접 호출하여 모든 것을 연결하며, Spring의 `ApplicationContext` 역할을 손으로 대신한다.
+컨테이너는 없다: Spring 애플리케이션에서 ``ApplicationContext``가 하는 일을 ``FlashcardContext``가 생성자를 직접 호출하여 대신한다.
 
 트랜잭션::
 AOP 대신 서비스가 ``TransactionTemplate``을 얇게 감싼 ``Transactions.write()/read()``를 호출한다.
-감싼 블록이 정확히 트랜잭션 범위다.
+람다로 감싼 블록이 곧 트랜잭션 범위다.
 
 JSON API::
 ch07-jdbc-plus의 기능에 더해, 프레임워크의 REST 지원을 보여 주기 위해 JSON API(`/api/decks`, `/api/decks/\{id}/cards`)가 같은 서비스 계층 위에 얹혀 있다.
@@ -33,21 +31,22 @@ ch07-jdbc-plus의 기능에 더해, 프레임워크의 REST 지원을 보여 주
 인트로스펙션::
 ``/_routes``는 모든 라우트를 나열하고, ``/openapi.json``은 같은 목록을 OpenAPI 3.1 문서로 낸다.
 둘 다 라우팅 테이블을 데이터로 노출하는 ``app.routes()``로 만든다.
-문서는 xref:openapi.adoc[`spider-silk-openapi`]를 거치고, 무엇을 다룰지는 앱이 정한다: 여기서는 `/api` 라우트인데, 나머지는 모두 HTML로 응답하기 때문이다.
+문서는 xref:openapi.adoc[`spider-silk-openapi`]로 만들고, 무엇을 담을지는 앱이 정한다: 나머지 라우트는 앱 자신의 페이지를 위한 것이므로 `/api` 라우트만 담는다.
 그 라우트들은 설명을 붙여 등록한 유일한 라우트이기도 하며, ``/_routes``는 설명을 별도 열에 보여 주고 ``/openapi.json``은 각 오퍼레이션의 ``summary``에 담는다.
 
 모든 응답::
 ``FlashcardContext.createApp``은 실제 애플리케이션처럼 xref:cors-compression-and-security-headers.adoc[응답 전반의 관심사] 세 가지를 모두 설정한다.
-``securityHeaders(...)``는 기본값에 이 앱이 동작할 수 있는 정책을 더해 받는다: ``default-src 'self'``가 앱이 로드하는 모든 것을 포괄하고, ``style-src``는 인라인도 허용하는데 ``stats.jte``가 차트 막대의 크기를 style 속성으로 정하기 때문이며, 이는 스타일시트로는 할 수 없는 일이다.
+``securityHeaders(...)``에는 기본값에 콘텐츠 보안 정책을 더해 넘기며, 이 정책의 ``default-src 'self'``가 앱이 로드하는 모든 것을 포괄한다.
+``style-src``는 인라인 스타일도 허용하는데, ``stats.jte``가 차트 막대의 크기를 행마다 계산해 style 속성으로 지정하며 이는 스타일시트로 할 수 없기 때문이다.
 HSTS는 의도적으로 뺐는데, ``main``이 앱을 ``http://localhost``로 제공하기 때문이다.
-``gzip()``은 페이지, 스타일시트, JSON, CSV 익스포트를 똑같이 포괄한다.
-``cors(...)``는 ``/openapi.json``에만 한정되고, 덱을 생성하는 ``/api/decks``에는 적용되지 않는다.
-그 문서는 다른 곳에서 제공되는 Swagger UI처럼 이 애플리케이션이 아닌 클라이언트가 읽도록 만든 유일한 리소스다.
+``gzip()``은 페이지, 스타일시트, JSON, CSV 익스포트에 모두 적용된다.
+``cors(...)``는 모든 출처를 허용하므로 ``/openapi.json``에만 적용한다: ``/api/decks``에도 적용하면 어떤 사이트에서든 덱을 생성할 수 있게 된다.
+이 앱에서 다른 곳에서 제공되는 클라이언트가 읽도록 만든 리소스는 이 문서뿐이며, Swagger UI가 그런 클라이언트의 예다.
 
 폼::
 홈 페이지의 새 덱 폼이 xref:forms.adoc[폼 검증]의 패턴을 보여 준다.
-``DeckService``는 빈 이름과 컬럼이 담을 수 있는 것보다 긴 이름을 거부하고, ``DeckController.createDeck``은 메시지와 입력된 그대로의 이름을 담은 홈 페이지를 422로 다시 응답한다.
-JSON API와 이름 변경 폼도 같은 규칙에 닿으며, 그곳에서는 ``FlashcardContext``가 텍스트로 422를 응답한다.
+``DeckService``는 빈 이름과 컬럼 길이를 넘는 이름을 거부하고, ``DeckController.createDeck``은 메시지와 입력한 이름을 그대로 담은 홈 페이지를 422로 다시 응답한다.
+JSON API와 이름 변경 폼에도 같은 규칙이 적용되며, 이때는 ``FlashcardContext``가 메시지를 일반 텍스트로 담아 422로 응답한다.
 
 로깅::
 애플리케이션은 slf4j API로 로깅하며, 백엔드는 Logback이고 설정은 ``src/main/resources/logback.xml``이다.
@@ -79,4 +78,4 @@ gradle test
 ----
 
 리포지토리와 서비스 테스트는 목 없이 ``FlashcardDatabase.inMemory()``가 만드는 인메모리 H2에 대해 실행된다.
-``DeckServiceTest``의 롤백 테스트는 `TransactionTemplate` 경계가 실제로 동작하는 것을 보여 준다.
+``DeckServiceTest``는 형식이 잘못된 줄이 있는 CSV를 임포트하여, ``TransactionTemplate``이 임포트 전체를 롤백하는 것을 보여 준다.

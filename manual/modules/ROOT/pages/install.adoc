@@ -81,7 +81,8 @@ See xref:deployment.adoc[Deployment] to deploy on an external servlet container 
 == Modules
 
 The modules fall into four groups.
-Only the core group is needed, and an extension or a build module is added one at a time when the application wants it.
+Only the core group is needed.
+Add an extension or a build module when the application uses it.
 
 === Core
 
@@ -100,8 +101,7 @@ Every application uses these two.
 
 === Extensions
 
-An extension is optional.
-Add one only when you want what it names instead of, or beside, the core default.
+An extension adds a feature to core, or replaces core's default server or template engine.
 
 [cols="2,3",options="header"]
 |===
@@ -162,7 +162,7 @@ The build modules carry two things: the optional packaging conventions (precompi
 | xref:maven-parent.adoc[Maven], used as the parent POM
 
 | `silk-json-processor`
-| javac on either build tool, as an annotation processor: xref:json-codegen.adoc[Generated JSON Codecs] for the types annotated `@JsonBound`, with nothing added at run time
+| Either one: javac runs it as an annotation processor, which writes the xref:json-codegen.adoc[JSON codecs] of the types annotated `@JsonBound` and adds no dependency at run time
 |===
 
 === Example
@@ -173,7 +173,7 @@ It is not published.
 [#names]
 == Coordinates, packages, and module names
 
-`{project-group}` is one string, used three ways on purpose.
+`{project-group}` is the group id, the package root, and the root of the module names.
 
 [cols="1,3",options="header"]
 |===
@@ -190,5 +190,7 @@ It is not published.
 |===
 
 The xref:gradle-plugin.adoc[Gradle plugin] is applied by that same id, `{project-group}`, and the xref:maven-parent.adoc[Maven parent] is `{project-group}:spider-silk-maven-parent`.
-xref:json.adoc#silk-json[silk-json], a library of its own, follows the same rule under a string of its own, `{silk-json-group}`: the artifacts `{silk-json-group}:silk-json`, `{silk-json-group}:silk-json-processor`, `{silk-json-group}:silk-json-jsonp`, and `{silk-json-group}:silk-json-jsonb`, the package root `{silk-json-group}`, and `{silk-json-group}.processor`, `{silk-json-group}.jsonp`, and `{silk-json-group}.jsonb` for the other three.
+xref:json.adoc#silk-json[silk-json], a library of its own, follows the same rule under `{silk-json-group}`.
+Its artifacts are `{silk-json-group}:silk-json`, `{silk-json-group}:silk-json-processor`, `{silk-json-group}:silk-json-jsonp`, and `{silk-json-group}:silk-json-jsonb`.
+The package root of `silk-json` is `{silk-json-group}`, and those of the other three are `{silk-json-group}.processor`, `{silk-json-group}.jsonp`, and `{silk-json-group}.jsonb`.
 https://github.com/benelog/spider-silk/blob/main/notes/decisions/032-public-surface-before-1-0.md[Decision 32] gives the reasoning.
