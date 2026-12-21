@@ -168,9 +168,9 @@ public final class UndertowServer implements WebServer {
      *    .start(8080);
      * }</pre>
      *
-     * <p>Unlike on Tomcat, this does not disturb the drain:
-     * {@link #stopTimeout(Duration)} is Undertow's own request counter, not a
-     * thread pool being shut down, so it still works whatever runs the handlers.
+     * <p>The drain works on any executor, as on Tomcat: {@link #stopTimeout(Duration)}
+     * waits on Undertow's own count of requests, not on a thread pool being shut
+     * down.
      */
     public UndertowServer executor(Executor executor) {
         this.executor = Objects.requireNonNull(executor, "executor");

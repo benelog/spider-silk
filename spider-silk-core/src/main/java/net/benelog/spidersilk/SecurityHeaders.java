@@ -105,10 +105,10 @@ public final class SecurityHeaders {
      * has to be told to trust {@code X-Forwarded-Proto}, or the header never
      * goes out at all.
      *
-     * <p>It is also the one header here that cannot be taken back: a browser
-     * that has been told a year holds that for a year, whatever the server says
-     * next. Say a short duration first, and lengthen it once nothing on the site
-     * needs HTTP.
+     * <p>Dropping this call does not undo it: a browser that has been told a year
+     * holds that for a year, unless it visits again over HTTPS and is sent
+     * {@code max-age=0}, which {@link Duration#ZERO} here sends. Say a short
+     * duration first, and lengthen it once nothing on the site needs HTTP.
      */
     public SecurityHeaders hsts(Duration maxAge) {
         return hsts(maxAge, true);

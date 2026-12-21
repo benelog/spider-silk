@@ -188,8 +188,8 @@ public final class TestRequest {
      * a test says otherwise.
      *
      * <p>The host is stated as a header instead: {@code header("Host",
-     * "shop.example.com")} is what {@code host()} and {@code scheme()} read,
-     * the way a real request supplies them.
+     * "shop.example.com")} is what {@code host()} reads, the way a real request
+     * supplies it. {@code scheme()} follows {@link #secure()}.
      */
     public TestRequest remoteAddress(String remoteAddress) {
         this.remoteAddress = remoteAddress;

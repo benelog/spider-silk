@@ -1027,8 +1027,8 @@ class UndertowServerTest {
     }
 
     /**
-     * The virtual-thread recipe. Unlike on Tomcat, this does not disable the
-     * drain — Undertow counts requests rather than shutting a pool down.
+     * The virtual-thread recipe. The drain still works, as on Tomcat, because
+     * Undertow counts requests rather than shutting a pool down.
      */
     @Test
     void handlersCanRunOnVirtualThreads() throws Exception {
