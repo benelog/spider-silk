@@ -1,19 +1,19 @@
 = Route Introspection
 :navtitle: Route Introspection
 
-`app.routes()` hands the routing table back as data: an immutable snapshot of `record Route(String method, String path, String description)`, in registration order, which is also the order the router breaks ties in.
-Routes are an explicit list, so no annotation scanning, no plugin, and no reflection is involved:
+`app.routes()` hands the routing table back as data: an immutable snapshot of `record Route(String method, String path, String description)`, in registration order, which also decides between overlapping patterns.
+Routes are an explicit list, so reading them takes no annotation scanning, no plugin, and no reflection:
 
 [source,java]
 ----
 app.get("/_routes", req -> WebResponse.template("routes", Model.of("routes", app.routes())));
 ----
 
-Because order breaks ties, a route whose every request the routes before it already match could never run: the same path, the same shape with a variable renamed, or a narrower pattern such as `/items/new` after `++/items/{id}++`.
-Registering one therefore throws `IllegalStateException` on the spot instead of leaving a dead entry in the table.
+Because the earlier route wins, a route whose every request the routes before it already match could never run: the same path, the same shape with a variable renamed, or a narrower pattern such as `/items/new` after `++/items/{id}++`.
+Registering one throws `IllegalStateException`, so the list holds no dead entry.
 
 Group prefixes are already resolved, so a path reads as `/api/decks/\{deckId}/cards`.
-That form is OpenAPI's path-template syntax verbatim, so an export needs no translation:
+That form is OpenAPI's path-template syntax, so an export uses the path as it is:
 
 [source,java]
 ----
@@ -22,21 +22,21 @@ for (Route route : app.routes()) {
 }
 ----
 
-A wildcard route is reported as it was written.
-`/files/\{path*}` is one variable in the path template, and `++/files/*++` is a pattern with none, which is the difference xref:openapi.adoc[the OpenAPI export] acts on: it renders the first and refuses the second.
+A wildcard route is reported as it was written, and xref:openapi.adoc[the OpenAPI export] treats its two forms differently.
+It writes `++/files/{path*}++` out as a path with one variable, and refuses `++/files/*++`, which has no variable to name.
 
-The handler is left out.
-It is a lambda, and the only name it has is what reflection would dig out of its synthetic class.
-Anything built on top of the list stays out of core too, because the list is plain data: the example app renders a `/_routes` overview page from it, and xref:openapi.adoc[`spider-silk-openapi`] turns the same list into an OpenAPI 3.1 document.
+The list does not include the handler.
+A handler is usually a lambda, and only reflection could read a name from its synthetic class.
+Features built on the list stay out of core, since the plain data is enough to build them: the example app renders a `/_routes` overview page from it, and xref:openapi.adoc[`spider-silk-openapi`] turns the same list into an OpenAPI 3.1 document.
 
-The automatic HEAD and OPTIONS answers are not listed.
-`routes()` reports only what was registered, and the automatic answers add no route of their own: a `HEAD` runs the registered `GET` route, and an `OPTIONS` answers with the `Allow` header the registered routes imply.
+The automatic HEAD and OPTIONS answers are not listed, because `routes()` reports only what was registered.
+Those answers come from the registered routes: a `HEAD` runs the `GET` route, and an `OPTIONS` answers with the `Allow` header the routes imply.
 
 [#matched-route]
 == The matched route
 
-`req.route()` reports, on the request, the entry of that same list that answered it.
-Its path is the pattern with group prefixes resolved, so a tracing span, a metric, or a log line groups requests by `/api/decks/\{deckId}` rather than by every id:
+`req.route()` returns the entry of that same list that answered the request.
+Its path is the pattern with group prefixes resolved, so a tracing span, a metric, or a log line can group requests by `/api/decks/\{deckId}` rather than by every id:
 
 [source,java]
 ----
@@ -46,19 +46,19 @@ app.beforeRoute(req -> {
 });
 ----
 
-`req.route()` is null before routing and where no route matched: in a `beforeRequest` filter, and for a static file, a 404, a 405, and the automatic OPTIONS answer.
+`req.route()` is null in a `beforeRequest` filter, which runs before routing, and where no route matched: a static file, a 404, a 405, and the automatic OPTIONS answer.
 From `beforeRoute` on, it stays set through the handler, the after-filters, the exception handlers and status pages, the response filters, and the request logger.
 A HEAD answered by a GET route reports that GET route.
-The route reported is the one the router chose, so it follows the registration order that breaks ties rather than a preference of its own.
+Where patterns overlap, it is the route the router chose, which is the one registered first.
 
-Under the OpenTelemetry Java agent, a Spider Silk application is one servlet mapped at `++/*++`, so every request is the one span `++GET /*++` unless something reports the route.
+To the OpenTelemetry Java agent, a Spider Silk application is one servlet mapped at `++/*++`, so every span is named `++GET /*++` unless something reports the route.
 xref:opentelemetry.adoc[`spider-silk-opentelemetry-agent`] reports this route to the agent, so the span is named `GET /api/decks/\{deckId}` with no code in the application.
 
 [#descriptions]
 == Descriptions
 
-A description states what a route is _for_, which is the one thing a method and a path do not say, and which nothing but the registration knows.
-Every registration method takes it as an optional second argument, on `App` and on a group alike:
+A description states what a route is _for_, which its method and path do not say.
+Every registration method, on `App` and on a group alike, takes it as an optional second argument:
 
 [source,java]
 ----
@@ -70,13 +70,13 @@ app.path("/api/decks", decks -> {
 });
 ----
 
-The description sits between the path and the handler so the handler stays last, where a lambda reads best.
-A route registered without one reports `""` rather than null, so a reader can print `route.description()` without a null check.
-A path pattern never holds whitespace, so a description passed where the path goes fails at registration with an `IllegalArgumentException` instead of registering a route nothing reaches.
+The description sits between the path and the handler so that the handler stays last, where a lambda reads best.
+A route registered without one reports `""` rather than null, so `route.description()` can be printed without a null check.
+A path pattern never holds whitespace, so a description passed by mistake in place of the path throws `IllegalArgumentException` at registration instead of registering a route nothing reaches.
 
-A description is documentation written at the registration site, and does the documenting an annotation does, without the reflection.
-Keeping it there is deliberate, because documentation kept anywhere else is a second place to keep in step with the registration.
-It is only a string argument: the framework never reads it, and a route is registered, matched, and reported the same way with or without one.
+A description documents the route at the registration site, as an annotation would, without the reflection an annotation needs.
+Documentation kept anywhere else would have to be kept in step with the registration.
+The framework itself does nothing with the string: a route is registered and matched the same way with or without one.
 
 xref:openapi.adoc[`spider-silk-openapi`] writes a non-empty description as the operation's `summary`, and omits the field for a route that has none.
 
@@ -84,7 +84,7 @@ xref:openapi.adoc[`spider-silk-openapi`] writes a non-empty description as the o
 == Hooks
 
 `routes()` lists what answers a path.
-`app.hooks()` lists what else runs around it: the `beforeRequest`, `beforeRoute`, and `afterRoute` filters, the `statusPage(status, ...)` handlers, and the `responseFilter(...)` filters, read off the same registrations, as an immutable snapshot of a sealed `Hook`:
+`app.hooks()` lists what else runs for a request: the `beforeRequest`, `beforeRoute`, and `afterRoute` filters, the `statusPage(status, ...)` handlers, and the `responseFilter(...)` filters, as an immutable snapshot of a sealed `Hook`:
 
 [source,java]
 ----
@@ -99,18 +99,19 @@ for (Hook hook : app.hooks()) {
 }
 ----
 
-There are five records rather than one with a kind field, because a filter is scoped to a path, a status page to a status, and a response filter to every response, and a component that is null half the time would not represent that accurately.
-`Hook.EveryResponse` has no components, since it runs on every response, and registering two gives two entries.
+There are five records rather than one with a kind field, because the scope differs: a filter applies to a path, a status page to a status, and a response filter to every response.
+A single record would need components that are null for the kinds they do not apply to.
+`Hook.EveryResponse` has no components, since it has no narrower scope to state, and registering two gives two entries.
 
-The list is grouped by when it runs: the request filters, then the before-route filters, then the after-route filters, then the status pages, then the response filters.
+The list is grouped by kind: the request filters, then the before-route filters, the after-route filters, the status pages, and the response filters.
 Within each group, entries follow registration order, which is also the order they run in.
 
-A filter's coverage is a pattern and not a path, and it is reported as one.
-`++/admin/*++` stays `++/admin/*++`, and covers `/admin` along with everything under it.
+A filter covers a pattern rather than a single path, and the list reports that pattern.
+`++/admin/*++` is reported as `++/admin/*++`, and covers `/admin` along with everything under it.
 `beforeRoute(filter)` reports the `++/*++` it registers, and a group's `decks.beforeRoute(filter)` reports the resolved `++/api/decks/*++`.
-Matching a request against those patterns is the dispatcher's job, not this list's: what is exposed here is plain strings, the same as for routes.
-An audit of which paths a filter leaves open is something to build on the list, the way xref:openapi.adoc[the OpenAPI export] is built on `routes()`.
+The patterns are plain strings, as in `routes()`, and the list does not match a request against them.
+An audit that finds the paths no filter covers can be built on this list, as xref:openapi.adoc[the OpenAPI export] is built on `routes()`.
 
 The `exception(Type, handler)` handlers are not listed.
-An exception handler is scoped to a type, so neither a path nor a status describes where it applies.
-CORS, compression, and the security headers are not listed either: those are xref:cors-compression-and-security-headers.adoc[named on `App`] rather than registered as filters, with a fixed order after response filters.
+An exception handler applies to an exception type, which neither a path nor a status describes.
+CORS, compression, and the security headers are not listed either: an application sets them through xref:cors-compression-and-security-headers.adoc[their own methods on `App`] rather than registering them as filters, and they run in a fixed order after the response filters.

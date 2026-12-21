@@ -2,18 +2,18 @@
 :navtitle: OpenTelemetry
 
 `spider-silk-opentelemetry-agent` is an extension of the https://opentelemetry.io/docs/zero-code/java/agent/[OpenTelemetry Java agent] that names each server span after the route that answered the request.
-A span reads `GET /api/decks/\{deckId}` instead of `++GET /*++`, and its `http.route` attribute carries the same path template.
+A span is named `GET /api/decks/\{deckId}` instead of `++GET /*++`, and its `http.route` attribute carries the same path template.
 
 == Why the agent needs it
 
 A Spider Silk application is one servlet mapped at `++/*++`, and Spider Silk's router runs inside that servlet.
-The agent's servlet instrumentation reports that mapping as the `http.route` of every request, so every request becomes the one span `++GET /*++`.
-The agent instruments the router of Spring Web MVC and reports a handler's pattern instead, but it has no instrumentation for Spider Silk's router.
-This module is that instrumentation.
+The agent's servlet instrumentation reports that mapping as the `http.route` of every request, so every span is named `++GET /*++`, or the same with another method.
+For Spring Web MVC, the agent instruments the framework's router and reports the handler's pattern, but it has no such instrumentation for Spider Silk.
+This module supplies it.
 
 == Installation
 
-The jar is handed to the agent, not put on the application's class path:
+Pass the jar to the agent rather than putting it on the application's class path:
 
 [source,bash,subs="attributes+"]
 ----
@@ -23,7 +23,7 @@ java -javaagent:opentelemetry-javaagent.jar \
 ----
 
 The jar is published to Maven Central as `{project-group}:spider-silk-opentelemetry-agent:{project-version}`.
-It ships none of the classes it refers to: the agent supplies the OpenTelemetry ones, and the application supplies Spider Silk's.
+It contains none of the classes it refers to: the agent supplies the OpenTelemetry ones, and the application supplies Spider Silk's.
 The application's code does not change.
 
 == What it reports
@@ -43,13 +43,13 @@ A HEAD answered by a GET route reports that GET route.
 
 The module is compiled and tested against agent {otel-agent-version}.
 The agent publishes its extension API as alpha, so a release of the agent can change it.
-A different agent release is not checked by this build.
+This build tests no other agent release.
 
 == How it works
 
-The module advises one method of core, `WebRequest.withRoute`, which the router calls on the request thread when it has matched a route.
-The agent weaves that advice into `WebRequest` as the class loads, which is the agent's mechanism rather than the framework's.
-Core carries no OpenTelemetry dependency and no instrumentation of its own, and an application started without the agent runs none of this.
+The module applies advice to one method of core, `WebRequest.withRoute`, which `AppServlet` calls on the request thread once the router has matched a route.
+The agent weaves that advice into `WebRequest` as the class loads.
+Core has no OpenTelemetry dependency and no instrumentation of its own, and an application started without the agent runs none of this.
 
-The method is internal to core rather than part of its API.
+The method is internal to core rather than part of its API, so a change to core can rename it.
 The module lives in this repository so that the method and the advice change in one build: the module's test runs an application under the real agent, and fails when the method's name or parameters change.

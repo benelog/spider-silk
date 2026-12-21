@@ -1,7 +1,7 @@
 = The Maven Parent
 :navtitle: The Maven Parent
 
-The xref:gradle-plugin.adoc[Gradle plugin]'s counterpart is a parent POM, `spider-silk-maven-parent`, whose `pluginManagement` and profiles carry the same packaging.
+The xref:gradle-plugin.adoc[Gradle plugin]'s counterpart is a parent POM, `spider-silk-maven-parent`, whose `pluginManagement` and profiles carry the same packaging conventions.
 Maven shares build conventions by inheritance rather than by plugin: a Maven plugin runs goals, and cannot declare other plugins' configuration the way a Gradle plugin can.
 
 [source,xml,subs="attributes+"]
@@ -13,13 +13,13 @@ Maven shares build conventions by inheritance rather than by plugin: a Maven plu
 </parent>
 ----
 
-The parent is published to Maven Central, which Maven searches by default, so the `<parent>` block needs no repository or `settings.xml` entry beside it.
+The parent is published to Maven Central, which Maven searches by default, so it needs no repository or `settings.xml` entry.
 
 == Opting in by declaring
 
-Every plugin configuration sits in the parent's `pluginManagement`, so a plugin stays inert until the child declares it.
-The declaration is the opt-in, the way `spiderSilk { jte() }` is on the Gradle side.
-A child that containerizes and precompiles jte declares both, and configures only what is the application's own:
+Every plugin configuration sits in the parent's `pluginManagement`, so a plugin does nothing until the child declares it.
+Declaring a plugin opts in to it, as calling `spiderSilk { jte() }` does on the Gradle side.
+A child that containerizes, precompiles jte, and builds a native binary declares the three plugins, and configures only what is the application's own:
 
 [source,xml]
 ----
@@ -59,23 +59,23 @@ A child that containerizes and precompiles jte declares both, and configures onl
 
 The main class is declared once, in the jar manifest, where a runnable jar needs it anyway.
 Jib infers its entrypoint from there, and `native-maven-plugin` reads the same entry for the binary.
-Configuring it on Jib and `native-maven-plugin` separately would also work, until the two copies drift apart.
+Configuring it on Jib and `native-maven-plugin` separately also works, but the copies then have to be kept in step by hand.
 
 The declared plugins inherit the conventions the Gradle plugin sets:
 
 * Jib builds on `eclipse-temurin:25-jre` and exposes port 8080.
   `mvn package jib:buildTar` writes `target/jib-image.tar` with no Docker daemon involved, layered as xref:deployment.adoc[Deployment] describes.
-* `maven.compiler.release` is set to 25, which doubles as where Jib reads the Java version it checks against the base image.
+* `maven.compiler.release` is set to 25, and Jib reads the same property as the Java version it checks against the base image.
   The `targetCompatibility` mismatch that the Gradle plugin works around therefore does not arise in Maven.
-* jte precompiles every template under `src/main/resources/jte` at build time, native-image resources included, exactly as xref:templates.adoc#production[Templates] describes.
-* The native binary builds mostly static (`--static-nolibc`, so the `distroless/base` container has to supply nothing but glibc), and the reachability metadata repository enabled.
-  It is named `${spider-silk.native.image-name}`, which defaults to the artifactId.
+* jte precompiles every template under `src/main/resources/jte` at build time, as xref:templates.adoc#production[Templates] describes, and writes the native-image resources for the generated classes.
+* The native binary links everything but glibc statically (`--static-nolibc`), so the `distroless/base` container has to supply nothing else, and GraalVM's reachability metadata repository is enabled.
+  The binary is named `${spider-silk.native.image-name}`, which defaults to the artifactId.
 
 [#json]
 == Generated JSON codecs
 
-The parent puts `silk-json-processor` on the compiler's processor path for every child, the counterpart of `spiderSilk { json() }`.
-The compiler plugin runs in every build, so this needs no declaration, and it costs nothing in a child with no type annotated `@JsonBound`.
+The parent puts `silk-json-processor` on the compiler's processor path for every child, which is what `spiderSilk { json() }` does on the Gradle side.
+The compiler plugin runs in every build, so the child declares nothing for this, and the processor generates nothing where no type is annotated `@JsonBound`.
 A child that uses the `jakarta.json.bind` annotations adds the API itself, in the `provided` scope, since the annotations are read at compile time only:
 
 [source,xml,subs="attributes+"]
@@ -94,17 +94,20 @@ xref:json-codegen.adoc[Generated JSON Codecs] describes what the processor gener
 
 `mvn -Pnative package jib:buildTar` puts the GraalVM binary in the image instead of the jar.
 The profile binds `native:compile-no-fork` to `package`, swaps Jib's base for `distroless/base`, and attaches Jib's native-image extension pointed at the same binary name.
-xref:native-image.adoc#container[The native image chapter] walks through that switch.
+xref:native-image.adoc#container[The native image chapter] covers that switch in detail.
 
-The `${spider-silk.image.tag}` placeholder in the child's image name above keeps the two images apart: the parent defaults it to `latest`, the profile sets it to `native`, and a child that hard-codes a tag instead opts out of the distinction.
+The `${spider-silk.image.tag}` placeholder in the child's image name above keeps the two images apart: the parent defaults it to `latest`, and the profile sets it to `native`.
+A child that hard-codes a tag gives both images the same name.
 
 == Dockerfile warm-up
 
 Where a platform demands xref:deployment.adoc#dockerfile[a Dockerfile], `mvn dependency:go-offline` takes the place of the Gradle plugin's `resolveDependencies`.
-It downloads the dependencies and plugins for the warm-up layer, and runs after copying the pom alone, the way the Gradle Dockerfile copies the build scripts.
+It downloads the dependencies and plugins for the warm-up layer.
+Run it after copying the pom alone, as the Gradle Dockerfile runs its download after copying the build scripts alone.
 
 == What the parent pins
 
-The parent's version fixes the versions of what it manages: jte {jte-version}, Jib {jib-maven-version} (the Maven plugin lags the Gradle plugin's {jib-version} upstream), the GraalVM build tools {graalvm-buildtools-version}, and its own version of `silk-json-processor`.
+The parent's version fixes the versions of what it manages: jte {jte-version}, Jib {jib-maven-version} (Jib's Maven plugin trails its Gradle plugin, which is at {jib-version}), the GraalVM build tools {graalvm-buildtools-version}, and its own version of `silk-json-processor`.
 An upgrade of any of them arrives as a parent release.
-As on the Gradle side, nothing here is beyond plain Maven: every convention is readable in the parent POM itself, and a build that would rather maintain a block itself copies it out and drops the inheritance.
+As on the Gradle side, every convention is plain Maven configuration, readable in the parent POM.
+A build that prefers to maintain a block itself copies it out and drops the inheritance.

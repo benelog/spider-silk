@@ -9,32 +9,32 @@ app.requestLogger((req, completion) -> logger.info("{} {} -> {} ({}ms)",
         req.method(), req.path(), completion.statusCode(), completion.took().toMillis()));
 ----
 
-Core carries no logging framework, so which logger, at which level, and in which format is the application's call.
+Core carries no logging framework, so the application chooses the logger, the level, and the format.
 xref:logging.adoc[Logging] covers the backend behind that logger.
-The lambda receives a `RequestCompletion` after response writing finishes.
+The lambda runs after the response has been written, and receives a `RequestCompletion`.
 `statusCode()` is the final status reported by the servlet response, including a status changed by a raw writer or by recovery from a write failure.
 `took()` is a `Duration` covering dispatch, rendering, decoration, and writing.
 Decoration is the step that applies xref:cors-compression-and-security-headers.adoc[CORS, the security headers, and compression] to the answer, after the response filters have run.
-`response()` is the response definition after decoration, or the last definition available if decoration failed.
+`response()` is the response definition after decoration, or the one before it if decoration failed.
 Its status and headers may differ from what a raw writer sent.
 
 `writeFailure()` is the exception from decoration or writing, or null when neither failed.
 `writeFailed()` reports whether that exception is present.
-A failure before the response is committed always answers 500, with the CORS and security headers any other answer carries.
+When decoration or writing fails before the response is committed, the client gets a 500 with the CORS and security headers any other answer carries.
 If applying those headers fails as well, the 500 goes out without them.
-A failure after it is committed leaves the status at 200 and aborts the transfer.
-The client then sees a chunked body with no last chunk, or fewer bytes than `Content-Length` announced, rather than a partial body that looks complete.
-Check `writeFailed()` rather than inferring a failure from the status code.
-An application exception handled during dispatch is represented by its response status, not by a transmission failure.
-Normal SSE closure is not a transmission failure.
-A `RequestCompletion` does not confirm that the remote client received the entire body.
+A failure after the commit leaves the status as it was sent, such as 200, and aborts the transfer.
+The client then sees a chunked body with no last chunk, or fewer bytes than `Content-Length` announced, so it can tell that the body is incomplete.
+Check `writeFailed()` rather than inferring a write failure from the status code.
+An exception thrown while the answer was being worked out is not a write failure: `thrown()` reports it, and the status code is that of the answer to it.
+An SSE stream that ends normally, or because the client left, is not a write failure either.
+A `RequestCompletion` without a write failure does not confirm that the client received the entire body.
 
-`thrown()` is what a handler, a filter, a template, or a status page threw, whether an exception handler answered it or the framework's 500 did.
+`thrown()` is what a handler, a filter, a template, a JSON writer, or a status page threw, whether an exception handler answered it or the framework's 500 did.
 `threw()` reports whether that exception is present.
-`thrown()` is null when nothing threw, and for an `HttpException`, which is a status the handler chose rather than a failure.
-An `Error` such as an `AssertionError` or a `StackOverflowError` is reported as an exception is, so `thrown()` and `writeFailure()` are a `Throwable`.
+`thrown()` is null when nothing threw, and also for an `HttpException`, which is a status the handler chose rather than a failure.
+An `Error` such as an `AssertionError` or a `StackOverflowError` is reported as an exception is, so the type of `thrown()` and `writeFailure()` is `Throwable`.
 Read `thrown()` together with `statusCode()`: an exception mapped to a 400 is the caller's mistake, and one answered with a 500 is the application's.
-A logger that records failures on a tracing span or in an error list reads it here, instead of registering a catch-all `exception(...)` handler that would also have to answer the request:
+A logger that records failures on a tracing span or in an error list reads `thrown()`, so the application needs no catch-all `exception(...)` handler, which would also have to answer the request:
 
 [source,java]
 ----
@@ -45,8 +45,7 @@ app.requestLogger((req, completion) -> {
 });
 ----
 
-`req.route()` is the route that answered, when one did, so a log line or a metric groups requests by `/decks/\{deckId}` rather than by every id.
-It is null for a static file, a 404, a 405, and the automatic OPTIONS answer.
-xref:route-introspection.adoc#matched-route[Route Introspection] has the rules.
-`req.body()` reads the text a filter or handler already read, since the text is kept for the whole request.
-An exception or an `Error` the logger throws is written to the xref:logging.adoc#servlet-log[servlet log] and leaves the response alone.
+`req.route()` is the route that answered, when one did, so a log line or a metric can group requests by `/decks/\{deckId}` rather than by every id.
+It is null for a static file, a 404, a 405, and the automatic OPTIONS answer, as xref:route-introspection.adoc#matched-route[Route Introspection] describes.
+`req.body()` answers the text a filter or handler already read, since the text is kept for the whole request.
+An exception or an `Error` the logger throws is written to the xref:logging.adoc#servlet-log[servlet log] and does not affect the response.

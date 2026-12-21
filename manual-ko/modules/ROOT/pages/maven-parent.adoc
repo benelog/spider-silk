@@ -1,7 +1,7 @@
 = Maven 부모 POM
 :navtitle: Maven 부모 POM
 
-xref:gradle-plugin.adoc[Gradle 플러그인]의 대응물은 부모 POM ``spider-silk-maven-parent``로, 그 ``pluginManagement``와 프로파일이 같은 패키징을 담고 있다.
+``spider-silk-maven-parent``는 xref:gradle-plugin.adoc[Gradle 플러그인]에 대응하는 부모 POM으로, 같은 패키징 컨벤션을 ``pluginManagement``와 프로파일에 담고 있다.
 Maven은 빌드 컨벤션을 플러그인이 아니라 상속으로 공유한다: Maven 플러그인은 골을 실행하며, Gradle 플러그인처럼 다른 플러그인의 설정을 선언할 수 없다.
 
 [source,xml,subs="attributes+"]
@@ -13,13 +13,13 @@ Maven은 빌드 컨벤션을 플러그인이 아니라 상속으로 공유한다
 </parent>
 ----
 
-부모 POM은 Maven이 기본적으로 검색하는 Maven Central에 발행(publication)되므로, `<parent>` 블록 곁에 저장소나 `settings.xml` 항목이 필요 없다.
+부모 POM은 Maven이 기본으로 검색하는 Maven Central에 발행(publication)되므로, 저장소나 `settings.xml` 항목을 추가할 필요가 없다.
 
 == 선언으로 옵트인하기
 
-모든 플러그인 설정이 부모의 ``pluginManagement``에 들어 있으므로, 각 플러그인은 자식이 선언하기 전까지 비활성 상태다.
-Gradle 쪽의 ``spiderSilk { jte() }``가 그렇듯, 그 선언이 옵트인이다.
-컨테이너화하고 jte를 미리 컴파일하는 자식은 둘 다 선언하고, 애플리케이션 자신의 것만 설정한다:
+모든 플러그인 설정이 부모의 ``pluginManagement``에 들어 있으므로, 각 플러그인은 자식이 선언해야 동작한다.
+Gradle에서 ``spiderSilk { jte() }``를 호출하듯, Maven에서는 플러그인을 선언해 그 기능을 켠다.
+컨테이너화하고, jte를 미리 컴파일하고, 네이티브 바이너리를 빌드하는 자식은 세 플러그인을 선언하고, 애플리케이션에 고유한 것만 설정한다:
 
 [source,xml]
 ----
@@ -57,26 +57,26 @@ Gradle 쪽의 ``spiderSilk { jte() }``가 그렇듯, 그 선언이 옵트인이�
 </build>
 ----
 
-메인 클래스는 jar 매니페스트에 한 번만 선언하는데, 실행 가능한 jar라면 어차피 그 자리에 필요하다.
-Jib은 거기서 엔트리포인트를 추론하고, ``native-maven-plugin``은 바이너리를 위해 같은 항목을 읽는다.
-Jib과 ``native-maven-plugin``에 따로 설정해도 동작은 하지만, 두 사본이 어긋나기 전까지만이다.
+메인 클래스는 실행 가능한 jar에 어차피 필요한 jar 매니페스트에 한 번만 선언한다.
+Jib은 그 항목에서 엔트리포인트를 추론하고, ``native-maven-plugin``도 바이너리를 만들 때 같은 항목을 읽는다.
+Jib과 ``native-maven-plugin``에 따로 설정해도 동작하지만, 그러면 값을 서로 맞춰 관리해야 한다.
 
 선언한 플러그인은 Gradle 플러그인이 설정하는 컨벤션을 상속한다:
 
 * Jib은 `eclipse-temurin:25-jre` 위에 빌드하고 포트 8080을 노출한다.
   ``mvn package jib:buildTar``는 Docker 데몬 없이 ``target/jib-image.tar``를 써내며, xref:deployment.adoc[배포]가 설명하는 대로 레이어를 나눈다.
-* ``maven.compiler.release``는 25로 설정되며, 이는 Jib이 베이스 이미지와 대조할 Java 버전을 읽는 자리를 겸한다.
-  따라서 Gradle 플러그인이 우회하는 `targetCompatibility` 불일치는 Maven에서는 생기지 않는다.
-* jte는 `src/main/resources/jte` 아래의 모든 템플릿을 빌드 시점에 미리 컴파일하며, 네이티브 이미지 리소스도 포함해 xref:templates.adoc#production[템플릿]이 설명하는 그대로다.
-* 네이티브 바이너리는 대부분 정적으로(`--static-nolibc`, 그래서 `distroless/base` 컨테이너는 glibc 외에는 아무것도 제공할 필요가 없다), 그리고 도달 가능성 메타데이터 저장소를 활성화한 채로 빌드한다.
+* ``maven.compiler.release``는 25로 설정되며, Jib도 이 프로퍼티를 읽어 베이스 이미지의 Java 버전과 대조한다.
+  따라서 Gradle 플러그인이 우회하는 `targetCompatibility` 불일치가 Maven에서는 생기지 않는다.
+* jte는 xref:templates.adoc#production[템플릿]에서 설명하는 대로 `src/main/resources/jte` 아래의 모든 템플릿을 빌드 시점에 미리 컴파일하고, 생성된 클래스를 위한 네이티브 이미지 리소스도 만든다.
+* 네이티브 바이너리는 glibc를 뺀 모든 라이브러리를 정적으로 링크하므로(`--static-nolibc`) `distroless/base` 컨테이너는 glibc만 제공하면 되며, GraalVM의 도달 가능성 메타데이터 저장소가 활성화된다.
   바이너리 이름은 ``${spider-silk.native.image-name}``이며, 기본값은 artifactId다.
 
 [#json]
 == 생성되는 JSON 코덱
 
-부모 POM은 모든 자식의 컴파일러 프로세서 경로에 ``silk-json-processor``를 올리며, 이는 ``spiderSilk { json() }``의 대응물이다.
-컴파일러 플러그인은 모든 빌드에서 실행되므로 선언이 필요 없고, ``@JsonBound``가 붙은 타입이 없는 자식에서는 아무 비용도 들지 않는다.
-``jakarta.json.bind`` 애너테이션을 쓰는 자식은 API를 ``provided`` 스코프로 직접 더하는데, 애너테이션은 컴파일 시점에만 읽히기 때문이다:
+부모 POM은 Gradle의 ``spiderSilk { json() }``처럼 ``silk-json-processor``를 컴파일러의 프로세서 경로에 올리며, 이는 모든 자식에 적용된다.
+컴파일러 플러그인은 모든 빌드에서 실행되므로 자식이 따로 선언할 것은 없으며, ``@JsonBound``가 붙은 타입이 없으면 프로세서는 아무것도 생성하지 않는다.
+``jakarta.json.bind`` 애너테이션을 쓰는 자식은 API를 직접 추가하며, 애너테이션은 컴파일 시점에만 읽히므로 스코프는 ``provided``로 한다:
 
 [source,xml,subs="attributes+"]
 ----
@@ -94,17 +94,20 @@ Jib과 ``native-maven-plugin``에 따로 설정해도 동작은 하지만, 두 �
 
 ``mvn -Pnative package jib:buildTar``는 jar 대신 GraalVM 바이너리를 이미지에 담는다.
 이 프로파일은 ``native:compile-no-fork``를 ``package``에 바인딩하고, Jib의 베이스를 ``distroless/base``로 바꾸며, 같은 바이너리 이름을 가리키는 Jib의 native-image 확장을 붙인다.
-xref:native-image.adoc#container[네이티브 이미지 장]이 그 전환을 단계별로 설명한다.
+이 전환은 xref:native-image.adoc#container[네이티브 이미지 장]에서 자세히 설명한다.
 
-위 자식의 이미지 이름에 있는 `${spider-silk.image.tag}` 자리 표시자가 두 이미지를 구분한다: 부모는 기본값을 ``latest``로 두고, 프로파일은 이를 ``native``로 설정하며, 대신 태그를 하드코딩한 자식은 그 구분에서 빠진다.
+위 예에서 이미지 이름에 쓴 `${spider-silk.image.tag}` 자리 표시자가 두 이미지를 구분한다: 부모는 기본값을 ``latest``로 두고, 프로파일은 이를 ``native``로 설정한다.
+자식이 태그를 하드코딩하면 두 이미지의 이름이 같아진다.
 
 == Dockerfile 워밍업
 
-플랫폼이 xref:deployment.adoc#dockerfile[Dockerfile]을 요구하는 곳에서는 ``mvn dependency:go-offline``이 Gradle 플러그인의 ``resolveDependencies``를 대신한다.
-이 명령은 워밍업 레이어를 위해 의존성과 플러그인을 내려받으며, Gradle Dockerfile이 빌드 스크립트를 복사하는 것과 같은 방식으로 pom만 복사한 뒤에 실행된다.
+플랫폼이 xref:deployment.adoc#dockerfile[Dockerfile]을 요구하면, Gradle 플러그인의 ``resolveDependencies`` 대신 ``mvn dependency:go-offline``을 쓴다.
+이 명령은 워밍업 레이어에 담을 의존성과 플러그인을 내려받는다.
+Gradle Dockerfile이 빌드 스크립트만 복사한 뒤 의존성을 내려받듯, 이 명령도 pom만 복사한 뒤에 실행한다.
 
 == 부모 POM이 고정하는 것
 
-부모 POM의 버전은 부모 POM이 관리하는 도구의 버전을 고정한다: jte {jte-version}, Jib {jib-maven-version}(Maven 플러그인은 업스트림에서 Gradle 플러그인의 {jib-version}보다 뒤처진다), GraalVM 빌드 도구 {graalvm-buildtools-version}, 그리고 부모 POM과 같은 버전의 ``silk-json-processor``다.
-이 도구들의 버전 올림은 부모 POM 릴리스로 이루어진다.
-Gradle 쪽과 마찬가지로 여기서 순수한 Maven을 넘어서는 것은 없다: 모든 컨벤션은 부모 POM 자체에서 읽을 수 있으며, 블록을 직접 관리하려는 빌드는 그 블록을 복사해 가고 부모 POM 상속을 없앤다.
+부모 POM의 버전은 부모 POM이 관리하는 도구의 버전을 고정한다: jte {jte-version}, Jib {jib-maven-version}(Jib의 Maven 플러그인은 {jib-version}인 Gradle 플러그인보다 릴리스가 늦다), GraalVM 빌드 도구 {graalvm-buildtools-version}, 그리고 부모 POM과 같은 버전의 ``silk-json-processor``다.
+이 도구들의 새 버전은 부모 POM의 새 릴리스로 제공된다.
+Gradle에서와 마찬가지로 모든 컨벤션은 일반 Maven 설정이며 부모 POM에서 그대로 읽을 수 있다.
+설정을 직접 관리하려는 빌드는 필요한 블록을 복사해 가고 부모 POM을 상속하지 않으면 된다.

@@ -2,14 +2,14 @@
 :navtitle: GraalVM Native Image
 
 The framework has no reflection, so `native-image` can analyze all of its code statically.
-Routing is a list, handlers are lambdas the closed-world analysis follows, and there is no reflection config to write for core.
+Routes are an explicit list and handlers are lambdas that the closed-world analysis follows, so core needs no reflection config.
 Only the parts outside the framework need preparing, and the example project shows each of them.
-`gradle :example-flashcard:nativeCompile` builds a self-contained binary serving the same app.
+`gradle :example-flashcard:nativeCompile` builds the example as a self-contained binary.
 
 == What the example prepares
 
 Templates::
-A native binary carries no compiler, so jte's default of compiling templates at runtime is not an option.
+A native binary carries no compiler, so jte cannot compile templates at runtime, which is its default.
 The jte Gradle plugin's `generate()` turns each template into a Java class at build time (xref:templates.adoc#production[Templates]), and its `NativeResourcesExtension` writes the reflection config for those generated classes, which jte loads by name:
 +
 [source,groovy,subs="attributes+"]
@@ -30,15 +30,15 @@ dependencies {
 }
 ----
 +
-That config is the whole of jte's reflection.
+That config covers all the reflection jte does.
 The engine looks a generated class up by name and invokes its `render` method, while the expressions inside a template run as compiled code that never reflects over the model.
 xref:reflection-scope.adoc[The Scope of "No Reflection"] covers the details.
-No model class, and no framework class, needs an entry.
+No model class and no framework class needs an entry.
 
 Row mapping::
 The repositories map rows with spring-jdbc's `DataClassRowMapper` and feed inserts through `SimplePropertySqlParameterSource`, both of which reach the domain records reflectively.
-The example keeps these classes by choice, because so much existing JDBC code looks exactly like this.
-Under native image, that choice costs a reflection config listing every domain type, and the build derives that list from the package (see below) rather than maintaining it by hand.
+The example keeps these classes by choice, because much existing JDBC code is written this way.
+Under native image, that choice requires a reflection config listing every domain type, and the build derives that list from the package (see below) rather than maintaining it by hand.
 
 Resources and the driver::
 The rest is declared in the build: the classpath resources the app reads at runtime, and the reachability metadata for H2 and Logback, which the GraalVM build tools fetch from GraalVM's reachability metadata repository.
@@ -56,9 +56,9 @@ graalvmNative {
 }
 ----
 +
-The xref:gradle-plugin.adoc[spider-silk plugin] supplies the rest of the block: the mostly-static `--static-nolibc` the container section below relies on, and the metadata repository.
-By hand, that is `buildArgs.add('--static-nolibc')` and `metadataRepository { enabled = true }` under the `org.graalvm.buildtools.native` plugin.
-A named locale reaches the binary only through `buildArgs.add('-H:IncludeLocales=de-DE')` or `-H:+IncludeAllLocales`, as xref:json-codegen.adoc[Generated JSON Codecs] describes for the formats that name one.
+The xref:gradle-plugin.adoc[spider-silk plugin] supplies the rest of the block: the `--static-nolibc` option, which the container section below relies on, and the metadata repository.
+Without the plugin, a build writes `buildArgs.add('--static-nolibc')` and `metadataRepository { enabled = true }` itself under the `org.graalvm.buildtools.native` plugin.
+A locale that a JSON format names reaches the binary only through `buildArgs.add('-H:IncludeLocales=de-DE')` or `-H:+IncludeAllLocales`, as xref:json-codegen.adoc[Generated JSON Codecs] describes.
 
 == Build and run
 
@@ -70,20 +70,20 @@ example-flashcard/build/native/nativeCompile/flashcard
 ----
 
 Built with GraalVM CE 25, the binary comes out at 65MiB and logs its startup line roughly 55ms after the process launches, against roughly 1.2s for the same app on a JVM.
-Everything the example does runs in the binary with no reflection config written by hand: routing, jte templates, static files, sessions and flash, the JSON API, the OpenAPI export, and H2 over spring-jdbc with transactions.
-Every reflection config entry in the image is generated, by the jte plugin for the template classes and by the build itself for the domain package, and not one of them names a framework class.
+Everything the example does runs in the binary: routing, jte templates, static files, sessions and flash, the JSON API, the OpenAPI export, and H2 over spring-jdbc with transactions.
+None of its reflection config is written by hand: the jte plugin generates the entries for the template classes, the build generates those for the domain package, and the metadata repository supplies those for H2 and Logback.
+No entry names a framework class.
 The binary runs without a JVM, since the `native-image` of GraalVM 25 never emits a fallback image that still needs one.
 Its `--no-fallback` option is deprecated and has no effect, so the build does not pass it.
 
-Only the `--dev` template mode stays on the JVM, since hot-reloading a template means compiling it at runtime.
+Only the `--dev` template mode needs a JVM, since hot-reloading a template means compiling it at runtime.
 
 [#container]
 == The binary in a container
 
-`-Pnative` re-aims the Jib build that xref:deployment.adoc[Deployment] sets up at the binary.
-That build containerizes the app on a JRE base with no Docker daemon on the build machine.
-The switch ships in the xref:gradle-plugin.adoc[spider-silk plugin], so the example's build file configures nothing for it.
-Written out by hand, the switch is a conditional block over Jib's native-image extension, which must be on the buildscript classpath:
+With `-Pnative`, the Jib build that xref:deployment.adoc[Deployment] sets up puts the binary in the image instead of the jar.
+The xref:gradle-plugin.adoc[spider-silk plugin] provides this switch, so the example's build file configures nothing for it.
+Without the plugin, the switch is a conditional block that configures Jib's native-image extension, which must be on the buildscript classpath:
 
 [source,groovy]
 ----
@@ -107,13 +107,13 @@ if (providers.gradleProperty('native').present) {
 }
 ----
 
-The extension replaces the dependency and class layers Jib would assemble with a single layer holding the binary, sets its executable bit, and points the entrypoint at `/app/flashcard`.
+The extension replaces the dependency and class layers Jib would assemble with a single layer holding the binary, sets the binary's executable bit, and points the entrypoint at `/app/flashcard`.
 `imageName` tells it which file to take from `build/native/nativeCompile`, and must match the `imageName` in the `graalvmNative` block.
 
-The process needs no JVM, so the base image shrinks too.
-The binary builds mostly static (`--static-nolibc`, a plugin default), with everything but glibc linked in, and `distroless/base` is little more than that glibc, CA certificates, and a filesystem skeleton.
-The image has no shell, no package manager, and no JVM, since the binary stopped needing a JVM at compile time.
-The mostly-static link makes that base sufficient: linked dynamically, the binary also needs `libz`, which `distroless/base` does not carry, so the container dies on startup.
+The process needs no JVM, so a smaller base image is enough.
+The binary links everything but glibc statically (`--static-nolibc`, a plugin default), and `distroless/base` is little more than that glibc, CA certificates, and a filesystem skeleton.
+The image has no shell, no package manager, and no JVM.
+Without `--static-nolibc`, the binary also needs `libz`, which `distroless/base` does not carry, so the container dies on startup.
 
 [source,bash]
 ----
@@ -123,17 +123,16 @@ docker load < example-flashcard/build/jib-image.tar
 docker run -p 8080:8080 ghcr.io/benelog/spider-silk-flashcard:native
 ----
 
-The tar comes out at 34MiB against 119MiB for the JVM image.
-The price is portability.
-Java bytecode runs on any architecture with a JRE image, while a native binary is compiled for one platform, so this image runs on the architecture that built it.
-There is no cross-compilation.
+The tar is 34MiB, against 119MiB for the JVM image.
+The smaller image gives up portability.
+Java bytecode runs on any architecture with a JRE image, while a native binary is compiled for one platform, so this image runs only on the architecture that built it.
+`native-image` does not cross-compile.
 
 == When a library reflects
 
 A library that resolves classes by name at runtime can fail in a native image unless a reflection config names those classes.
-The framework needs no such config.
 Prefer a code path that calls directly instead of looking up by name, such as a precompiled template or a hand-written mapper.
-Where a library must reflect, hand `native-image` its config: from the library's own tooling like jte's extension, from GraalVM's metadata repository like H2's, or maintained for your own types as below.
+Where a library must reflect, give `native-image` its config: from the library's own tooling, as with jte's extension, from GraalVM's metadata repository, as with H2, or maintained by the application for its own types, as below.
 
 === Keeping DataClassRowMapper, measured
 
@@ -151,8 +150,8 @@ Write it by hand, or generate it the way the example's build does.
 ----
 
 `allDeclaredConstructors` lets `DataClassRowMapper` find the record's canonical constructor, and `allDeclaredMethods` lets `SimplePropertySqlParameterSource` read the accessors.
-Nothing beyond the domain types themselves was needed.
-The example was built with GraalVM CE 25 both ways, with hand-written mappers and with reflection and its config, on one machine, and exercised through every repository path in the running binary:
+No type other than the domain types needed an entry.
+The example was built with GraalVM CE 25 on one machine in two versions, one with hand-written mappers and one with reflection and its config, and every repository path was called in the running binary:
 
 [cols="1,1,1",options="header"]
 |===
@@ -172,17 +171,17 @@ The example was built with GraalVM CE 25 both ways, with hand-written mappers an
 |===
 
 The comparison was measured on an earlier version of the example, so both sizes are below the current binary's 65MiB and both startup times below its 55ms.
-The reflection metadata is baked in when the image is built, so boot pays nothing.
-The costs are the speed of each request and the time at which a mistake fails.
+The reflection metadata is built into the image, so it adds nothing to startup.
+Reflection has two other costs.
 Reflective mapping does more work per row at request time, which the comparison above did not measure.
-Above all, a missing entry fails at runtime rather than at build time.
-A record added without a config entry is not a compile error, and `native-image` cannot catch it either: the build succeeds, and the first query against that record answers 500 in production.
-The tracing agent (`-agentlib:native-image-agent=config-output-dir=...`) can write the config from a JVM run that clicks through the app, but it also records everything else that run touched.
+A missing entry, the more serious of the two, fails at runtime rather than at build time.
+A record added without a config entry is not a compile error, and `native-image` does not catch it either: the build succeeds, and the first query against that record answers 500 in production.
+The tracing agent (`-agentlib:native-image-agent=config-output-dir=...`) can write the config while you click through the app on a JVM, but it also records everything else that run touched.
 
 === Deriving the config from a package
 
-The example prevents a forgotten entry at build time: it derives the config from the package instead of maintaining it by hand.
-This task in example-flashcard's build registers every type in `flashcard.domain`, so a record added to the package cannot be missed:
+The example rules out a forgotten entry by deriving the config from the package at build time instead of maintaining it by hand.
+This task in example-flashcard's build registers every type in `flashcard.domain`, including any record added later:
 
 [source,groovy]
 ----
@@ -206,7 +205,7 @@ def domainReflectConfig = tasks.register('domainReflectConfig') {
 sourceSets.main.resources.srcDir(domainReflectConfig)
 ----
 
-`srcDir(domainReflectConfig)` adds the generated directory to the main resources and carries the task dependency with it, so `processResources` picks the file up, and so does everything built from it, jar and native image alike.
-Registering the whole package is both the point and the caveat: every type in the package is opened to reflection.
-The task therefore fits a package that holds nothing but the types meant for reflection.
-The task takes each type's name from its file name, so it also assumes one top-level type per source file.
+`srcDir(domainReflectConfig)` adds the generated directory to the main resources and carries the task dependency with it, so the config ends up in the jar and in the native image alike.
+The task opens every type in the package to reflection, whether or not it needs it.
+It therefore fits a package that holds nothing but the types meant for reflection.
+It takes each type's name from its file name, so it also assumes one top-level type per source file.

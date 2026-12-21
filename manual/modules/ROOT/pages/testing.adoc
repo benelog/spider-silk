@@ -10,7 +10,7 @@ testImplementation '{project-group}:spider-silk-test:{project-version}'
 
 == End to end, with `WebTest`
 
-`WebTest` starts the app on a free port, hands you a client that keeps cookies, and stops it again, including when the test body throws:
+`WebTest` starts the app on a free port, hands you a client that keeps cookies, and stops the app when the test body ends, even if it throws:
 
 [source,java]
 ----
@@ -28,7 +28,7 @@ The test body may throw a checked exception, as a test method that declares `thr
 `WebTest.test` stops the app and rethrows the exception unchanged, so the test fails with the body's own exception.
 `WebTest.test` itself declares no checked exception, so the test method needs no `throws` clause.
 
-`get`/`post`/`put`/`patch`/`delete`/`head`/`options`, plus `postForm` and `postJson`/`putJson`/`patchJson`, all return the raw `HttpResponse<String>`, so assertions are written with whatever library the project already uses.
+`get`/`post`/`put`/`patch`/`delete`/`head`/`options`, plus `postForm` and `postJson`/`putJson`/`patchJson`, all return the JDK's `HttpResponse<String>`, so you write assertions with whatever library the project already uses.
 `post`, `put`, and `patch` send a raw body with no `Content-Type`.
 `postJson`, `putJson`, and `patchJson` send `Content-Type: application/json`, and each takes a `JsonValue` tree or raw text, as `jsonBody` does.
 A value the application writes through its own `JsonWriter` is sent as `client.postJson(path, writer.write(value))`.
@@ -51,17 +51,17 @@ void tagsACard() {
 }
 ----
 
-A form with no file is sent URL-encoded under `application/x-www-form-urlencoded`.
+A form with no file is sent as `application/x-www-form-urlencoded`.
 A form with a file is sent as `multipart/form-data`, and its fields are the text parts of that body.
 The handler reads a repeated field with `req.params(name)` and several files under one name with `req.files(name)`.
-`putForm` and `patchForm` send a `TestForm` with PUT and PATCH, the other two methods a form body is read on.
+`putForm` and `patchForm` send a `TestForm` with PUT and PATCH, the other two methods whose form body is read.
 
-`send(builder -> ...)` sends any request these methods do not cover, and `send(builder -> ..., bodyHandler)` reads the body with the `HttpResponse.BodyHandler` it is given.
-Reading it as bytes is what a xref:cors-compression-and-security-headers.adoc[compressed] answer needs, since decoding gzipped bytes as text corrupts them.
+`send(builder -> ...)` sends any request these methods do not cover, and `send(builder -> ..., bodyHandler)` also takes the `HttpResponse.BodyHandler` to read the body with.
+Read a xref:cors-compression-and-security-headers.adoc[compressed] answer as bytes, since decoding gzipped bytes as text corrupts them.
 
 == The handler alone, with `TestRequest`
 
-`TestRequest` builds the `WebRequest` for a handler method you call directly, so the test covers the handler itself rather than the routing that reaches it:
+`TestRequest` builds the `WebRequest` for a handler method you call directly, so the test covers the handler itself and not the routing that reaches it:
 
 [source,java]
 ----
@@ -77,24 +77,25 @@ void createDeckRespondsWith201() {
 }
 ----
 
-No port, no servlet container, and no mock library: `queryParam`, `formParam`, `pathParam`, `header`, `cookie`, `body`/`jsonBody`, `file`, `secure()`, `remoteAddress(addr)`, `session(key, value)`, and `attribute(key, value)` state what the request carries, and `build()` hands back a `WebRequest`.
-`TestRequest.session(key, value)` puts an attribute in place before the handler runs, and the handler itself writes one with `req.session().set(key, value)`.
-`TestRequest.attribute(key, value)` puts a request attribute in place, as if a before-filter had stored it, and the handler reads it with `req.attributes().get(key)`.
-The host that `req.host()` and `req.scheme()` report comes from the `Host` header, so `header("Host", "shop.example.com:8080")` is how a test states it.
-Path variables are supplied rather than matched, since no route is involved: `pathParam("deckId", "3")` is what the router would have resolved.
-The distinctions a handler sees behind a container hold on a `TestRequest` too: a query parameter and a form field of the same name stay separate, header lookup ignores case, and `req.file(...)` on a request with no upload answers 400 the way a non-multipart request does.
+The test needs no port, no servlet container, and no mock library.
+`queryParam`, `formParam`, `pathParam`, `header`, `cookie`, `body`/`jsonBody`, `file`, `secure()`, `remoteAddress(addr)`, `session(key, value)`, and `attribute(key, value)` state what the request carries, and `build()` returns the `WebRequest`.
+`TestRequest.session(key, value)` sets a session attribute before the handler runs, while the handler itself writes one with `req.session().set(key, value)`.
+`TestRequest.attribute(key, value)` sets a request attribute, as if a before-filter had stored it, and the handler reads it with `req.attributes().get(key)`.
+`req.host()` comes from the `Host` header, so a test states it with `header("Host", "shop.example.com:8080")`, and `req.scheme()` is `https` after `secure()` and `http` otherwise.
+No route is matched, so the test supplies the path variables itself: `pathParam("deckId", "3")` is the value the router would have resolved.
+A `TestRequest` behaves as a request behind a container does: a query parameter and a form field of the same name stay separate, header lookup ignores case, and `req.file(...)` on a request with no upload answers 400 as it does for a non-multipart request.
 
-`jsonBody` takes a `JsonValue` tree, a value with the `JsonWriter` the application already declares, or raw text.
-Raw text is the form for a body no writer would produce, such as the malformed one a 400 test sends.
-The body is read the way it is behind a container: a second `req.body()` answers the text the first one kept, and `req.bodyStream()` after it throws `IllegalStateException`.
+`jsonBody` takes a `JsonValue` tree, a value together with the `JsonWriter` the application already declares for it, or raw text.
+Raw text is for a body no writer would produce, such as the malformed JSON of a test that expects a 400.
+The body is read as it is behind a container: a second `req.body()` answers the text the first one kept, and `req.bodyStream()` after it throws `IllegalStateException`.
 A `TestRequest` reads its body under the default xref:request.adoc#body-limits[body size limits], since it has no `App` to take other limits from.
-The `HttpServletRequest` stub that `raw()` answers hands back one reader, already at its end on the second call, so a handler that reads the body twice through `raw()` fails the unit test rather than only failing in production.
+The `HttpServletRequest` stub that `raw()` answers hands back the same reader on every call, already at its end on the second, so a handler that reads the body twice through `raw()` fails in the unit test and not only in production.
 
-`formParam` fields are the body as well, URL-encoded under `application/x-www-form-urlencoded`, so a form cannot also take `body`.
-A `body` under that `Content-Type` is parsed into fields instead, as a container parses it, which is the shape a captured request is ported in.
-An escape that will not decode in the body's charset, such as `%FF` under UTF-8, is a 400 rather than U+FFFD, as Jetty answers it.
+`formParam` fields make up the body as well, encoded as `application/x-www-form-urlencoded`, so a request with `formParam` cannot also take `body`.
+A `body` sent under that `Content-Type` is parsed into fields, as a container parses it, so the form body of a captured request can be passed as it is.
+An escape that does not decode in the body's charset, such as `%FF` under UTF-8, answers 400 rather than becoming U+FFFD, as on Jetty.
 Form fields are read on POST, PUT, and PATCH, as on every server.
-Reading a parameter consumes a form body as a container's form parsing does, so `req.bodyStream()` after it is empty, and a form body read as bytes first leaves no fields.
+Reading a parameter consumes a form body, as a container's form parsing does, so `req.bodyStream()` after it is empty, and a form body read as bytes first leaves no fields.
 
-`file` called twice with one name builds the field that carries several files, which `req.files(name)` reads back.
-An empty file name is the input a browser sends when nothing was chosen, and `req.fileOrNull(name)` answers null for it.
+Calling `file` twice with one name builds a field that carries several files, which the handler reads with `req.files(name)`.
+An empty file name is what a browser sends when no file was chosen, and `req.fileOrNull(name)` answers null for it.

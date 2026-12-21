@@ -2,13 +2,12 @@
 :navtitle: OpenAPI Export
 
 `spider-silk-openapi` turns xref:route-introspection.adoc[`app.routes()`] into an OpenAPI 3.1 document.
-It only reads that list.
-Core hands the routes out as plain data and needs no change for this module: ``PathPattern``'s `\{deckId}` already _is_ OpenAPI's path template, so there is nothing to translate and nothing to reflect over.
+The module only reads that list, which core hands out as plain data: a variable such as `\{deckId}` is already written in OpenAPI's path-template syntax, and nothing is read by reflection.
 A path is written the way the router reads it, with a leading `/` and no trailing one, so `get("decks", ...)` and `post("/decks/", ...)` share the one item `/decks`.
 
-That it needs nothing more from core is one reason the export is a module rather than a method on `App`.
-The other is that a spec format is not the web tier, and a version of a specification this framework does not own should not be pinned inside the one artifact every application depends on.
-The same reasoning keeps the `WebTest` harness in xref:testing.adoc[`spider-silk-test`].
+The export is a module rather than a method on `App` for two reasons.
+It needs nothing from core beyond the route list.
+A specification format is also outside the web tier that core covers, and every application depends on core, so core should not fix the version of a specification this framework does not own.
 
 == Installation
 
@@ -19,7 +18,7 @@ dependencies {
 }
 ----
 
-The module adds no dependency beyond core: it is one class over core's route list and core's `Json`.
+The module adds no dependency beyond core: it is one class that reads the route list and builds a `Json` tree.
 
 == Serving the document
 
@@ -31,16 +30,15 @@ app.get("/openapi.json", req -> {
 });
 ----
 
-The title and version are arguments because OpenAPI requires both under `info`, and a default for either would have this module name the application's API for it.
-`document` returns a `JsonValue`, the tree of xref:json.adoc[the JSON API], so `WebResponse.json` sends it and anything else that takes a tree takes it too.
-Writing it to a file at build time is the same call.
+The title and version are arguments because OpenAPI requires both under `info`, and only the application knows them.
+`document` returns a `JsonValue`, the tree of xref:json.adoc[the JSON API], so a handler sends it with `WebResponse.json`, and a build can write the same value to a file.
 
-The handler reads `app.routes()` per request, so it lists whatever was registered, including routes added after this line.
+The handler reads `app.routes()` per request, so the document includes routes registered after this line.
 
 == Which routes go in
 
 Every route in the list goes in, unless you narrow the list first.
-An application that serves HTML alongside its API passes the API's routes and not everything:
+An application that serves HTML alongside its API passes only the API's routes:
 
 [source,java]
 ----
@@ -49,34 +47,33 @@ List<Route> documented = app.routes().stream()
         .toList();
 ----
 
-That selection stays the application's, which is the reason `routes()` hands back a list in the first place.
-This module has no way to tell an HTML page from an endpoint, and a default built on a guess would always be wrong for some application.
+The application makes this selection, because the module has no way to tell an HTML page from an endpoint.
 
 A route whose pattern has a bare `*` segment throws `IllegalArgumentException`.
-That wildcard has no OpenAPI path template and no name to put in one.
+Such a wildcard has no name to put in an OpenAPI path template.
 Dropping the route quietly would publish a document claiming the application answers less than it does.
-The export refuses it instead, and leaving such a route out is a filter you write, visibly, next to the one above.
+To resolve the exception, name the tail as below, or leave the route out with a filter like the one above.
 
-A xref:routing.adoc[named tail] is written out rather than refused.
-`/files/\{path*}` becomes the path `/files/\{path}`, and its parameter carries the description `The rest of the path, slashes included.`
-OpenAPI has no wildcard in a path template, so the document leaves out the star and carries only the variable.
+A xref:routing.adoc[named tail] is accepted.
+`++/files/{path*}++` becomes the path `/files/\{path}`, and its parameter carries the description `The rest of the path, slashes included.`
+The star is left out because OpenAPI has no wildcard in a path template.
 
 A path the xref:routing.adoc[router refuses at registration] throws `IllegalArgumentException` here as well.
 That covers a `*` inside a segment, as in `++/files/*.txt++`, and a brace that does not enclose a whole segment, as in `++/files/{name}.json++` or `\{a}\{b}`.
-No application registers such a path, so only a `Route` list built by hand can carry one, and a template would read its braces as a variable that no parameter declares.
-Dropping the star of a named tail is the only translation this module does.
+The router never holds such a path, so only a `Route` list built by hand can carry one.
+In a template, its braces would read as a variable that no parameter declares.
 
-Two routes that OpenAPI would read as one path throw `IllegalArgumentException` too, naming both.
-OpenAPI tells templated paths apart by their segments alone, so `/decks/\{deckId}` and `/decks/\{id}` are one path, which a document may list only once.
-`/files/\{name}` and `/files/\{name*}` answer different requests, but share one template, under which one operation would quietly replace the other.
+Two routes that OpenAPI would read as one path throw `IllegalArgumentException` too, and the message names both.
+OpenAPI ignores variable names when it compares paths, so `/decks/\{deckId}` and `/decks/\{id}` are one path, which a document may list only once.
+`/files/\{name}` and `++/files/{name*}++` match different requests but come out as one template, where one operation would quietly replace the other.
 
 == What the document contains
 
 Every route becomes an operation under its path, keyed by the lowercased method, in registration order.
-Every `\{name}` in a path becomes a required path parameter of type `string`, which OpenAPI insists on declaring.
-Each operation carries a `200` response described as `OK`.
+Every `\{name}` in a path becomes a required path parameter of type `string`, since OpenAPI requires each template variable to be declared.
+Each operation carries one response, a `200` described as `OK`.
 
-A route registered with a xref:route-introspection.adoc#descriptions[description] carries it as the operation's `summary`, which is the field a spec UI shows beside the route:
+A xref:route-introspection.adoc#descriptions[description] given at registration becomes the operation's `summary`, the field a spec UI shows beside the route:
 
 [source,java]
 ----
@@ -88,17 +85,16 @@ app.get("/api/decks", "List every deck", api::listDecks);
 {"paths": {"/api/decks": {"get": {"summary": "List every deck", "responses": {"200": {"description": "OK"}}}}}}
 ----
 
-A route registered without one gets no `summary` at all, rather than an empty string that would render as a blank line.
+A route registered without one gets no `summary`, since an empty string would render as a blank line.
 
 The document contains nothing more, and it is still a valid OpenAPI document.
-What is missing is missing on purpose: a request or response schema, a server list, and a security scheme.
-None of those is derivable from a route, so each would have to be declared somewhere.
-This module declares none of them, so it does not decide where they are declared.
-The automatic HEAD and OPTIONS answers are not listed either, for the reason `routes()` does not list them.
+It has no request or response schema, no server list, and no security scheme, because none of those is derivable from a route.
+An application that needs them adds them to the returned tree.
+The automatic HEAD and OPTIONS answers are missing as well, since `routes()` does not list them.
 
 == Testing it
 
-`document` is a pure function of a list, so a test needs no server and no app:
+`document` depends only on its arguments, so a test needs no server and no app:
 
 [source,java]
 ----
@@ -109,6 +105,6 @@ assertThat(paths.getObject("/api/decks/{deckId}/cards").getObject("get").getArra
         .hasSize(1);
 ----
 
-`Route` is a record, so a fixture is a constructor call.
-The example app's document is reachable at `/openapi.json`.
-A spec document is the one resource there meant to be read by something other than the application, so xref:example-flashcard.adoc[the example] scopes its CORS to that path alone.
+`Route` is a record, so the test builds its input with a constructor call.
+The example app serves its document at `/openapi.json`.
+That document is the one resource there meant for clients outside the application, so xref:example-flashcard.adoc[the example] allows CORS on that path alone.

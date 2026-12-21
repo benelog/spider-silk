@@ -1,37 +1,41 @@
 = 로깅
 :navtitle: 로깅
 
-코어는 로깅 프레임워크를 담지 않으므로, 로깅 백엔드는 애플리케이션의 선택이다.
+코어에는 로깅 프레임워크가 없으므로, 로깅 백엔드는 애플리케이션이 고른다.
 프레임워크는 서블릿 로그 한 곳에만, 그리고 무언가 실패했을 때만 기록한다.
-내장 서버는 자신의 API로 로깅하며, 두 로그가 어디로 출력되는지는 클래스패스의 백엔드가 정한다.
-요청마다 한 줄을 남기는 일은 별개이며, 애플리케이션이 xref:request-logging.adoc[`requestLogger(...)`]로 기록한다.
+내장 서버는 서블릿 로그와 서버 자신의 로그를 자신이 쓰는 로깅 API로 기록한다.
+Jetty와 Undertow에서는 그 API가 클래스패스의 백엔드로 로그를 넘기지만, Tomcat은 ``java.util.logging``을 쓰므로 <<tomcat,브리지>>가 있어야 Logback이나 Log4j가 로그를 받는다.
+요청마다 한 줄씩 로그를 남기는 일은 이와 별개이며, 애플리케이션이 xref:request-logging.adoc[`requestLogger(...)`]로 한다.
 
 [#framework]
 == 프레임워크가 기록하는 것
 
-``AppServlet``은 네 가지 실패를, 각각 원인이 된 예외와 함께 서블릿 로그에 보고한다:
+``AppServlet``은 다섯 가지 실패를 원인이 된 예외와 함께 서블릿 로그에 기록한다:
 
 [cols="2,3",options="header"]
 |===
 | 메시지 | 시점
 
 | `Error while handling request`
-| 핸들러, 필터, 템플릿이 예외를 던졌고 어떤 `exception(...)` 핸들러도 답하지 않아, 프레임워크가 500으로 답했다.
+| 핸들러, 필터, 템플릿, JSON 라이터가 예외를 던졌는데 답할 `exception(...)` 핸들러가 없거나 그 핸들러마저 예외를 던져, 프레임워크가 500으로 답했다.
 
 | `Error handler failed for status N`
 | 그 상태에 등록된 상태 페이지가 예외를 던졌다.
 
+| `Writing the JSON of an error response failed`
+| JSON 라이터가 예외를 던졌고, 그 실패에 답하는 응답의 JSON 본문도 쓰지 못했다.
+
 | `Failed while writing the response`
-| 응답의 데코레이션이나 쓰기가 실패했다.
+| 응답에 CORS, 보안 헤더, 압축을 적용하거나 응답을 쓰는 데 실패했다.
 
 | `Request logger failed`
-| ``requestLogger(...)``에 준 람다가 예외를 던졌다.
+| ``requestLogger(...)``에 넘긴 람다가 예외를 던졌다.
 |===
 
-성공한 요청은 한 줄도 남기지 않는다.
-시작할 때 기록하는 것도 없고, 켤 수 있는 디버그 출력도 없다.
-프레임워크는 서블릿 API의 일부인 ``GenericServlet.log(String, Throwable)``을 호출하므로, 코어에는 이를 위한 로깅 의존성이 필요 없다.
-jte에도 로깅이 없다: 실패는 예외를 던져 알린다.
+성공한 요청에는 로그를 남기지 않는다.
+시작할 때 남기는 로그도 없고, 켤 수 있는 디버그 출력도 없다.
+프레임워크는 서블릿 API에 있는 ``GenericServlet.log(String, Throwable)``을 호출하므로, 코어에는 로깅 의존성이 필요 없다.
+jte도 로그를 남기지 않으며, 실패하면 예외를 던진다.
 
 [#servlet-log]
 == 서블릿 로그가 가는 곳
@@ -62,7 +66,7 @@ Jetty 로거 이름의 ``ROOT``는 경로 ``/``의 컨텍스트다.
 시작 배너 같은 서버 자신의 로그는 같은 API를 거쳐 서버의 패키지 이름으로 나온다.
 
 Jetty는 ``slf4j-api``를 가져오지만 백엔드는 가져오지 않는다.
-클래스패스에 백엔드가 없으면 slf4j는 시작할 때 경고 한 번을 출력하고, 프레임워크의 네 가지 실패를 포함한 모든 로그를 버린다.
+클래스패스에 백엔드가 없으면 slf4j는 시작할 때 경고를 한 번 출력하고, 프레임워크가 남기는 실패 로그를 포함해 모든 로그를 버린다.
 따라서 Jetty 위의 애플리케이션은 아래 백엔드 가운데 하나를 추가한다.
 
 [#logback]
@@ -97,8 +101,8 @@ Logback은 클래스패스 루트에서 ``logback.xml``을 읽으며, 빌드에�
 </configuration>
 ----
 
-설정 파일이 없으면 Logback은 DEBUG 이상을 출력하므로, Jetty 자신의 디버그 로그가 콘솔을 채운다: 시작할 때 이백 줄쯤, 그리고 요청마다 수십 줄이 더 나온다.
-위 파일이 있으면 콘솔에는 INFO 레벨의 Jetty 시작 로그와 스택 트레이스를 붙인 WARN 레벨의 각 ``Error while handling request``가 나오며, 포트는 시작 로그 가운데 커넥터의 `Started` 줄에 있다.
+설정 파일이 없으면 Logback은 DEBUG 이상을 출력하므로, Jetty의 디버그 로그가 콘솔을 채운다: 시작할 때 200줄쯤 나오고, 요청마다 수십 줄이 더 나온다.
+위 파일을 쓰면 콘솔에는 INFO 레벨의 Jetty 시작 로그가 나오고(포트는 커넥터의 `Started` 줄에 있다), ``Error while handling request``가 WARN 레벨로 스택 트레이스와 함께 나온다.
 
 xref:example-flashcard.adoc[예제 애플리케이션]이 이렇게 설정되어 있다.
 테스트 클래스패스의 ``logback-test.xml``은 ``logback.xml``보다 우선하므로, 테스트는 경고와 에러만 남기는 식으로 애플리케이션보다 적게 로깅할 수 있다.
@@ -136,7 +140,7 @@ Log4j는 클래스패스 루트에서 ``log4j2.xml``을 읽는다:
 </Configuration>
 ----
 
-설정 파일이 없으면 Log4j는 에러만 출력하므로, 실패한 요청에 대한 Jetty의 WARN 로그는 나타나지 않는다.
+설정 파일이 없으면 Log4j는 에러만 출력하므로, 요청 처리가 실패했을 때 Jetty가 WARN으로 남기는 로그가 나오지 않는다.
 slf4j API보다 Log4j API를 선호하는 애플리케이션은 ``LogManager.getLogger(...)``를 호출하고, `slf4j-api` 대신 ``log4j-api``를 선언한다.
 Jetty는 여전히 slf4j로 로깅하므로 바인딩은 그대로 둔다.
 
@@ -172,14 +176,14 @@ JVM은 시스템 프로퍼티가 가리키는 파일을 읽는다:
 java -Djava.util.logging.config.file=logging.properties -jar app.jar
 ----
 
-레벨은 ``java.util.logging``의 것이므로, slf4j의 WARN은 WARNING으로, ERROR는 SEVERE로 나타난다.
-자신의 코드에 slf4j 호출을 두지 않으려는 애플리케이션은 ``System.getLogger(...)``나 ``java.util.logging.Logger``로 로깅하며, 둘 다 같은 핸들러에 도착한다.
+레벨 이름은 ``java.util.logging``의 것을 쓰므로, slf4j의 WARN은 WARNING으로, ERROR는 SEVERE로 나온다.
+애플리케이션 코드에서 slf4j를 직접 쓰지 않으려면 ``System.getLogger(...)``나 ``java.util.logging.Logger``로 로그를 남기며, 둘 다 같은 핸들러로 전달된다.
 
 [#native-image]
 == 네이티브 이미지
 
-세 백엔드 모두 xref:native-image.adoc[GraalVM 네이티브 이미지]에서 돌아가며, 각각 포함할 리소스에 자신의 설정 파일이 있어야 한다.
-바이너리는 빌드가 지정한 클래스패스 리소스만 담으므로, 설정 파일을 빠뜨리면 백엔드가 그 파일을 찾지 못한다.
+세 백엔드 모두 xref:native-image.adoc[GraalVM 네이티브 이미지]에서 동작하며, 빌드가 백엔드의 설정 파일을 바이너리에 포함해야 한다.
+바이너리에는 빌드에서 지정한 클래스패스 리소스만 들어간다:
 
 [source,groovy]
 ----
@@ -192,13 +196,13 @@ graalvmNative {
 }
 ----
 
-그러면 Logback과 Log4j는 JVM에서와 같이 그 파일을 읽는다.
-Logback에 필요한 리플렉션은 GraalVM의 메타데이터 저장소에서 오며, xref:gradle-plugin.adoc[spider-silk 플러그인]이 그 저장소를 켠다.
-Log4j는 리소스 패턴 외에 설정이 필요 없었다.
+그러면 Logback과 Log4j는 JVM에서처럼 그 파일을 읽는다.
+Logback에 필요한 리플렉션 설정은 GraalVM의 메타데이터 저장소에서 가져오며, 이 저장소는 xref:gradle-plugin.adoc[spider-silk 플러그인]이 활성화한다.
+Log4j에는 리소스 패턴 외에 다른 설정이 필요 없다.
 
-JDK 로깅은 파일을 지정하는 방법이 다르다.
-네이티브 바이너리는 명령행으로 준 ``java.util.logging.config.file``을 읽지 않으므로, 기본 형식이 그대로 남는다.
-대신 ``main``의 첫머리에서 클래스패스의 파일을 읽는다:
+JDK 로깅에서는 설정 파일을 코드로 읽어야 한다.
+네이티브 바이너리는 명령행으로 준 ``java.util.logging.config.file``을 읽지 않으므로, 그대로 두면 기본 형식으로 출력된다.
+그 대신 ``main``의 첫머리에서 클래스패스의 파일을 읽는다:
 
 [source,java]
 ----
@@ -210,10 +214,10 @@ public static void main(String[] args) throws IOException {
 }
 ----
 
-같은 코드가 JVM에서도 동작하므로, 파일을 읽는 방법 하나로 둘 다 해결된다.
+같은 코드가 JVM에서도 동작한다.
 
-백엔드는 바이너리의 크기를 바꾼다.
-예제 애플리케이션을 백엔드마다 GraalVM CE 25로 빌드했고, 각 바이너리는 실행되어 설정한 형식의 로그를 남기며 요청에 답했다:
+바이너리의 크기는 백엔드에 따라 다르다.
+예제 애플리케이션을 백엔드별로 GraalVM CE 25로 빌드했으며, 각 바이너리가 요청에 답하고 설정한 형식으로 로그를 남기는 것을 확인했다:
 
 [cols="2,2,1",options="header"]
 |===
@@ -232,15 +236,14 @@ public static void main(String[] args) throws IOException {
 | 63.0MiB
 |===
 
-예제 애플리케이션은 이 가운데 Logback을 쓴다.
 
 [#tomcat]
 == Tomcat
 
-Tomcat은 애플리케이션이 어떤 백엔드를 골랐든 ``java.util.logging``으로 로깅한다.
-JDK 로깅이 백엔드이면 Tomcat의 로그와 애플리케이션의 로그가 설정 하나를 공유하므로, 더 필요한 것이 없다.
-Logback이나 Log4j에서는 Tomcat의 로그가 백엔드를 거치지 않고 JDK의 기본 형식으로 표준 에러에 나타난다.
-``jul-to-slf4j``가 이를 slf4j로, 거기서 다시 백엔드로 보낸다:
+Tomcat은 애플리케이션이 고른 백엔드와 관계없이 ``java.util.logging``으로 로그를 남긴다.
+백엔드가 JDK 로깅이면 Tomcat과 애플리케이션이 같은 설정을 쓰므로, 더 할 일이 없다.
+백엔드가 Logback이나 Log4j이면 Tomcat의 로그는 백엔드를 거치지 않고 JDK의 기본 형식으로 표준 에러에 출력된다.
+``jul-to-slf4j``를 쓰면 이 로그가 slf4j를 거쳐 백엔드로 전달된다:
 
 [source,groovy]
 ----
@@ -260,12 +263,12 @@ app.server(TomcatServer::new)
    .start(8080);
 ----
 
-``removeHandlersForRootLogger()``가 JDK의 콘솔 핸들러를 없애므로, 같은 로그가 두 번 출력되지 않는다.
-그러면 서블릿 로그는 `org.apache.catalina.core.ContainerBase.[Tomcat].[localhost].[/]` 아래에 ERROR로 도착한다.
-``jul-to-slf4j``를 ``slf4j-jdk14``와 함께 쓰지 않는다: 각자가 자신의 로그를 상대에게 넘기므로, 로그가 끝없이 오간다.
+``removeHandlersForRootLogger()``가 JDK의 콘솔 핸들러를 제거하므로, 같은 로그가 두 번 출력되지 않는다.
+그러면 서블릿 로그는 `org.apache.catalina.core.ContainerBase.[Tomcat].[localhost].[/]` 로거의 ERROR 레벨로 백엔드에 도착한다.
+``jul-to-slf4j``와 ``slf4j-jdk14``는 함께 쓰지 않는다: 서로에게 로그를 넘기므로, 로그가 둘 사이를 끝없이 돈다.
 
 [#undertow]
 == Undertow
 
 Undertow에는 브리지가 필요 없다.
-JBoss Logging은 클래스패스에서 백엔드를 스스로 찾으며, 그 로그는 Logback, Log4j, JDK 로깅 가운데 애플리케이션이 고른 것을 따른다.
+Undertow가 쓰는 JBoss Logging은 클래스패스에서 백엔드를 스스로 찾으므로, 로그는 Logback, Log4j, JDK 로깅 가운데 애플리케이션이 고른 백엔드로 간다.

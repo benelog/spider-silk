@@ -1,28 +1,32 @@
 = Logging
 :navtitle: Logging
 
-Core carries no logging framework, so the logging backend is the application's choice.
+Core carries no logging framework, so the application chooses the logging backend.
 The framework writes to one place, the servlet log, and only when something fails.
-The embedded server logs through its own API, and the backend on the classpath decides where both end up.
-A line per request is a separate matter, written by the application through xref:request-logging.adoc[`requestLogger(...)`].
+The embedded server writes the servlet log and its own lines through its own logging API.
+On Jetty and Undertow, that API passes them to the backend on the classpath, while Tomcat's is `java.util.logging`, from which Logback and Log4j receive them only through <<tomcat,a bridge>>.
+Logging a line per request is a separate matter, which the application does through xref:request-logging.adoc[`requestLogger(...)`].
 
 [#framework]
 == What the framework logs
 
-`AppServlet` reports four failures to the servlet log, each with the exception that caused it:
+`AppServlet` reports five failures to the servlet log, each with the exception that caused it:
 
 [cols="2,3",options="header"]
 |===
 | Message | When
 
 | `Error while handling request`
-| A handler, a filter, or a template threw, and no `exception(...)` handler answered it, so the framework answered 500.
+| A handler, a filter, a template, or a JSON writer threw and no `exception(...)` handler answered it, or that handler threw as well, so the framework answered 500.
 
 | `Error handler failed for status N`
 | The status page registered for that status threw.
 
+| `Writing the JSON of an error response failed`
+| A JSON writer threw, and the JSON body of the answer to that failure could not be written either.
+
 | `Failed while writing the response`
-| Decoration or writing of the response failed.
+| Applying CORS, the security headers, or compression to the response failed, or writing the response did.
 
 | `Request logger failed`
 | The lambda given to `requestLogger(...)` threw.
@@ -30,8 +34,8 @@ A line per request is a separate matter, written by the application through xref
 
 A request that succeeds produces no line.
 Nothing is logged at startup, and there is no debug output to switch on.
-The framework calls `GenericServlet.log(String, Throwable)`, which is part of the servlet API, so core needs no logging dependency for it.
-jte has no logging either: it reports a failure by throwing.
+The framework calls `GenericServlet.log(String, Throwable)`, which is part of the servlet API, so core needs no logging dependency.
+jte does not log either: it reports a failure by throwing.
 
 [#servlet-log]
 == Where the servlet log goes
@@ -62,7 +66,7 @@ The container decides where the servlet log goes, so the logger name and the lev
 The server's own lines, such as the startup banner, go through the same API under the server's package names.
 
 Jetty brings `slf4j-api` and no backend.
-Without a backend on the classpath, slf4j prints one warning at startup and discards every line, the framework's four failures included.
+Without a backend on the classpath, slf4j prints one warning at startup and discards every line, the framework's failures included.
 An application on Jetty therefore adds one of the backends below.
 
 [#logback]
@@ -98,7 +102,7 @@ Logback reads `logback.xml` from the classpath root, which is `src/main/resource
 ----
 
 Without a configuration file, Logback prints DEBUG and above, so Jetty's own debug lines fill the console: about two hundred at startup, and dozens more for each request.
-With the file above, the console shows Jetty's startup lines at INFO, the port among them in the connector's `Started` line, and each `Error while handling request` at WARN with its stack trace.
+With the file above, the console shows Jetty's startup lines at INFO, with the port in the connector's `Started` line, and each `Error while handling request` at WARN with its stack trace.
 
 The xref:example-flashcard.adoc[example application] is set up this way.
 A `logback-test.xml` on the test classpath takes precedence over `logback.xml`, so the tests can log less than the application does, such as warnings and errors only.
@@ -178,8 +182,8 @@ An application that wants no slf4j call in its own code logs through `System.get
 [#native-image]
 == Native image
 
-All three backends run in a xref:native-image.adoc[GraalVM native image], and each needs its configuration file among the included resources.
-A binary carries only the classpath resources the build names, so the backend does not find a configuration file the build leaves out.
+All three backends run in a xref:native-image.adoc[GraalVM native image], provided that the build includes the backend's configuration file in the binary.
+A binary carries only the classpath resources the build names:
 
 [source,groovy]
 ----
@@ -193,10 +197,10 @@ graalvmNative {
 ----
 
 Logback and Log4j then read the file as they do on a JVM.
-The reflection Logback needs comes from GraalVM's metadata repository, which the xref:gradle-plugin.adoc[spider-silk plugin] enables.
-Log4j needed no configuration beyond the resource pattern.
+The reflection config Logback needs comes from GraalVM's metadata repository, which the xref:gradle-plugin.adoc[spider-silk plugin] enables.
+Log4j needs no configuration beyond the resource pattern.
 
-JDK logging differs in how the file is named.
+JDK logging needs the file loaded in code.
 A native binary does not read `java.util.logging.config.file` when it is given on the command line, so the default format stays.
 Read the file from the classpath at the start of `main` instead:
 
@@ -210,10 +214,10 @@ public static void main(String[] args) throws IOException {
 }
 ----
 
-The same lines work on a JVM, so one way of loading the file serves both.
+The same code works on a JVM.
 
 The backend changes the size of the binary.
-The example application was built with each backend by GraalVM CE 25, and each binary was run and answered requests with its log lines in the configured format:
+The example application was built with each backend by GraalVM CE 25, and each binary answered requests and logged in the configured format:
 
 [cols="2,2,1",options="header"]
 |===
@@ -232,12 +236,11 @@ The example application was built with each backend by GraalVM CE 25, and each b
 | 63.0MiB
 |===
 
-The example application uses Logback, the first row.
 
 [#tomcat]
 == Tomcat
 
-Tomcat logs through `java.util.logging` whichever backend the application chose.
+Tomcat logs through `java.util.logging`, whichever backend the application chose.
 With JDK logging as the backend, Tomcat's lines and the application's share one configuration, and nothing more is needed.
 With Logback or Log4j, Tomcat's lines bypass the backend and appear on standard error in the JDK's default format.
 `jul-to-slf4j` routes them into slf4j, and from there into the backend:
@@ -260,12 +263,12 @@ app.server(TomcatServer::new)
    .start(8080);
 ----
 
-`removeHandlersForRootLogger()` takes the JDK's console handler away, so a line is not printed twice.
+`removeHandlersForRootLogger()` removes the JDK's console handler, so a line is not printed twice.
 The servlet log then arrives at ERROR under `org.apache.catalina.core.ContainerBase.[Tomcat].[localhost].[/]`.
-Do not combine `jul-to-slf4j` with `slf4j-jdk14`: each hands its lines to the other, and a line never stops travelling.
+Do not combine `jul-to-slf4j` with `slf4j-jdk14`: each hands its lines to the other, so a line loops between them without end.
 
 [#undertow]
 == Undertow
 
 Undertow needs no bridge.
-JBoss Logging looks for a backend on the classpath itself, and its lines follow Logback, Log4j, or JDK logging, whichever the application chose.
+Undertow logs through JBoss Logging, which finds the backend on the classpath itself, so its lines go to Logback, Log4j, or JDK logging, whichever the application chose.
