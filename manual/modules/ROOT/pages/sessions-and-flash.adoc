@@ -2,11 +2,11 @@
 :navtitle: Sessions and Flash
 
 A session keeps values on the server across a visitor's requests.
-A flash value is a session value that survives exactly one request more.
+A flash value is a session value that only the next request can read.
 
 == Session attributes
 
-Session attributes are read and written through `req.session()`, a `WebSession` that holds every session operation in one place:
+Session attributes are read and written through `req.session()`, which returns a `WebSession`:
 
 [source,java]
 ----
@@ -16,29 +16,24 @@ User same = req.session().get("user"); // the same read, cast by the caller
 req.session().remove("user"); // creates no session to remove from
 ----
 
-Neither `session()` nor a read creates a session, so a visitor who has not signed in costs no session object.
-Writing creates one on demand.
-The value is any object and stays on the server: only the container's session cookie travels.
+Calling `session()` or reading an attribute does not create a session, so a visitor who has not signed in takes up no session object.
+Writing an attribute creates the session if there is none.
+The value can be any object and stays on the server: the browser receives only the container's session cookie.
 That cookie is `HttpOnly` on Jetty, Tomcat, and Undertow alike, so a script on the page cannot read it.
-It is also `SameSite=Lax`, the attribute `cookie(name, value)` sets, so the browser leaves it off a POST that a page on another site sends.
-<<csrf>> describes what that covers and what it leaves to the application.
+It is also `SameSite=Lax`, so the browser does not send it with a POST from a page on another site.
+<<csrf>> describes which attacks that stops and which it does not.
 
-Passing the type makes a wrong type fail on the line that reads it.
-`get(key, User.class)` casts with `Class.cast` and fails on that line with an `IllegalStateException` naming the key, the type found, and the type asked for.
-`get(key)` casts at the call site instead, so the same mistake is a `ClassCastException` on the assignment rather than on the read.
-Either mistake answers 500, not 400: the application put the value in the session itself, so a type it does not expect is its own mistake.
-Neither is reflection in the sense this framework avoids, since the type is written at the call site.
+Pass the type to have a value of the wrong type detected on the line that reads it.
+`get(key, User.class)` throws an `IllegalStateException` that names the key, the type found, and the type asked for.
+`get(key)` leaves the cast to the caller, so the same mistake is a `ClassCastException` at the assignment.
+Both answer 500 rather than 400, because the application itself put the value in the session.
+A literal `null` passed as the type to `get(key, type)` throws `NullPointerException`, whose message points to `remove(key)` for removing an attribute.
 
-The write is named `set`, and every read is named `get`.
-No argument turns one into the other, so a `Class` is stored like any other value.
-A literal `null` passed as the type to `get(key, type)` throws `NullPointerException`, and the message says that `get(key, type)` reads and that `remove(key)` removes an attribute.
-
-Writing a null value removes the attribute, which is the container's rule for `HttpSession.setAttribute`.
-`set(key, null)` and `remove(key)` therefore do the same thing, and only the second says so by name.
+`set(key, null)` removes the attribute, as `remove(key)` does, because `HttpSession.setAttribute` treats null that way.
 
 == Ending a session
 
-`session().invalidate()` ends the session, which is how an application logs a visitor out:
+`session().invalidate()` ends the session, and an application logs a visitor out with it:
 
 [source,java]
 ----
@@ -48,9 +43,9 @@ app.post("/logout", req -> {
 });
 ----
 
-Everything in the session is gone and the visitor's next request starts a new one.
-A request with no session to begin with is left alone, so logging out twice is not an error.
-Return right after invalidating: a session attribute read after the call answers null, and one written after it starts a new session.
+Every value in the session is gone, and the next write starts a new session.
+Calling it without a session does nothing, so logging out twice is not an error.
+Return right after invalidating, because writing an attribute later in the same request starts a new session.
 
 [#turning-sessions-off]
 == Turning sessions off
@@ -62,7 +57,7 @@ xref:tomcat.adoc[Tomcat] and xref:undertow.adoc[Undertow] always install a sessi
 == Flash
 
 A flash value is visible exactly once, on the request after the one that set it.
-Flash carries the result of a POST to the page after the redirect in the Post/Redirect/Get pattern: the handler of the POST has to show "Imported 12 cards." on the page its redirect lands on.
+In the Post/Redirect/Get pattern, it carries the result of the POST, such as "Imported 12 cards.", to the page the redirect leads to:
 
 [source,java]
 ----
@@ -77,14 +72,13 @@ app.get("/decks/{deckId}", req -> WebResponse.template("deck",
 ----
 
 `flash(key, value)` stores a string in the session.
-Before the next request is dispatched, everything flashed moves out of the session and into that request, where `flashed(key)` reads it.
-Any request after that finds nothing.
-`flashed` answers null for a key nobody flashed, so a template can render the message conditionally.
-`Model.of` takes that null as an entry, as xref:templates.adoc#model[Templates] describes.
-Flash is stored in the session, so it needs sessions on, which they are by default, as <<turning-sessions-off>> describes.
+At the start of the next request, every flash value moves out of the session and into that request, where `flashed(key)` reads it.
+Later requests no longer find it.
+`flashed` returns null for a key with no flash value, so a template can render the message conditionally.
+`Model.of` accepts that null as a value, as xref:templates.adoc#model[Templates] describes.
+Flash needs sessions, which are on unless <<turning-sessions-off,turned off>>.
 
-`flash(key, null)` removes the key, the same rule a null session attribute follows.
-A handler withdraws a flash it set earlier in the same request this way:
+`flash(key, null)` removes the key, so a handler can withdraw a flash it set earlier in the same request:
 
 [source,java]
 ----
@@ -94,19 +88,18 @@ if (imported == 0) {
 }
 ----
 
-The removal applies only to the value waiting for the next request.
-A value this request received stays readable through `flashed(key)`.
-Withdrawing a flash with no session in place does not start one.
+The removal applies only to the value waiting for the next request, and a value this request received stays readable through `flashed(key)`.
+Withdrawing a flash when there is no session does not start one.
 
 [#session-cookie-samesite]
 == The session cookie's SameSite
 
 Each server sends the session cookie with `SameSite=Lax` unless a customizer states another value.
-`Strict` also keeps the cookie off a link followed from another site, so a visitor who arrives from a search result reads as signed out on that first page.
+`Strict` also withholds the cookie when the visitor follows a link from another site, so a visitor who arrives from a search result appears signed out on that first page.
 `None` sends the cookie with every cross-site request, which a page embedded in another site's frame needs.
 A browser accepts `SameSite=None` only on a `Secure` cookie.
 The session cookie is `Secure` only when the request that creates the session arrives over HTTPS.
-Each server states the value through one of its own customizers:
+Each server sets the value through one of its own customizers:
 
 [source,java]
 ----
@@ -126,33 +119,32 @@ app.server((a, port) -> new UndertowServer(a, port)
         .customizeDeployment(info -> info.getServletSessionConfig().setAttribute("SameSite", "Strict")));
 ----
 
-`HttpCookie.SameSite.NONE` on Jetty, and `"None"` on Tomcat and Undertow, state `SameSite=None` the same way.
-Tomcat takes the session cookie's attributes only while the context starts, so the value goes through an initializer.
-An initializer added through `customizeContext` runs after the one `TomcatServer` adds for `Lax`, so its value is the one sent.
+`HttpCookie.SameSite.NONE` on Jetty, and `"None"` on Tomcat and Undertow, set `SameSite=None` in the same places.
+Tomcat takes the session cookie's attributes only while the context starts, so the example sets the value in an initializer.
+An initializer added through `customizeContext` runs after the one `TomcatServer` adds for `Lax`, so its value wins.
 
-These defaults belong to the embedded servers.
-An application deployed as a WAR gets the session cookie its container is configured for.
+These defaults apply only to the embedded servers.
+For an application deployed as a WAR, the external container's configuration decides the session cookie's attributes.
 
-The default changes what an application written for 1.1.0 or earlier sends.
-Its session cookie carried no `SameSite` attribute, so whether a cross-site POST carried it was left to each browser's own default.
+In version 1.1.0 and earlier, the session cookie carried no `SameSite` attribute, and each browser's own default decided whether a cross-site POST carried the cookie.
 
 [#csrf]
 == Cross-site request forgery
 
 Cross-site request forgery is a request that a page on another site makes the visitor's browser send to this application, with the visitor's session cookie on it.
-The `SameSite=Lax` session cookie stops most of it.
+The `SameSite=Lax` session cookie stops most such requests.
 The browser leaves the cookie off a POST, PUT, PATCH, or DELETE that a page on another site sends, and off a request that a script, a frame, or an image there starts.
-The browser still sends the cookie with a top-level navigation by GET, such as a link followed from another site.
+It still sends the cookie with a top-level navigation by GET, such as a link followed from another site.
 
-`SameSite=Lax` leaves three cases open:
+It does not protect three cases:
 
 * A request from another origin on the same site.
-  `SameSite` compares sites, the registrable domain such as `example.com`, so a page on `blog.example.com` sends the session cookie of `app.example.com` with any request.
+  `SameSite` compares registrable domains such as `example.com`, not origins, so any request a page on `blog.example.com` sends to `app.example.com` carries the session cookie.
 * A GET that changes state.
-  A link on another site carries the cookie, so a route that changes state answers POST, never GET.
+  A link on another site carries the cookie, so change state only in a route for POST or another unsafe method, never GET.
 * A deployment that sets `SameSite=None`, which sends the cookie with every cross-site request.
 
-A request filter closes those cases.
+A request filter protects the first and the third case.
 It refuses a request with an unsafe method that the browser marks as coming from another origin:
 
 [source,java]
@@ -173,16 +165,16 @@ app.beforeRequest(req -> {
 });
 ----
 
-Chrome, Edge, Firefox, and Safari send `Sec-Fetch-Site` with every request.
+Chrome, Edge, Firefox, and Safari send `Sec-Fetch-Site` with every request to an HTTPS URL or to localhost.
 `same-origin` means a page on this application's own origin started the request, and `none` means the visitor did, from a bookmark or the address bar.
-`same-site` and `cross-site` are refused, so the filter also covers another origin on the same site.
-A browser that predates `Sec-Fetch-Site` still sends `Origin` with a POST, so the filter compares that against `req.scheme()` and `req.host()`.
-Behind a TLS-terminating proxy, that comparison needs the settings that xref:server.adoc#behind-a-proxy[Behind a proxy] shows, or `req.scheme()` reads `http` where the browser's `Origin` says `https`.
+`same-site` and `cross-site` are refused, so the filter also stops another origin on the same site.
+When the header is missing, because the browser is older or the site is served over plain HTTP, the filter compares `Origin`, which browsers send with a POST, against `req.scheme()` and `req.host()`.
+Behind a TLS-terminating proxy, that comparison needs the settings that xref:server.adoc#behind-a-proxy[Behind a proxy] shows, because `req.scheme()` otherwise returns `http` while the browser's `Origin` says `https`.
 
 A request with neither header is let through.
-That is what curl, a mobile app, another server, and a `WebTest` client send, and none of them carries the visitor's cookies.
-GET, HEAD, and OPTIONS pass as well, so the filter lets a CORS preflight through, as xref:filters-and-errors.adoc[Filters and Errors] asks of a request filter.
-The 403 is an `HttpException`, so `statusPage(HttpStatus.FORBIDDEN, ...)` renders it.
+Such a request comes from curl, a mobile app, another server, or a `WebTest` client, none of which carries the cookies in the visitor's browser.
+GET, HEAD, and OPTIONS pass as well, so a CORS preflight gets through, which xref:filters-and-errors.adoc[Filters and Errors] requires of a request filter.
+The 403 is an `HttpException`, so `statusPage(HttpStatus.FORBIDDEN, ...)` can supply its body.
 
-`bodyJson` reads a body whatever its `Content-Type` says, `text/plain` and no `Content-Type` at all included.
-A page on another site can send a `text/plain` body without a CORS preflight, so a JSON endpoint is reachable from another site unless the session cookie stays off the request or a filter like the one above refuses it.
+These protections matter for a JSON endpoint too, because `bodyJson` reads a body whatever its `Content-Type`, even `text/plain` or none at all.
+A page on another site can send a `text/plain` body without a CORS preflight, so only the `SameSite` cookie or a filter like the one above stops it from reaching the endpoint with the visitor's session.

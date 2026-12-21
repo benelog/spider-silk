@@ -3,22 +3,23 @@
 
 A request filter runs before routing, a route filter runs around a matched handler, and a response filter runs on every response.
 An exception handler turns an exception a handler threw into a response.
-A status page fills in the body of a response that ended on a status with no body.
-The diagram shows where each one runs, for one request through `AppServlet`.
+A status page supplies the body of an error response that has none.
+The diagram shows where each one runs for one request through `AppServlet`.
 
 .One request through AppServlet
 image::request-pipeline.svg[Request filters run before routing; the router finds a match; the before-route filters, the handler, the after-route filters, and the template renderer run in that order; an exception handler answers for anything that threw, and a status page fills an empty error body; then the response filters run, and the response is decorated, written, and logged,link=self]
 
 Static files answer only when no route matched, and only for `GET` and `HEAD`.
-CORS, compression, and the security headers, which xref:cors-compression-and-security-headers.adoc[CORS, Compression, and Security] describes, run after every answer, the static file and the error response included, which is why they are not after-filters.
+CORS, compression, and the security headers apply to every response, static files and errors included, so they are not after-filters.
+xref:cors-compression-and-security-headers.adoc[CORS, Compression, and Security] describes them.
 
 == Filters
 
 `beforeRequest` runs before routing for every request its path pattern matches, including static files, 404s, 405s, HEAD, and automatic OPTIONS.
-`beforeRoute` runs only for a matched route and exposes its path variables, and the route itself through `req.route()`.
-`afterRoute` runs only when that handler returns normally.
-All three take an optional path pattern and cover their whole scope when given none.
-A route group's `beforeRequest` resolves its prefix in the same way as its route filters.
+`beforeRoute` runs only for a matched route, and can read its path variables and the route itself, through `req.route()`.
+`afterRoute` runs only when the route's handler returns normally.
+All three take an optional path pattern and without one run for every request in their scope.
+A route group's `beforeRequest` takes the group's prefix, as its route filters do.
 Path variables are unavailable in request filters, even when the filter pattern contains a variable.
 
 Use `beforeRequest` when authorization must also cover static files and unmatched paths:
@@ -30,12 +31,12 @@ app.beforeRequest("/admin/*", req -> req.session().get("user") == null
         : null);
 ----
 
-A request filter's early response or exception uses the normal template, error, response-filter, and decoration pipeline.
-Request filters execute in registration order before all route filters, regardless of the order the two kinds were registered.
+A response that a request filter returns, or an exception it throws, goes through the same template rendering, error handling, response filters, and decoration as a handler's.
+Request filters run in registration order, and always before the route filters, even those registered earlier.
 A request filter runs before a CORS preflight is answered and can reject that OPTIONS request, so an authorization filter must let preflights through when the application uses CORS.
 
 For a guard that needs a matched route's path variables, use `beforeRoute`.
-A trailing `*` covers the prefix _and_ everything under it, so `++/admin/*++` guards `/admin` as well as `/admin/users`, which is what a guard almost always means:
+A trailing `*` covers the prefix _and_ everything under it, so `++/admin/*++` guards `/admin` as well as `/admin/users`:
 
 [source,java]
 ----
@@ -46,8 +47,8 @@ app.beforeRoute("/admin/*", req -> req.session().get("user") == null
 
 A filter path follows the xref:routing.adoc[route pattern rules], so `++/admin/**++`, `++/admin*++`, and `++/admin/*.json++` throw `IllegalArgumentException` at registration instead of registering a guard that covers nothing.
 
-A before-filter that returns a response ends the request there.
-Returning `null` continues to the next filter and then to routing or the matched handler.
+When a before-filter returns a response, neither the later filters nor the handler run.
+When it returns `null`, processing continues with the next filter, and then with routing or the matched handler.
 Throw `new HttpException(HttpStatus.UNAUTHORIZED, "...")` to reject without a body of your own, and let `statusPage(HttpStatus.UNAUTHORIZED, ...)` render it.
 
 An after-filter takes the response the route returned and hands back a replacement, or that same response to leave it unchanged:
@@ -57,19 +58,18 @@ An after-filter takes the response the route returned and hands back a replaceme
 app.afterRoute("/api/*", (req, res) -> res.header("Cache-Control", "no-store"));
 ----
 
-A `WebResponse` method returns a new response and leaves the one it was called on unchanged, so a filter returns what it built.
+A `WebResponse` method leaves the response it was called on unchanged, so a filter has to return the new one.
 `res.header("X-Trace", id);` on a line of its own, followed by `return res;`, sends no `X-Trace` header.
 
-An after-filter runs only when a route handler returned normally.
-A before-filter's early answer, an exception handler's answer, a router 404 or 405, the automatic `OPTIONS` answer, and a static file never reach it.
+An after-filter never sees a response that a before-filter returned, an exception handler's answer, a router 404 or 405, the automatic `OPTIONS` answer, or a static file.
 `++beforeRoute("/admin/*", ...)++` does not run for a static file served under `/admin`.
 Use `++beforeRequest("/admin/*", ...)++` to guard those files as well.
 
 [#request-attributes]
 == Request attributes
 
-`req.attributes()` carries a value from a filter to the handler, within the one request they share.
-A guard that resolves the caller from a token stores the caller there, and the handler reads it back:
+`req.attributes()` carries a value from a filter to the handler within one request.
+A guard that resolves the caller from a token stores the caller there, and the handler reads it:
 
 [source,java]
 ----
@@ -87,27 +87,26 @@ app.get("/api/me", req -> {
 });
 ----
 
-`req.attributes()` answers a `RequestAttributes`, which has the methods of `req.session()` apart from `invalidate()`.
-`get(key, Class<T>)` reads under a named type.
-A value of another type fails on that line with an `IllegalStateException` that names the key and both types, and the request answers 500.
-`get(key)` leaves the cast to the assignment.
-Both answer null for a key that holds no value.
-`set(key, value)` stores a value, a null value removes it, and `remove(key)` removes it by name.
+`req.attributes()` returns a `RequestAttributes`, which has the methods of `req.session()` apart from `invalidate()`.
+`get(key, Class<T>)` reads the value as the type given.
+A value of another type throws an `IllegalStateException` that names the key and both types, and the request answers 500.
+`get(key)` casts to the type of the variable it is assigned to.
+Both return null for a key that holds no value.
+`set(key, value)` stores a value, and `remove(key)` or a null value removes it.
 
-The values are the servlet request's attributes.
-A filter, the handler, a status page, a response filter, and the request logger each hold a `WebRequest` of their own over that one servlet request, so each of them reads what an earlier one wrote.
-A value that a servlet filter or the container stored with `setAttribute` reads back under the same key, and `raw().getAttribute(key)` reads what `attributes()` stored.
-Keys that start with `net.benelog.spidersilk.` are the framework's own, and every method refuses them with an `IllegalArgumentException`.
+The values are stored as attributes of the servlet request.
+A filter, the handler, a status page, a response filter, and the request logger all work on that one servlet request, so each of them can read what an earlier one stored.
+A value that a servlet filter or the container stored with `setAttribute` can be read under the same key, and `raw().getAttribute(key)` reads what `attributes()` stored.
+Keys that start with `net.benelog.spidersilk.` are reserved for the framework, and every method refuses them with an `IllegalArgumentException`.
 
-A value lasts as long as its request.
-A value the next request needs belongs in the session, which xref:sessions-and-flash.adoc[Sessions and Flash] describes.
-`TestRequest.attribute(key, value)` puts a value in place for a handler tested on its own, as xref:testing.adoc[Testing] describes.
+A value that a later request needs belongs in the session, which xref:sessions-and-flash.adoc[Sessions and Flash] describes.
+`TestRequest.attribute(key, value)` sets a value for a handler that is tested without its filters, as xref:testing.adoc[Testing] describes.
 
 [#response-filters]
 == Response filters
 
-`responseFilter(filter)` runs on every response the framework answers, including the ones an after-filter never sees.
-A header that every response has to carry belongs here:
+`responseFilter(filter)` runs on every response the framework sends, including the ones an after-filter never sees.
+Use it for a header that every response has to carry:
 
 [source,java]
 ----
@@ -117,9 +116,9 @@ app.responseFilter((req, res) -> res.header("X-Request-Id", requestId()));
 The filter takes the request and the response about to be sent, and returns a replacement or the response passed in to leave it unchanged.
 Returning null from `afterRoute` or `responseFilter` is a programming error, and the framework throws a `NullPointerException` that is handled like any other exception.
 Several filters run in registration order, each on the response the one before it returned.
-The request carries the path variables of the route that matched, when one did.
+When a route matched, the filter can read its path variables from the request.
 
-A response filter runs once the answer has been worked out and before it is decorated:
+A response filter runs after the answer has been worked out and before it is decorated:
 
 . Request filters run before routing and may answer immediately.
 . Route filters and the matched handler answer, or the answer is a static file, the router's 404 or 405, or the automatic `OPTIONS` answer.
@@ -128,15 +127,16 @@ A response filter runs once the answer has been worked out and before it is deco
 . The response is decorated: `Vary: Accept`, CORS, the security headers, and compression are applied, in that order.
 . The response is written and logged.
 
-A response filter therefore sees the error body and the rendered page, and cannot undo CORS, a security header, or compression, since those are applied to what it returns.
-Its answer is final: an empty 404 it returns does not go back to `statusPage(HttpStatus.NOT_FOUND, ...)` for a body.
+A response filter therefore sees the error body and the rendered page.
+It cannot undo CORS, a security header, or compression, because those are applied to the response it returns.
+Status pages do not run again after it: an empty 404 it returns is sent without the body of `statusPage(HttpStatus.NOT_FOUND, ...)`.
 
-A filter that throws is answered the way a handler that throws is.
-The exception reaches the `exception(Type, handler)` handlers, then `statusPage(status, ...)`, and the answer to it is decorated and written without running the response filters again, so a filter that always fails cannot fail in a loop.
+An exception thrown in a response filter is handled like one thrown in a handler, by the `exception(Type, handler)` handlers and then `statusPage(status, ...)`.
+The resulting answer is decorated and written without running the response filters again, so a filter that always fails does not cause a loop.
 
-A response filter changes a response and does not authorize a request.
-The handler has already run by the time it is called, so authorization belongs in `beforeRequest` or `beforeRoute`, depending on its scope.
-What a `WebResponse.raw(...)` writer writes to the servlet response, and a failure after the response is committed, happen after the filter, so the filter cannot change them.
+A response filter cannot authorize a request, because the handler has already run by the time it is called.
+Authorization belongs in `beforeRequest` or `beforeRoute`, depending on which requests it has to cover.
+A `WebResponse.raw(...)` writer runs after the response filters, so they cannot change what it writes to the servlet response, nor a failure after the response is committed.
 
 == Exception handlers
 
@@ -150,45 +150,46 @@ app.exception(NoSuchDeckException.class,
         (req, e) -> WebResponse.text(e.getMessage()).status(HttpStatus.NOT_FOUND));
 ----
 
-The handler for the most specific type the exception is an instance of runs, whatever order the handlers were registered in.
-`DeckException` and `NoSuchDeckException` are exceptions the application defines, the second extending the first, so a missing deck reaches the second handler above rather than the first.
+When several registered types match the exception, the handler for the most specific one runs, whatever the registration order.
+`NoSuchDeckException` extends `DeckException` in this example, so a missing deck reaches the second handler rather than the first.
 Registering a type twice replaces the first handler.
 
 Map a status to an exception type the application defines, not to `IllegalArgumentException`.
-The JDK and the framework also throw `IllegalArgumentException` for a programming error, and a handler for it would answer that bug with a 404 instead of a 500.
+The JDK and the framework also throw `IllegalArgumentException` for a programming error, and a handler that answers 404 for it would hide that bug as a missing resource.
 
-An `HttpException` is a status the handler chose, not a failure.
-It answers with its status and message and goes to `statusPage(status, ...)` for its body, and a handler registered for a broader type such as `RuntimeException` never sees it.
-A handler registered for `HttpException` itself, or for a subtype of it, does.
-An exception handler may throw an `HttpException` too, and it answers with that status and goes to `statusPage(status, ...)`, as one a handler threw does.
-Anything else an exception handler throws answers 500.
-The framework rejects bad input with an `HttpException` of its own.
-A body that is not JSON, a body a reader rejects, and a parameter that does not parse each answer 400 that way, and a handler for `JsonException` or `IllegalArgumentException` never sees them.
+An `HttpException` states the status to answer with, and does not count as a failure.
+It answers with its status and message, and `statusPage(status, ...)` can supply the body.
+A handler registered for a broader type such as `RuntimeException` does not receive it, but one registered for `HttpException` or a subtype of it does.
+An exception handler may throw an `HttpException` too, with the same result as one a handler threw.
+Any other exception it throws answers 500.
+The framework itself rejects bad input with an `HttpException`.
+A body that is not JSON, a body a reader rejects, and a parameter that does not parse each answer 400 that way, so a handler for `JsonException` or `IllegalArgumentException` does not receive them.
 
 Any other exception that no handler covers answers 500 and is logged.
-An `Error` such as an `AssertionError` answers the same 500, with the headers that the response filters, CORS, and the security headers add to every answer, since `exception(Type, handler)` takes an `Exception` type only.
-Whether an exception handler or the framework's 500 answered it, the exception is reported to the xref:request-logging.adoc[request logger] as `completion.thrown()`, so recording failures does not take a catch-all handler.
-A template that fails to render throws inside the handler's own dispatch, so it reaches these handlers too.
+`exception(Type, handler)` takes an `Exception` type only, so an `Error` such as an `AssertionError` always answers this 500.
+The response filters, CORS, and the security headers apply to it as to any other response.
+Either way, whether a handler answered it or not, the exception is reported to the xref:request-logging.adoc[request logger] as `completion.thrown()`, so recording failures does not take a catch-all handler.
+Templates are rendered while exception handling still applies, so an exception from a template reaches these handlers too.
 
 == Status pages
 
-`statusPage(status, handler)` fills in the body for any response that ended on that status with no body, whether from the router, from an `HttpException`, or from a handler that returned `WebResponse.empty(HttpStatus.FORBIDDEN)`.
-`statusPage(HttpStatus.NOT_FOUND, handler)` therefore styles the router's own 404 and every handler-made one alike, in one registration.
-A response that already carries a body is left alone.
-What the status page's handler returns keeps the headers the framework had already worked out, such as the `Allow` of a 405.
+`statusPage(status, handler)` supplies the body of every response with that status, 400 or above, that has none.
+The response may come from the router, from an `HttpException`, or from a handler that returned `WebResponse.empty(HttpStatus.FORBIDDEN)`.
+`statusPage(HttpStatus.NOT_FOUND, handler)` therefore covers both the router's 404 and those that handlers return.
+A response that already carries a body is left unchanged.
+The response the status page returns keeps the headers already set, such as the `Allow` of a 405.
 It answers with the registered status unless it sets one of its own.
-Inside a status page's handler, `req.errorMessage()` is the plain-text message the framework would have used.
-`req.errorStatus()` is the status the handler fills, so one handler registered for several statuses answers each with its own, as <<json-errors>> shows.
+Inside a status page's handler, `req.errorMessage()` is the plain-text message the framework would otherwise have sent as the body.
+`req.errorStatus()` is the status being answered, so one handler can serve several statuses, as <<json-errors>> shows.
 Outside a status page, `req.errorStatus()` is null.
 
-The registrations are readable back.
-`app.hooks()` reports the filters, the response filters, and the status pages the way `app.routes()` reports the routes, in xref:route-introspection.adoc#hooks[Route Introspection].
+`app.hooks()` lists the registered filters, response filters, and status pages, as `app.routes()` lists the routes, and xref:route-introspection.adoc#hooks[Route Introspection] describes it.
 
 [#json-errors]
 == One error shape for a JSON API
 
-A JSON API answers every error in one JSON shape by registering one handler as the status page of every error status.
-The handler reads the status it fills from `req.errorStatus()` and the framework's message from `req.errorMessage()`:
+A JSON API can answer every error in one JSON shape by registering one handler as the status page of every error status.
+The handler reads the status from `req.errorStatus()` and the framework's message from `req.errorMessage()`:
 
 [source,java]
 ----
@@ -204,12 +205,11 @@ for (HttpStatus status : HttpStatus.values()) {
 
 The router's 404 then answers `{"status":404,"message":"Not Found: /api/nope"}`.
 A 405 answers in the same shape and keeps its `Allow` header.
-`req.errorStatus()` is never null inside a status page.
-`req.errorMessage()` is null when a handler answered a bare status, so `WebResponse.empty(HttpStatus.FORBIDDEN)` answers `{"status":403,"message":null}`.
+`req.errorMessage()` is null when a handler returned a status with no body, so `WebResponse.empty(HttpStatus.FORBIDDEN)` answers `{"status":403,"message":null}`.
 A status left out of the loop keeps the framework's `text/plain` body.
-A status page does not shape every answer.
-A body that fails while it is written and a status page that throws answer the framework's plain-text 500, and a request the container refuses before the application runs gets the container's own answer.
-`app.hooks()` reports one status page for each status the loop registered.
+Two kinds of answer do not pass through a status page.
+When a body fails while it is written, before anything is sent, or a status page itself throws, the framework answers its plain-text 500.
+A request that the container refuses before the application runs gets the container's own answer.
 
 An error reaches a status page in one of two forms:
 
@@ -217,12 +217,12 @@ An error reaches a status page in one of two forms:
   The framework rejects bad input with an `HttpException`: a missing or unparseable parameter, a body that is not JSON or that a reader rejects, a body over the limit, an empty or dot segment in the path, and a request that `accepts(...)` answers 406.
   An `HttpException` the application throws takes the same path.
   Any other exception that no handler covers answers 500.
-* A bare status never passes the exception handlers.
-  The router's 404 and 405 are bare statuses, and so is a `WebResponse.empty(status)` that a handler or a filter returns.
+* A status with no body does not pass the exception handlers.
+  The router's 404 and 405 are of this kind, and so is a `WebResponse.empty(status)` that a handler or a filter returns.
 
-The loop covers both forms, so a JSON API needs no `exception(HttpException.class, ...)` and no `exception(Exception.class, ...)` for its shape.
-An exception no handler covers still answers 500 through the status page, so it is still written to the servlet log, which a handler for `Exception` would skip.
-An exception handler that maps an application's exception to a status throws an `HttpException` rather than building a body, so the answer reaches the status page and takes the shape:
+The loop covers both forms, so a JSON API needs no `exception(HttpException.class, ...)` and no `exception(Exception.class, ...)` to get this shape.
+Leaving out a handler for `Exception` also keeps the servlet log: the framework logs an exception only when no handler covers it.
+To map an application's exception to a status in the same shape, throw an `HttpException` from its exception handler rather than building a body:
 
 [source,java]
 ----
@@ -231,7 +231,7 @@ app.exception(NoSuchDeckException.class, (req, e) -> {
 });
 ----
 
-An application that serves HTML pages and JSON under `/api` branches inside the one status page on `req.path()`:
+An application that serves HTML pages and JSON under `/api` uses one status page that branches on `req.path()`:
 
 [source,java]
 ----
@@ -241,6 +241,5 @@ Handler errorPage = req -> req.path().startsWith("/api/")
 ----
 
 Registered in the same loop, it answers `/api/nope` with the JSON above and `/nope` with the rendered `error` template.
-A branch on `req.accepts(...)` fails for a caller that takes none of the offered types.
-`accepts` throws its 406 inside the status page, and a status page that throws answers a plain-text 500.
-A status page that negotiates therefore reads `req.acceptedTypes()`, which never throws.
+To branch on the `Accept` header instead, read `req.acceptedTypes()`, which never throws.
+`req.accepts(...)` throws a 406 for a client that takes none of the offered types, and a status page that throws answers a plain-text 500.

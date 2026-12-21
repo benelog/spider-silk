@@ -2,27 +2,26 @@
 :navtitle: The Response
 
 A `WebResponse` is an immutable value.
-Every method returns a new response, so an after-filter can rewrite the response a route returned.
+Every method returns a new response and leaves the one it was called on unchanged.
 A change whose result is left unused is therefore not applied.
-`WebResponse` carries Error Prone's `@CheckReturnValue`, so Error Prone and IntelliJ flag such a call at compile time.
+`WebResponse` carries Error Prone's `@CheckReturnValue`, so Error Prone and IntelliJ warn about such a call.
 
 The immutability covers the status, the headers, the cookies, and the entries of a template model.
-A cookie is copied when it is added and again when `cookies()` hands it out, so changing a `Cookie` object afterwards changes nothing the response sends.
-A template model is a `Model`, which is immutable, so nothing the handler does after building it affects the page.
-The copies are shallow, and a mutable object stored as a model value is still the one the handler passed.
-The array of a `bytes` body and the writer of a `stream` body are handed over rather than copied, because those two bodies exist to avoid a second copy of a large body.
-The value of a `json` body is held rather than copied as well, and is read when the answer is written, so a value the handler changes after returning it changes the answer.
+A cookie is copied when it is added and again when `cookies()` hands it out, so changing a `Cookie` object afterwards does not affect the response.
+A template model is an immutable `Model`, so its entries cannot change after it is built.
+The copies are shallow, so a change to a mutable object stored as a model value does show on the page.
+The array of a `bytes` body and the writer of a `stream` body are not copied, to spare a large body a second copy in memory.
+The value of a `json` body is not copied either, and is read when the answer is written, so changing it after returning the response changes the answer.
 
 == Bodies
 
 Each kind of body has a static factory on `WebResponse`: `html`, `text`, `rawJson(text)`, `json(JsonValue)`, `json(value, writer)`, `jsonArray(sink -> ...)`, `ndjson(sink -> ...)`, `bytes(contentType, data)`, `template(name)`, `template(name, model)`, `stream(contentType, out -> ...)`, `file(path)`, `sse(stream -> ...)`, `raw((req, res) -> ...)`.
 The content type is the first argument of every body that takes one.
-A template name carries no extension.
-The engine appends its own, as xref:templates.adoc[Templates] describes.
+A template name carries no extension, because the engine appends its own, as xref:templates.adoc[Templates] describes.
 
 `body()` returns a sealed `WebResponse.Body`: `Empty`, `Text`, `Bytes`, `Json`, `Template`, `Streamed`, `Sse`, or `Raw`.
-A `switch` over it needs no default case, and a test can assert on the answer without a servlet response to read it out of.
-`WebResponse.json` answers with `Json`, which holds the value and its writer, and its `toJson()` writes the document for a test to read:
+A `switch` over it needs no default case, and a test can assert on the body without a servlet response.
+The body of `WebResponse.json` is a `Json`, which holds the value and its writer, and its `toJson()` returns the document as a string for a test to compare:
 
 [source,java]
 ----
@@ -36,13 +35,13 @@ assertThat(response.header("Location")).isEqualTo("/api/decks/1");
 assertThat(((WebResponse.Json<?>) response.body()).toJson()).isEqualTo("{\"id\":1}");
 ----
 
-The servlet writes a `Json` body once every filter has answered, while exception handling still applies, so a writer that throws reaches an exception handler.
-It writes the document into the buffer the thread keeps, sends that buffer after a `Content-Length`, and hands it back to the thread, so no array the size of the document is allocated on the way to the client.
-The buffer never leaves the servlet, so a response held as a constant or kept by a filter is written again for every request it answers.
+The servlet serializes a `Json` body after every filter has run and while exception handling still applies, so an exception that the writer throws reaches an exception handler.
+It writes the document into a buffer that each thread reuses, and sends that buffer with its `Content-Length`, so no array the size of the document is allocated per response.
+The response itself does not keep the serialized document, so a response held as a constant or kept by a filter is serialized again for every request it answers.
 
 `body(replacement)` preserves all headers.
 You must update or remove metadata that describes the previous body, including `Content-Length`, `ETag`, `Last-Modified`, and `Content-Encoding`.
-Set `Content-Type` to the replacement type when it changes.
+Set `Content-Type` as well when the type changes.
 For example, a filter replacing a body with plain text removes its old metadata:
 
 [source,java]
@@ -69,18 +68,17 @@ app.get("/decks/{deckId}/export", req ->
                 .attachment("deck.csv"));
 ----
 
-The type comes from the extension, looked up in the same table static files use, and an extension that table does not know answers `application/octet-stream`.
-When a file's name says nothing useful about its content, `.contentType(...)` states the type and overrides the one worked out from the name.
-The table itself is not public: an application uses it only by answering with a file.
+The type comes from the extension, looked up in the same internal table static files use, and an unknown extension becomes `application/octet-stream`.
+When the file name does not reveal the type, state it with `.contentType(...)`, which overrides the one taken from the name.
 
 `attachment(name)` sets `Content-Disposition`, so the browser saves the answer under that name.
-A header value is ISO-8859-1 on the wire, and a quote would end the quoted name early.
-A name outside printable ASCII, or one holding a quote or a backslash, therefore also goes out as RFC 6266's `filename*`, percent-encoded UTF-8, beside an ASCII fallback with `"` and `\` escaped.
-RFC 6266 has a browser that understands `filename*` prefer it to `filename`, and Chrome, Edge, Firefox, and Safari all understand it, so `attachment("덱.csv")` is saved as `덱.csv`.
+A header value cannot carry non-ASCII characters reliably, and an unescaped quote would end the quoted name early.
+For a name outside printable ASCII, or one holding a quote or a backslash, the header therefore carries two forms: an ASCII fallback in `filename` with `"` and `\` escaped, and the whole name in RFC 6266's `filename*` as percent-encoded UTF-8.
+RFC 6266 tells a browser to prefer `filename*`, and Chrome, Edge, Firefox, and Safari all support it, so `attachment("덱.csv")` is saved as `덱.csv`.
 A control character in the name, a line break included, throws `IllegalArgumentException`.
 
 A path that is not a readable regular file throws `UncheckedIOException` rather than answering 404.
-The framework cannot tell an export that was cleaned up from a path the handler built wrong, and the handler can.
+The framework cannot tell an export that was deleted from a path the handler built wrong, but the handler can.
 A handler that wants a 404 for a missing file checks for the file before calling `file`:
 
 [source,java]
@@ -91,17 +89,16 @@ if (!Files.isRegularFile(export)) {
 return WebResponse.file(export);
 ----
 
-The check inside `file(path)` runs when the response is built, not while the body is written, so the failure is still inside the handler and `app.exception(...)` can answer it.
+The check inside `file(path)` runs when the response is built, not while the body is written, so the exception is thrown inside the handler and `app.exception(...)` can handle it.
 
-`file(path)` sets no `ETag` or `Last-Modified` and answers no conditional request, both of which belong to xref:static-files.adoc[Static Files].
-A file a handler chose is not a static file, and only the handler knows whether it can change.
+`file(path)` sets no `ETag` or `Last-Modified` and does not handle conditional requests, unlike xref:static-files.adoc[static files].
+Only the handler knows whether the file it chose can change.
 
 [#headers]
 == Headers
 
-`header(name, value)` sets a header and `header(name)` reads one back, under any spelling of the name.
-Field names are case-insensitive in HTTP, and the map that holds the headers compares them the same way.
-`withoutHeader(name)` removes a header under any spelling and preserves the other headers, cookies, status, and body.
+`header(name, value)` sets a header and `header(name)` reads one back, ignoring the case of the name.
+`withoutHeader(name)` removes a header in the same way and preserves the other headers, cookies, status, and body.
 
 [source,java]
 ----
@@ -112,11 +109,11 @@ response.headers(); // every field, in the order they were set
 ----
 
 A response holds one value per field.
-Setting a field again, under whatever spelling, replaces the value and leaves the name and its position alone, so `headers()` reads back exactly what goes on the wire.
-`vary(field)` is the one method that adds rather than replaces, because `Vary` holds a list and compression and CORS each add a field to it (`Accept-Encoding` and `Origin`).
+Setting a header again replaces its value and keeps the name's original spelling and position.
+`vary(field)` adds to the header instead of replacing it, because `Vary` holds a list and compression and CORS each add a field to it (`Accept-Encoding` and `Origin`).
 
-A header sent more than once is out of scope, and `headers()` says so by its type: a `Map<String, String>` holds one value per name.
-Cookies are the exception that has a list of its own, added with `cookie(...)` and read back with `cookies()`.
+`WebResponse` does not support sending the same header more than once: `headers()` returns a `Map<String, String>`, with one value per name.
+Cookies are the exception: they have a list of their own, added to with `cookie(...)` and read with `cookies()`.
 Any other header that must repeat, such as two `Link` lines in one answer, is written through `raw`:
 
 [source,java]
@@ -132,14 +129,14 @@ return WebResponse.raw((req, res) -> {
 
 These factories answer with a status and no body: `empty()`, `empty(HttpStatus)`, `noContent()`, `redirect(location)`, `redirect(location, HttpStatus)`.
 
-A status is an `HttpStatus` constant, so a code that does not exist cannot be written.
-`HttpStatus.of(int)` looks one up when the number arrives only at runtime.
+A status is an `HttpStatus` constant rather than an int, so a code that does not exist does not compile.
+`HttpStatus.of(int)` looks up a status whose number is known only at runtime.
 
 == Redirects
 
 `redirect(location)` answers **302 Found**, with the location in the `Location` header.
-A character a header cannot carry, anything outside ASCII, a space, or a control character, is percent-encoded as UTF-8, as a browser encodes an `href`, and the rest goes out as given: `redirect("/decks/한국어")` sends `/decks/%ED%95%9C%EA%B5%AD%EC%96%B4`.
-A path without a scheme or a host, like `/decks/3`, is what an application normally wants, and HTTP allows it in `Location`.
+A character a header cannot carry, anything outside ASCII, a space, or a control character, is percent-encoded as UTF-8, as a browser encodes an `href`, and the rest is sent as given: `redirect("/decks/한국어")` sends `/decks/%ED%95%9C%EA%B5%AD%EC%96%B4`.
+The location is usually a path without a scheme or a host, like `/decks/3`, which HTTP allows in `Location`.
 
 [source,java]
 ----
@@ -149,19 +146,17 @@ WebResponse.redirect("/new-home", HttpStatus.MOVED_PERMANENTLY); // 301, moved f
 WebResponse.redirect("/api/v2/decks", HttpStatus.PERMANENT_REDIRECT); // 308, keeps the method
 ----
 
-302 is the default because a redirect is reversible only while it is temporary.
-Browsers and intermediaries cache a 301, often indefinitely, so a wrong one keeps sending visitors to the wrong place long after the code is fixed.
+302 is the default because a wrong one is easy to correct: browsers do not cache it unless the response says so.
+A 301 is cached, often indefinitely, so a wrong one keeps sending visitors to the wrong place long after the code is fixed.
 302 is also what `HttpServletResponse.sendRedirect` sends, and what Javalin, Spark, Spring Web MVC, Express, Rails, and Django all default to.
 
-The second argument states another status, and takes an `HttpStatus` rather than an int for the same reason every other status does.
-It throws `IllegalArgumentException` for anything that is not a 3xx.
-A `Location` header on a 200 is not a redirect, and failing at the call is better than shipping a response no client will follow.
+The second argument sets another status, and throws `IllegalArgumentException` for one that is not a 3xx.
+A client does not follow the `Location` header of a 200, so the mistake is reported at the call instead of sending such a response.
 
-Two cases beyond 301 and 302 are worth knowing.
-303 tells the client to fetch the target with a GET, which is what a redirect after a POST means.
-302 does that job in practice, and 303 says it exactly.
-307 and 308 keep the request method.
-A browser following a 301 or 302 after a POST will usually issue a GET, and those two forbid the change.
+Two other cases call for a status of their own.
+303 tells the client to fetch the target with a GET, which is what a redirect after a POST intends.
+Browsers also switch to GET after a 302 to a POST, but the specification only permits that, while 303 requires it.
+307 and 308 forbid that change, so the client repeats the request to the target with the same method and body.
 
 [#cookies]
 == Cookies
@@ -174,19 +169,17 @@ return WebResponse.html(page)
         .expireCookie("stale");
 ----
 
-`cookie(name, value)` and `cookie(name, value, maxAge)` set `Path=/`, `HttpOnly`, and `SameSite=Lax`, which is what a cookie holding anything worth stealing should have.
-`cookie(Cookie)` takes a hand-built `jakarta.servlet.http.Cookie` for `Secure`, a `Domain`, or `SameSite=None`.
-The response keeps a copy of it, attributes included.
+`cookie(name, value)` and `cookie(name, value, maxAge)` set `Path=/`, `HttpOnly`, and `SameSite=Lax`, which suit any cookie that neither a script on the page nor another site has to use.
+`cookie(Cookie)` takes a `jakarta.servlet.http.Cookie` you build yourself, for `Secure`, a `Domain`, or `SameSite=None`.
 `expireCookie(name)` tells the browser to delete a cookie set with the defaults.
 It adds a `Set-Cookie` for that name with `Max-Age=0` rather than taking a cookie out of this response.
-A cookie set with another path or a domain is expired with `cookie(Cookie)`, carrying the same path and domain and a max age of zero.
-A value RFC 6265 does not allow, one with a space, a comma, a semicolon, a backslash, a quote, or anything outside ASCII, throws `IllegalArgumentException` where the cookie is set, so it reaches `exception(...)` like any other failure of the handler.
-A value that has to carry such characters is encoded first, with `Base64.getUrlEncoder()` for instance.
+To expire a cookie set with another path or a domain, pass `cookie(Cookie)` a cookie with the same path and domain and a max age of zero.
+A cookie value that holds a space, a comma, a semicolon, a backslash, a quote, or anything outside ASCII is not allowed by RFC 6265, and throws `IllegalArgumentException` where the cookie is set.
+Encode a value that has to carry such characters first, with `Base64.getUrlEncoder()` for instance.
 xref:request.adoc[The Request] covers reading the cookies the client sent.
 
 == The lambda families
 
-`stream`, `sse`, and `raw` each take a lambda of their own, and the suffix of the lambda's type names the family it belongs to.
+`stream`, `sse`, and `raw` each take a lambda of their own, and the suffix of the lambda's type tells what it does.
 A `…Handler` answers a request with a `WebResponse`: `Handler` and `ExceptionHandler`.
-A `…Writer` returns nothing and fills the body of a response that has already been decided: `StreamWriter(OutputStream)`, `SseWriter(SseStream)`, and `ServletWriter(HttpServletRequest, HttpServletResponse)`.
-`ServletWriter` therefore belongs to the same family as `StreamWriter`, not to that of `Handler`.
+A `…Writer` returns nothing and writes the body of a response: `StreamWriter(OutputStream)`, `SseWriter(SseStream)`, and `ServletWriter(HttpServletRequest, HttpServletResponse)`.
