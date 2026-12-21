@@ -2,8 +2,7 @@
 :navtitle: FreeMarker
 
 ``spider-silk-freemarker``는 코어에 번들된 jte 대신 https://freemarker.apache.org[FreeMarker]로 렌더링한다.
-xref:tomcat.adoc[Tomcat]이 별도 모듈인 것과 같은 이유로 별도 모듈이다.
-한 엔진에 대한 의존은 그 엔진의 이름을 단 아티팩트에 두고, 코어는 템플릿 의존성이 넷이 아니라 하나인 웹 계층으로 유지된다.
+xref:tomcat.adoc[Tomcat]처럼 별도 모듈로 두어, 애플리케이션은 쓰는 엔진만 추가하고 코어는 jte에만 의존한다.
 
 == 설치
 
@@ -17,7 +16,7 @@ dependencies {
 ----
 
 jte 제외는 선택 사항이다.
-쓰지 않는 엔진을 클래스패스에서 치울 뿐이다.
+쓰지 않는 엔진을 클래스패스에서 뺄 뿐이다.
 
 == 렌더링
 
@@ -29,18 +28,18 @@ new App()
                 WebResponse.template("deck", Model.of("deck", service.deck(req.pathParamLong("deckId")))));
 ----
 
-이는 ``classpath:/freemarker/deck.ftlh``를 렌더링하며, UTF-8로 읽고 파싱된 템플릿은 캐시한다.
-``model.asMap()``이 곧 데이터 모델이므로, ``${deck.name}``은 ``Model.of("deck", ...)``의 `deck` 항목을 읽는다.
+이 핸들러는 ``classpath:/freemarker/deck.ftlh``를 렌더링하며, 템플릿은 UTF-8로 읽고 파싱한 결과를 캐시한다.
+모델의 항목이 곧 FreeMarker의 데이터 모델이므로, ``${deck.name}``은 ``Model.of("deck", ...)``의 `deck` 항목을 읽는다.
 
 == 여기서 이스케이프는 결정 사항이다
 
-``new FreeMarkerTemplates(root)``는 ``HTMLOutputFormat``을 설정하므로, ``${}``는 HTML 이스케이프되고 ``${x?no_esc}``는 값 하나를 이스케이프 없이 쓴다.
-FreeMarker 자체는 출력 형식이 지시하기 전까지 아무것도 이스케이프하지 않는다.
-이 기본값이 다른 세 엔진과 다른 유일한 지점이며, 이 모듈이 한 줄짜리 코드가 아니라 모듈로 존재하는 주된 이유다.
+``new FreeMarkerTemplates(root)``는 ``HTMLOutputFormat``을 설정하므로 ``${}``는 HTML 이스케이프되고, 값 하나만 이스케이프 없이 쓰려면 ``${x?no_esc}``로 쓴다.
+FreeMarker는 출력 형식을 설정하지 않으면 아무것도 이스케이프하지 않지만, Handlebars와 Thymeleaf, 그리고 코어가 설정한 jte는 기본으로 HTML을 이스케이프한다.
+출력 형식을 설정하는 것이 이 모듈을 따로 둔 주된 이유이며, 한 줄짜리 ``TemplateRenderer``로 연결하면 이 설정을 빠뜨리기 쉽다.
 
 기본 접미사는 ``.ftlh``로, FreeMarker가 별도 설정 없이 HTML 템플릿으로 인식하는 확장자다.
-따라서 이스케이프는 두 번 명시된다: 한 번은 설정에서, 한 번은 모든 템플릿의 이름에서다.
-직접 정한 접미사를 쓰면 이름 쪽의 명시는 사라지지만, 설정에 따라 여전히 이스케이프된다:
+따라서 HTML 이스케이프는 설정과 각 템플릿의 확장자, 두 곳에서 지정된다.
+다른 접미사를 쓰면 확장자로는 지정되지 않지만, 설정에 따라 여전히 이스케이프된다:
 
 [source,java]
 ----
@@ -48,13 +47,12 @@ app.templates(new FreeMarkerTemplates("freemarker") // classpath:/freemarker
         .suffix(".ftl")); // .../deck.ftl, still escaped
 ----
 
-접미사는 덧붙일 뿐 검사하지 않으므로, 확장자를 아직 달고 있는 이름은 접미사가 두 번 붙은 채로 조회된다.
-클래스패스 로더는 자체 확장자를 덧붙이지 않으므로, 이름에 붙는 확장자는 접미사 하나뿐이다.
+접미사는 이름이 이미 그 접미사로 끝나더라도 항상 덧붙인다: 위 설정에서 이름을 ``deck.ftl``로 쓰면 ``deck.ftl.ftl``을 찾는다.
 
 == 직접 정하는 설정
 
-다른 생성자는 ``Configuration``을 받으며, 객체 래퍼, 공유 변수, 파일 시스템 로더는 여기에 들어간다.
-모듈은 그 ``Configuration``을 그대로 쓰고 자신의 설정은 하나도 적용하지 않으므로, 이스케이프, 예외 처리, 인코딩은 다시 설정해야 한다.
+객체 래퍼, 공유 변수, 파일 시스템 로더를 직접 정하려면 ``Configuration``을 받는 다른 생성자를 쓴다.
+모듈은 넘겨받은 ``Configuration``을 그대로 쓰므로, 이스케이프, 예외 처리, 인코딩도 직접 설정해야 한다.
 
 [source,java]
 ----
@@ -68,13 +66,12 @@ configuration.setSharedVariable("siteName", "Spider Silk");
 app.templates(new FreeMarkerTemplates(configuration));
 ----
 
-``RETHROW_HANDLER``는 내장 설정이 쓰는 것이며, 서버에 맞는 설정이다.
-그러면 실패한 템플릿은 반쯤 렌더링된 페이지에 스택 트레이스를 쓰는 대신 ``app.exception(...)``에 도달한다.
-FreeMarker 자체의 기본값인 ``DEBUG_HANDLER``는 페이지에 스택 트레이스를 쓴다.
+``new FreeMarkerTemplates(root)``도 설정하는 ``RETHROW_HANDLER``는 템플릿의 실패를 ``app.exception(...)``으로 넘긴다.
+FreeMarker 자체의 기본값인 ``DEBUG_HANDLER``는 렌더링하다 만 페이지에 스택 트레이스까지 쓴다.
 
 == 리플렉션
 
-FreeMarker는 ``${deck.name}``을 객체 래퍼를 통해 읽는데, 객체 래퍼는 레코드나 빈을 리플렉션으로 읽는다.
-이는 코어가 아니라 모듈의 리플렉션이다.
+FreeMarker는 ``${deck.name}``을 객체 래퍼로 읽으며, 객체 래퍼는 레코드나 빈을 읽을 때 리플렉션을 쓴다.
+이 리플렉션은 코어가 아니라 모듈에서 일어난다.
 규칙이 적용되는 범위는 xref:reflection-scope.adoc["리플렉션 없음"의 범위]를 참고한다.
-모델 값을 레코드나 빈이 아니라 맵으로 두면 그 리플렉션마저 피할 수 있다.
+모델 값으로 레코드나 빈 대신 맵을 넘기면 이 리플렉션도 피할 수 있다.

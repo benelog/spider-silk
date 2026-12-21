@@ -1,16 +1,17 @@
 = Static Files
 :navtitle: Static Files
 
-An `App` serves `classpath:/public/*` at the root without being asked to, and `staticFiles("/assets")` names a different directory.
-Every response carries an `ETag` and `Last-Modified` derived from the file's modification time and length, so a reload comes back as a bodyless 304 instead of the file again.
-A modification time before 2000 is taken to be a stamp that a reproducible build puts on every file alike.
+An `App` serves `classpath:/public/*` at the root by default, and `staticFiles("/assets")` serves a different classpath directory instead.
+Every response carries an `ETag` and a `Last-Modified` derived from the file's modification time and length, so a reload of an unchanged file is answered with a bodyless 304.
+A modification time before 2000 is treated as a stamp, which a reproducible build puts on every file alike.
 Jib, for one, stamps every file of an image with 1970-01-01T00:00:01Z.
-A stamp is the same for every version of a file, so such a file is tagged by a CRC-32 of its content instead, and carries no `Last-Modified`.
-A file outside a jar is read for that tag once per version of the file, and a version is told by the file's path, modification time, and length, and under a directory root by its change time as well.
-The change time is read because a copy such as `cp -a` or `rsync -a` keeps the stamp but cannot keep the change time.
+A stamp does not change when the file does, so such a file gets an `ETag` from the CRC-32 of its content instead, and no `Last-Modified`.
 A one-character edit that leaves the length unchanged therefore still reaches the browser in the next release.
-The default `Cache-Control: no-cache` means "cache it, but check with me first", which is right for a file whose name stays the same when its content changes.
-For a fingerprinted name, set a long `maxAge`:
+The CRC-32 of a file outside a jar is computed once and kept until the file's modification time, length, or change time (ctime) differs.
+The change time is compared because a copy such as `cp -a` or `rsync -a` preserves the modification time but cannot preserve the change time.
+On a file system without a change time, such as Windows, the CRC-32 is computed on every request.
+The default `Cache-Control: no-cache` lets the browser cache a file but makes it check with the server before each use, which suits a file whose name stays the same when its content changes.
+For a file whose name contains a content hash, set a long `maxAge`:
 
 [source,java]
 ----
@@ -20,19 +21,19 @@ app.staticFiles(StaticFiles.classpath("/public")
 ----
 
 `hostedPath` takes a prefix, not a pattern: `"/assets"` covers everything under it, and `++"/assets/*"++` throws `IllegalArgumentException`.
-A prefix binds no path variable either, so a brace in it, as in `"/users/\{id}"`, throws the same exception.
-A filter path and `Cors.forPath` are the opposite, a pattern that needs the trailing `++*++` to cover what is under it.
+A prefix has no path variables either, so a brace in it, as in `"/users/\{id}"`, throws the same exception.
+Filter paths and `Cors.forPath`, by contrast, take a pattern, which needs the trailing `++*++` to cover what is under it.
 
 Routes are matched first, so a route can shadow a file.
 Directories are never served.
 
-A static file bypasses `beforeRoute` and `afterRoute`, since no route matched.
-`beforeRequest("/admin/*", ...)` can guard files served under `/admin` before static-file lookup.
-A xref:filters-and-errors.adoc#response-filters[response filter] does run on a static file, as do CORS, compression, and the security headers.
+`beforeRoute` and `afterRoute` do not run for a static file, since no route matched.
+`beforeRequest("/admin/*", ...)` runs before the static-file lookup, so it can guard the files under `/admin`.
+A xref:filters-and-errors.adoc#response-filters[response filter] does run for a static file, and CORS, compression, and the security headers apply to it as well.
 The file is opened only when its body is written, so a filter may replace the response or throw without leaving the file open.
-A HEAD and a 304 likewise open nothing, whether the file sits in a directory, on an exploded classpath, or inside a jar.
-Under `app.gzip()`, a HEAD that would be compressed carries no `Content-Length`, since only compressing the whole file would tell it.
-The first request for a file with a stamped time is the one exception to opening nothing: it reads the file once to work out the tag, unless the file is a jar entry, whose CRC-32 the jar's central directory already holds.
+A HEAD and a 304 have no body to write, so they do not open the file.
+With `app.gzip()`, a HEAD of a file that would be compressed carries no `Content-Length`, since the length is known only after compressing the whole file.
+The one exception is a file with a stamped modification time: it is read to compute the CRC-32, unless it is a jar entry, whose CRC-32 is already in the jar's central directory.
 
 == A directory on disk
 
@@ -46,18 +47,18 @@ app.staticFiles(
                 .hostedPath("/uploads"));
 ----
 
-`staticFiles(...)` takes as many roots as you have, and reads them in the order given.
-The first root that holds the file answers, and the rest are not asked.
-Everything else is the same either way: the same validators, the same conditional requests, the same `Cache-Control`, and the same `hostedPath`.
+`staticFiles(...)` takes any number of roots and looks a file up in the order given.
+The first root that holds the file answers.
+A directory root handles validators, conditional requests, `Cache-Control`, and `hostedPath` the same way as a classpath root.
 
-The root is read per request rather than at construction, so a volume that is mounted after the application starts needs no restart, and one that is never mounted answers 404 instead of failing to boot.
+The directory is read on each request, so a volume mounted after the application starts is served without a restart, and one that is never mounted answers 404 instead of failing the startup.
 
-Called with no argument at all, `staticFiles()` serves nothing and leaves every path to routing.
+`staticFiles()` with no argument turns static files off, the default `classpath:/public` included.
 
 == A pre-compressed sibling
 
 `precompressed()` answers from a `.br` or `.gz` file that a build left next to the asset.
-`gzip()` on its own deflates the same unchanging asset again on every request that asks for it, and cannot answer brotli at all, because the JDK ships no encoder:
+`gzip()` alone compresses the same unchanged asset again on every request, and cannot produce brotli, because the JDK ships no brotli encoder:
 
 [source,java]
 ----
@@ -66,23 +67,22 @@ app.staticFiles(StaticFiles.classpath("/public")
         .precompressed()); // app.css.br / app.css.gz answer app.css
 ----
 
-The `.br` sibling answers where both siblings exist and the client takes both.
-Brotli is the smaller of the two, and no other part of core can produce it.
-The answer describes the original either way.
-The `Content-Type` is the original's, since a `.gz` extension is the encoding and not the type.
-The `ETag` and `Last-Modified` are the original's as well, so a browser revalidating across encodings keeps its 304.
-That tag is marked weak on an encoded answer, as `gzip()` marks its own, because the encoded body is the same file but not the same bytes.
+Where both siblings exist and the client accepts both encodings, the `.br` one is sent, because brotli usually compresses smaller.
+`Content-Encoding` and `Content-Length` describe the sibling, and the other headers describe the original.
+The `Content-Type` is the original's, since `.gz` names an encoding and not a type.
+The `ETag` and `Last-Modified` are derived from the original as well, so a browser still gets a 304 when it revalidates with a different `Accept-Encoding`.
+The `ETag` of an encoded response is marked weak, as `gzip()` marks its own, because the encoded body is not byte-for-byte the original.
 
-An asset with no sibling, or a client that reads neither encoding, is answered exactly as it is without `precompressed()`, `gzip()` included.
-A sibling older than the file it sits next to is passed over: a build that did not rerun left it behind, and serving it would serve content that no longer exists.
-Every answer from a root with `precompressed()` on carries `Vary: Accept-Encoding`, sibling found or not, so a shared cache never hands encoded bytes to a client that cannot read them.
+When there is no sibling, or the client accepts neither encoding, the original is served as it would be without `precompressed()`, and `gzip()` still applies to it.
+A sibling older than the original is ignored, because it was compressed from an earlier version of the file.
+Every response from a root with `precompressed()` carries `Vary: Accept-Encoding`, whether or not a sibling was found, so that a shared cache never gives an encoded body to a client that cannot decode it.
 
-`precompressed()` is off until you call it, because a `.gz` left over from an older pipeline is a file nobody meant to serve.
+`precompressed()` is off by default, so that a `.gz` file left behind by an earlier build pipeline is not served by accident.
 
 == Staying inside the directory
 
-A request is answered only when the file it resolves to, with every symbolic link followed, is a regular file whose real path lies under the root's own real path.
-A directory root is a path-traversal surface that a classpath lookup does not have, so `StaticFiles` runs this guard itself and does not rely on the container.
-A `..` anywhere in the path is refused before the guard runs, and a symbolic link pointing out of the root is refused by it.
-A request the guard refuses is treated as a file this root does not have, so routing carries on and the answer is the usual 404.
-The 404 does not say whether the file was refused or absent.
+A directory root serves only a regular file whose real path, with every symbolic link resolved, lies under the root's own real path.
+This check guards against path traversal, and `StaticFiles` makes it itself rather than rely on the container.
+It refuses, for example, a symbolic link that points out of the root.
+A refused file is treated as one the root does not have, so the response is the usual 404, which does not reveal that the file exists.
+A path with a `..` segment does not get this far: it is xref:routing.adoc[answered 400 before routing].

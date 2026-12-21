@@ -1,10 +1,10 @@
 = Undertow
 :navtitle: Undertow
 
-`spider-silk-undertow` runs the same app on an embedded Undertow.
-It is a separate module for the same reason `spider-silk-tomcat` is: a tie to one server belongs in the artifact's name rather than behind a flag in core.
+`spider-silk-undertow` runs the same application on an embedded Undertow instead of the Jetty bundled with core.
+It is a separate module, so that core does not depend on Undertow and the artifact's name says which server the application uses.
 
-For how the three servers compare and which to pick, see xref:server.adoc#choosing[Choosing a server].
+xref:server.adoc#choosing[Choosing a server] compares the three servers and says when to pick each.
 
 == Installation
 
@@ -18,9 +18,8 @@ dependencies {
 ----
 
 The module depends on `undertow-servlet` 2.3.x, the Jakarta EE 10 line.
-`undertow-servlet` 2.3.x is Servlet 6.0, the same level as core's servlet API and Jetty's `ee10`.
-Tomcat 11.0.x is one level above, at Servlet 6.1.
-`undertow-core` has a 2.4.x, but `undertow-servlet`, the half this module needs, has not followed it yet.
+That line implements Servlet 6.0, the same version as core's servlet API and Jetty's `ee10`.
+`undertow-core` has a 2.4.x line, but `undertow-servlet`, which this module needs, has no 2.4.x release yet.
 
 == Running
 
@@ -32,7 +31,7 @@ new App()
         .start(8080);
 ----
 
-The `UndertowServer` surface mirrors `JettyServer` and `TomcatServer`:
+`UndertowServer` has the same methods as `TomcatServer`, except that it needs no `baseDir(...)` and has customizers of its own:
 
 [source,java]
 ----
@@ -48,43 +47,42 @@ new UndertowServer(app, 8443)
         .start();
 ----
 
-There are two customizers rather than three, because Undertow has only two objects worth reaching: the `DeploymentInfo` that describes the servlet deployment, and the `Undertow.Builder` that describes the server.
+It has two customizers, one for each object Undertow is configured through: the `DeploymentInfo` that describes the servlet deployment, and the `Undertow.Builder` that describes the server.
 
 == What is Undertow's own
 
-Graceful shutdown is Undertow's own `GracefulShutdownHandler`, and the module only wires it in, where the Tomcat module had to build a valve for the same job.
-`GracefulShutdownHandler` counts the requests it has let through, so `stopTimeout(...)` is a wait for that count to reach zero rather than a thread pool being drained.
-Because the drain counts requests, `executor(...)` does not interfere with it, just as it does not on Tomcat: swapping in the virtual-thread executor leaves the drain fully working.
-Once the drain is over, `stop()` gives Undertow's worker 100 milliseconds and then interrupts what still runs on it.
-Undertow on its own waits for the worker with no limit, so a handler blocked on something other than I/O would hold the stop for as long as it ran.
+Graceful shutdown is done by Undertow's own `GracefulShutdownHandler`, which the module only connects to the server.
+The handler counts the requests in flight, and `stop()` waits until that count reaches zero or `stopTimeout(...)` expires.
+It counts requests rather than threads, so it works on any executor, including the virtual-thread one.
+After that wait, `stop()` gives Undertow's worker threads another 100 milliseconds, and then interrupts the handlers still running on them.
+Undertow by default waits for its worker threads with no limit, so a handler blocked on something other than I/O would hold up the stop for as long as it ran.
 
 A read waits at most 30 seconds for the client's next bytes, and a write waits at most 30 seconds for the client to take them.
-The 30 seconds are the same value as Jetty's connector idle timeout.
-Undertow sets neither timeout on its own, so a client that stalled mid-body would hold a worker thread for good.
-`customizeBuilder(builder -> builder.setSocketOption(Options.READ_TIMEOUT, 60_000))` replaces the read timeout, and `Options.WRITE_TIMEOUT` replaces the write timeout.
+This is the same value as Jetty's connector idle timeout.
+Undertow sets neither timeout by default, so a client that stalled in the middle of a body would hold a worker thread indefinitely.
+`customizeBuilder(builder -> builder.setSocketOption(Options.READ_TIMEOUT, 60_000))` changes the read timeout, and `Options.WRITE_TIMEOUT` the write timeout.
 
 A request body is limited by core's `bodyLimits(...)` and the multipart configuration, as on every server.
-The multipart configuration caps a file and a request at 10MB each by default.
-The module lifts Undertow's own limit, which refused every body over 2MB before the app ran.
-A form body is the exception and is held to 2MB, the same value as Tomcat's `maxPostSize`.
-Undertow's form parser has no limit of its own and would hold a form of any size in memory, so the module answers a larger form 413 before the app runs.
+The multipart configuration limits a file and a whole request to 10MB each by default.
+The module turns off Undertow's own limit, which by default refuses every body over 2MB before the application runs.
+A form-encoded body is the exception: over 2MB, the same value as Tomcat's `maxPostSize`, it is answered 413 before the application runs.
+Undertow's form parser has no limit of its own, so without this one it would hold a form of any size in memory.
 
-Undertow's worker threads do not hold the JVM up on their own, so `start()` parks a non-daemon thread that `stop()` releases.
-The Tomcat module starts the same kind of non-daemon thread, and in both modules `join()` waits on that thread.
+Undertow's worker threads do not keep the JVM running, so `start()` starts a non-daemon thread that waits until `stop()` is called.
+`join()` waits for that thread, as it does in the Tomcat module.
 
-There is no `sessions(boolean)`: an Undertow deployment always gets a session manager.
-A method that silently did nothing would be worse than no method.
+There is no `sessions(boolean)`, because an Undertow deployment always has a session manager.
 The session cookie is HttpOnly and `SameSite=Lax`, and it is Secure when the request that creates the session is secure, as on Jetty and Tomcat.
-xref:sessions-and-flash.adoc#session-cookie-samesite[The session cookie's SameSite] shows how `customizeDeployment(...)` states another `SameSite`.
-A session is found by its cookie only, as on Jetty.
-A `;jsessionid=` in the URL is ignored, so a link that carries one cannot fix the session of whoever follows it.
+xref:sessions-and-flash.adoc#session-cookie-samesite[The session cookie's SameSite] shows how to set another `SameSite` with `customizeDeployment(...)`.
+A session is identified by its cookie only, as on Jetty and Tomcat.
+A `;jsessionid=` in the URL is ignored, so an attacker cannot fix a victim's session by sending a link that carries one.
 
-Static files are still served by core's own `StaticFiles`, classpath root or directory alike, so Undertow's resource manager is left empty on purpose.
+Static files are served by core's `StaticFiles`, as on every server, and Undertow's own resource manager is left empty.
 
-A response body that fails after the response is committed closes the connection.
-Undertow on its own would end the response as if the body were whole, so the module installs a servlet exception handler that closes the connection once the response has started.
-The client then sees an aborted transfer, as it does on Jetty and Tomcat.
-A `customizeDeployment(...)` that calls `setExceptionHandler(...)` replaces that handler.
+When writing the body fails after the response is committed, the connection is closed.
+Undertow by default would end the response as if the body were complete, so the module installs a servlet exception handler that closes the connection instead.
+The client can then tell that the transfer was cut short, as it can on Jetty and Tomcat.
+Calling `setExceptionHandler(...)` in `customizeDeployment(...)` replaces that handler.
 
-Logging goes through JBoss Logging, which uses slf4j when slf4j is on the classpath.
-An application already using slf4j therefore gets Undertow's log lines without a bridge.
+Undertow logs through JBoss Logging, which uses slf4j when slf4j is on the classpath.
+An application that already uses slf4j therefore gets Undertow's log lines without a bridge.

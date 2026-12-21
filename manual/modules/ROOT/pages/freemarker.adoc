@@ -2,8 +2,7 @@
 :navtitle: FreeMarker
 
 `spider-silk-freemarker` renders with https://freemarker.apache.org[FreeMarker] instead of the jte bundled with core.
-It is a separate module for the same reason xref:tomcat.adoc[Tomcat] is.
-A dependency on one engine goes in an artifact named after that engine, and core stays a web tier with one template dependency rather than four.
+It is a separate module, as xref:tomcat.adoc[Tomcat] is, so that an application adds only the engine it uses and core depends on jte alone.
 
 == Installation
 
@@ -17,7 +16,7 @@ dependencies {
 ----
 
 Excluding jte is optional.
-It only keeps an unused engine off the classpath.
+It only takes an unused engine off the classpath.
 
 == Rendering
 
@@ -29,18 +28,18 @@ new App()
                 WebResponse.template("deck", Model.of("deck", service.deck(req.pathParamLong("deckId")))));
 ----
 
-That renders `classpath:/freemarker/deck.ftlh`, read as UTF-8 with the parsed template cached.
-`model.asMap()` is the data model, so `${deck.name}` reads the `deck` entry of `Model.of("deck", ...)`.
+The handler renders `classpath:/freemarker/deck.ftlh`, which is read as UTF-8 and cached once parsed.
+The model's entries are FreeMarker's data model, so `${deck.name}` reads the `deck` entry of `Model.of("deck", ...)`.
 
 == Escaping is a decision here
 
-`new FreeMarkerTemplates(root)` sets `HTMLOutputFormat`, so `${}` is HTML-escaped and `${x?no_esc}` writes one value unescaped.
-FreeMarker itself escapes nothing until an output format says to.
-That default is the one place it differs from the other three engines, and the main reason this module exists rather than a one-liner.
+`new FreeMarkerTemplates(root)` sets `HTMLOutputFormat`, so `${}` is HTML-escaped, and `${x?no_esc}` writes a single value unescaped.
+FreeMarker on its own escapes nothing unless an output format is set, whereas Handlebars, Thymeleaf, and jte as core configures it escape HTML by default.
+Setting the output format is the main reason this module exists, since a one-line `TemplateRenderer` could easily leave it out.
 
 The default suffix is `.ftlh`, the extension FreeMarker recognizes as an HTML template with no further setting.
-The escaping is therefore stated twice over: once in the configuration, and once in every template's name.
-A suffix of your own drops the statement in the name, but the configuration still escapes:
+HTML escaping is therefore set in two places: the configuration, and the extension of every template.
+With another suffix the extension no longer says so, but the configuration still escapes:
 
 [source,java]
 ----
@@ -48,13 +47,12 @@ app.templates(new FreeMarkerTemplates("freemarker") // classpath:/freemarker
         .suffix(".ftl")); // .../deck.ftl, still escaped
 ----
 
-The suffix is appended, never checked for, so a name that still carries its extension is looked up with the suffix twice over.
-The classpath loader appends no extension of its own, so the suffix is the only extension added to a name.
+The suffix is always appended, even to a name that already ends in it: with the setting above, the name `deck.ftl` is looked up as `deck.ftl.ftl`.
 
 == A configuration of your own
 
-The other constructor takes a `Configuration`, which is where an object wrapper, shared variables, or a file-system loader go.
-The module uses that `Configuration` as it is and applies none of its own settings, so the escaping, the exception handling, and the encoding are yours to set again.
+The other constructor takes a `Configuration`, for an application that needs its own object wrapper, shared variables, or file-system loader.
+The module uses that `Configuration` as it is, so set the escaping, the exception handling, and the encoding on it yourself.
 
 [source,java]
 ----
@@ -68,13 +66,12 @@ configuration.setSharedVariable("siteName", "Spider Silk");
 app.templates(new FreeMarkerTemplates(configuration));
 ----
 
-`RETHROW_HANDLER` is what the built-in configuration uses, and the one that suits a server.
-A template that fails then reaches `app.exception(...)` instead of writing a stack trace into a half-rendered page.
-FreeMarker's own default, `DEBUG_HANDLER`, writes the stack trace into the page.
+`RETHROW_HANDLER`, which `new FreeMarkerTemplates(root)` also sets, passes a template's failure on to `app.exception(...)`.
+FreeMarker's own default, `DEBUG_HANDLER`, also writes the stack trace into the half-rendered page.
 
 == Reflection
 
-FreeMarker reads `${deck.name}` through its object wrapper, which is reflective for a record or a bean.
-That is the module's reflection, not core's.
+FreeMarker reads `${deck.name}` through its object wrapper, which uses reflection for a record or a bean.
+That reflection is the module's, not core's.
 See xref:reflection-scope.adoc[The Scope of "No Reflection"] for where the rule applies.
-Model values that are maps rather than records or beans avoid even that reflection.
+Pass maps instead of records or beans as model values to avoid that reflection as well.

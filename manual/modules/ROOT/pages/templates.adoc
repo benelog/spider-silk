@@ -2,7 +2,7 @@
 :navtitle: Templates
 
 `WebResponse.template(name, model)` answers with a rendered page.
-The name carries no extension: the engine appends its own.
+The name carries no extension, because the renderer appends its own.
 
 [source,java]
 ----
@@ -10,16 +10,15 @@ app.get("/decks/{deckId}", req ->
         WebResponse.template("deck", Model.of("deck", service.deck(req.pathParamLong("deckId")))));
 ----
 
-Nothing has to be configured for that.
+This works without any configuration.
 An `App` renders with https://jte.gg[jte] over `classpath:/jte` and appends `.jte`, so the handler above renders `classpath:/jte/deck.jte`.
 The model's entries are passed to jte's parameters by name, and `ContentType.Html` escapes `${}` output for you.
-A `Model` is immutable, so its entries cannot change after the handler builds it.
 
 [#model]
 == A model with null values
 
 `Model.of(...)` builds a template model in one expression and accepts a null value.
-`Map.of` throws `NullPointerException` on a null value, and a page model holds one routinely: `req.flashed(...)`, `req.paramOrNull(...)`, and `req.session().get(...)` answer null when there is nothing to show.
+A page model often holds null, because `req.flashed(...)`, `req.paramOrNull(...)`, and `req.session().get(...)` answer null when there is no value, and `Map.of` throws `NullPointerException` on a null value.
 
 [source,java]
 ----
@@ -31,8 +30,8 @@ app.get("/decks/{deckId}", req -> WebResponse.template("deck", Model.of(
 `Model.of` takes up to ten keys and values, as `Map.of` does, and keeps the order the entries were given.
 A null key throws `NullPointerException`, and a key given twice throws `IllegalArgumentException`, the same exceptions `Map.of` throws.
 
-A `Model` is an immutable value, not a map.
-A model that gains entries conditionally grows with `with(key, value)`, which answers a new model:
+A `Model` is immutable.
+To add an entry conditionally, call `with(key, value)`, which returns a new model:
 
 [source,java]
 ----
@@ -44,7 +43,7 @@ return WebResponse.template("decks", model);
 ----
 
 `with` throws `IllegalArgumentException` on a key the model already holds.
-`asMap()` answers the entries as a read-only map, null values and order kept, for a renderer that hands them to an engine taking a map.
+`asMap()` returns the entries as a read-only map that keeps the null values and the order, for a renderer whose engine takes a map.
 
 == A root or a suffix of your own
 
@@ -54,12 +53,12 @@ app.templates(new JteTemplates("templates") // classpath:/templates
         .suffix(".html")); // .../deck.html
 ----
 
-The suffix is appended, never checked for, so a name that still carries its extension is looked up with the suffix twice over.
+The suffix is always appended, even to a name that already ends in it: with the setting above, the name `deck.html` is looked up as `deck.html.html`.
 
 == Another engine
 
-`TemplateRenderer` is a single method, taking a template name, a `Model`, and the writer to render into.
-Implement it for an engine that is not jte, and pass it to `templates(renderer)` to take the place of the default.
+`TemplateRenderer` is an interface with one method, which takes a template name, a `Model`, and the writer to render into.
+To use an engine other than jte, implement it and pass it to `templates(renderer)`, which replaces the default renderer.
 An engine that takes a map receives `model.asMap()`.
 
 [source,java]
@@ -67,7 +66,7 @@ An engine that takes a map receives `model.asMap()`.
 app.templates((template, model, out) -> mustache.compile(template + ".mustache").execute(out, model.asMap()));
 ----
 
-Three engines come as modules of their own, with the root, the suffix, and the escaping already settled: xref:freemarker.adoc[FreeMarker], xref:handlebars.adoc[Handlebars], and xref:thymeleaf.adoc[Thymeleaf].
+Three engines have a module of their own, which already sets the root, the suffix, and the escaping: xref:freemarker.adoc[FreeMarker], xref:handlebars.adoc[Handlebars], and xref:thymeleaf.adoc[Thymeleaf].
 
 [source,java]
 ----
@@ -76,14 +75,13 @@ app.templates(new HandlebarsTemplates("hbs")); // classpath:/hbs/deck.hbs
 app.templates(new ThymeleafTemplates("thymeleaf")); // classpath:/thymeleaf/deck.html
 ----
 
-Any other engine plugs in with a one-liner like the Mustache one above.
-A module exists only for an engine that needs something settled beyond `compile(name).render(model)`, as the root, the suffix, and the escaping are for the three modules above.
+Any other engine is connected with a lambda like the Mustache one above.
 
 [#rendering]
 == When a template renders
 
-The handler returns the template's name and model, and `AppServlet` renders them into a buffer before the response is written, while the handler's exception handling still applies.
-A template that throws therefore reaches `app.exception(...)` like any other failure, and a `HEAD` of a rendered page reports the length the `GET` would have sent.
+The handler returns only the template's name and model, and `AppServlet` renders them into a buffer before it writes the response.
+An exception from a template therefore reaches `app.exception(...)` like one from the handler, and a `HEAD` of a rendered page reports the length the `GET` would have sent.
 `AppServlet` calls the `TemplateRenderer`, and the rendered text becomes the body of the response:
 
 .Rendering a template
@@ -93,10 +91,10 @@ image::template-rendering.svg[The handler returns WebResponse.template; AppServl
 == Development and production
 
 jte compiles templates at runtime by default, reading them from the classpath.
-There is nothing to configure, but the deployment machine needs a JDK, and an edited template is not seen until the classpath copy is rebuilt.
-The engine has a mode that removes each of those two drawbacks, and `JteTemplates` has a factory for each.
+This mode needs no configuration, but the deployment machine needs a JDK, and an edit to a template does not show until the copy on the classpath is rebuilt.
+jte has two more modes, one for development and one for production, and each removes one of these drawbacks.
 
-Development resolves templates from the source directory instead of the classpath:
+In development, `JteTemplates.directory(path)` reads templates from the source directory instead of the classpath:
 
 [source,java]
 ----
@@ -104,11 +102,11 @@ app.templates(JteTemplates.directory(Path.of("src/main/resources/jte")));
 ----
 
 Before each render, jte checks the modification timestamp of the template file and everything it depends on, and recompiles what changed.
-Saving a `.jte` file and refreshing the browser shows the change.
+A saved change to a `.jte` file therefore shows when the browser is refreshed.
 A relative path resolves against the working directory.
-A template that is not in the directory fails the render with a `TemplateNotFoundException` naming the absolute path jte tried.
+A template that is not in the directory fails the render with a `TemplateNotFoundException` that names the absolute path jte tried.
 
-Production precompiles every template at build time with the https://jte.gg/pre-compiling/[jte Gradle plugin]:
+For production, the https://jte.gg/pre-compiling/[jte Gradle plugin] precompiles every template at build time:
 
 [source,groovy,subs="attributes+"]
 ----
@@ -123,7 +121,7 @@ jte {
 }
 ----
 
-The xref:gradle-plugin.adoc[spider-silk plugin]'s `spiderSilk { jte() }` writes this exact block for you, with jte's native-image resources extension attached besides.
+`spiderSilk { jte() }` of the xref:gradle-plugin.adoc[spider-silk plugin] applies the same configuration, and adds jte's native-image resources extension.
 `generate()` turns each template into a Java class compiled along with the application, and `JteTemplates.precompiled()` renders those classes:
 
 [source,java]
@@ -131,22 +129,22 @@ The xref:gradle-plugin.adoc[spider-silk plugin]'s `spiderSilk { jte() }` writes 
 app.templates(JteTemplates.precompiled());
 ----
 
-The jar then renders from compiled classes: no runtime compiler, no JDK on the machine, and a template that does not compile fails the build instead of the request.
+The application then needs no compiler and no JDK at runtime, and a template that does not compile fails the build instead of a request.
 `precompiled()` loads the classes from `gg.jte.generated.precompiled`, the package `generate()` writes into by default.
-A build that names another package hands `new JteTemplates(engine)` an engine built with jte's `TemplateEngine.createPrecompiled` instead.
-An application whose build does not precompile fails at the first render, with a `TemplateNotFoundException` that names the missing class and the build step that writes it.
-The suffix applies either way, so no handler changes.
-The example project switches between the two modes with a `--dev` flag.
-A xref:native-image.adoc[native image] has no compiler at runtime at all, so precompiling is the only mode there.
+For a build that generates into another package, create the engine with jte's `TemplateEngine.createPrecompiled` and pass it to `new JteTemplates(engine)` instead.
+If the build did not precompile the templates, the first render fails with a `TemplateNotFoundException` that names the missing class and the build step that generates it.
+The suffix is appended in every mode, so switching modes changes no handler.
+The example project uses the development mode when started with `--dev`, and the precompiled classes otherwise.
+A xref:native-image.adoc[native image] contains no compiler, so it can render only precompiled templates.
 
 [#jte-models]
 == Type-checked template calls with jte-models
 
 The jte extension https://jte.gg/jte-models/[jte-models] generates a Java method per template, so the compiler checks a handler's call to a template.
-A `Model` is matched to a template's parameters by name only when the page renders: a misspelled key or a value of the wrong type fails the request, not the build.
-The generated method takes the template's `@param` declarations as its parameters instead.
+With a `Model`, values are matched to the template's parameters by name at render time, so a misspelled key or a value of the wrong type fails the request, not the build.
+The generated method instead takes the template's `@param` declarations as its own parameters.
 
-The extension takes one `jteExtension` line and two dependencies beside `spiderSilk { jte() }`, which already applies the jte plugin and calls `generate()`:
+`spiderSilk { jte() }` already applies the jte plugin and calls `generate()`, so the extension takes only one `jteExtension` line and two dependencies more:
 
 [source,groovy,subs="attributes+"]
 ----
@@ -162,8 +160,8 @@ dependencies {
 
 The build then generates the interface `gg.jte.generated.precompiled.Templates`, with one method per template, and two implementations of it.
 `StaticTemplates` renders the precompiled classes, and `DynamicTemplates` renders through the `TemplateEngine` it is given.
-Every `@param` is a parameter of the method, one with a default value included.
-The method answers a `JteModel`, whose `render()` answers the page as a string, so `WebResponse.html` sends it:
+Every `@param` becomes a parameter of the method, including one that has a default value.
+The method returns a `JteModel`, whose `render()` returns the page as a string for `WebResponse.html` to send:
 
 [source,java]
 ----
@@ -174,15 +172,14 @@ app.get("/decks/{deckId}", req -> WebResponse.html(
         templates.deck(service.deck(req.pathParamLong("deckId")), req.flashed("message")).render()));
 ----
 
-Core has no API of its own for jte-models, because `html` already sends a rendered string.
-The call differs from `template()` in three ways:
+This call differs from `template()` in three ways:
 
-* The page renders inside the handler, so a template that throws reaches `app.exception(...)` as any other exception of the handler does.
+* The page renders inside the handler, so an exception from the template is an exception of the handler, and reaches `app.exception(...)` as one.
 jte wraps the failure in a `TemplateException`, as it does when `JteTemplates` renders.
 * The page renders before the after-route filters run, so a filter sees a `Text` body holding the page rather than a `Template` body.
-* `App.templates(...)` is not involved, so the renderer set there and its suffix do not apply.
+* The renderer set with `App.templates(...)` is not used, so its suffix does not apply either.
 
-Development hands `DynamicTemplates` an engine over the source directory, as the development mode above does:
+In development, pass `DynamicTemplates` an engine that reads the source directory:
 
 [source,java]
 ----
@@ -193,5 +190,5 @@ Templates templates = dev
         : new StaticTemplates();
 ----
 
-An edited template body shows on the next request.
-An edited `@param` declaration changes the generated `Templates` interface, so it takes a rebuild.
+An edit to a template's body shows on the next request.
+An edit to a `@param` declaration changes the generated `Templates` interface, so it needs a rebuild.

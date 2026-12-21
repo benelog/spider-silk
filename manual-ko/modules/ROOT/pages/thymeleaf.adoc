@@ -2,8 +2,7 @@
 :navtitle: Thymeleaf
 
 ``spider-silk-thymeleaf``는 코어에 번들된 jte 대신 https://www.thymeleaf.org[Thymeleaf]로 렌더링한다.
-xref:tomcat.adoc[Tomcat]이 별도 모듈인 것과 같은 이유로 별도 모듈이다.
-한 엔진에 대한 의존은 그 엔진의 이름을 단 아티팩트에 두고, 코어는 템플릿 의존성이 넷이 아니라 하나인 웹 계층으로 유지된다.
+xref:tomcat.adoc[Tomcat]처럼 별도 모듈로 두어, 애플리케이션은 쓰는 엔진만 추가하고 코어는 jte에만 의존한다.
 
 == 설치
 
@@ -16,10 +15,10 @@ dependencies {
 }
 ----
 
-모듈은 `thymeleaf` 코어에서 서블릿 API를 떼어 낸 계열인 Thymeleaf 3.1.x에 의존하므로, 두 번째 버전의 서블릿 API를 클래스패스로 끌어오지 않는다.
+이 모듈은 Thymeleaf 3.1.x에 의존하며, 3.1부터는 Thymeleaf 코어가 서블릿 API에 의존하지 않으므로 다른 버전의 서블릿 API가 클래스패스에 딸려 오지 않는다.
 
 jte 제외는 선택 사항이다.
-쓰지 않는 엔진을 클래스패스에서 치울 뿐이다.
+쓰지 않는 엔진을 클래스패스에서 뺄 뿐이다.
 
 == 렌더링
 
@@ -31,16 +30,15 @@ new App()
                 WebResponse.template("deck", Model.of("deck", service.deck(req.pathParamLong("deckId")))));
 ----
 
-이는 ``classpath:/thymeleaf/deck.html``을 렌더링하며, UTF-8 HTML로 파싱하고 파싱된 템플릿은 캐시한다.
-모델의 키가 템플릿이 읽는 변수이므로, ``${deck.name}``은 ``Model.of("deck", ...)``의 `deck` 항목을 읽는다.
+이 핸들러는 ``classpath:/thymeleaf/deck.html``을 렌더링하며, 템플릿은 UTF-8 HTML로 파싱하고 그 결과를 캐시한다.
+템플릿은 모델의 항목을 변수로 읽으므로, ``${deck.name}``은 ``Model.of("deck", ...)``의 `deck` 항목을 읽는다.
 
-``th:text``는 이스케이프하고 ``th:utext``는 하지 않는데, 이는 Thymeleaf 자체의 기본값이며 여기서 그것을 위해 설정할 것이 없는 이유다.
+``th:text``는 이스케이프하고 ``th:utext``는 이스케이프하지 않으며, 이는 Thymeleaf 자체의 기본 동작이므로 따로 설정할 것이 없다.
 
 == 모델인 것과 모델이 아닌 것
 
-이 모듈은 템플릿 이름, 모델을 담은 ``Context``, 렌더링 결과를 쓸 라이터로 ``TemplateEngine.process``만 호출하며, 이는 Thymeleaf에서 서블릿 API에 의존하지 않는 부분이다.
-``WebContext``가 없으므로, `#request`, `#session`, ``@bean``처럼 Spring Web MVC 페이지가 쓰는 표현식은 쓸 수 없다.
-핸들러가 ``Model``에 넣은 것이 페이지가 읽을 수 있는 것이며, 그 밖에는 없다.
+페이지는 핸들러가 ``Model``에 넣은 것만 읽을 수 있다.
+이 모듈은 서블릿 기반의 ``WebContext``가 아니라 Thymeleaf의 일반 ``Context``로 렌더링하므로, `#request`, `#session`, ``@bean``처럼 Spring Web MVC 페이지에서 쓰는 표현식은 쓸 수 없다.
 
 == 직접 정하는 루트나 접미사
 
@@ -50,15 +48,14 @@ app.templates(new ThymeleafTemplates("thymeleaf") // classpath:/thymeleaf
         .suffix(".th.html")); // .../deck.th.html
 ----
 
-접미사는 덧붙일 뿐 검사하지 않으므로, 확장자를 아직 달고 있는 이름은 접미사가 두 번 붙은 채로 조회된다.
-리졸버 자체의 접미사는 비워 두므로, 이름에 붙는 확장자는 접미사 하나뿐이다.
+접미사는 이름이 이미 그 접미사로 끝나더라도 항상 덧붙인다: 위 설정에서 이름을 ``deck.th.html``로 쓰면 ``deck.th.html.th.html``을 찾는다.
 
-``locale(Locale)``은 `#{...}` 메시지와 ``#numbers``가 어떤 로케일을 기준으로 형식을 만들지 설정한다.
-기본값은 JVM의 것인데, ``TemplateRenderer``는 요청이 아니라 모델을 건네받기 때문이다.
+``locale(Locale)``은 `#{...}` 메시지와 `#numbers` 형식에 적용할 로케일을 설정한다.
+``TemplateRenderer``는 요청 없이 모델만 받아 클라이언트의 언어를 알 수 없으므로, 기본값은 JVM의 로케일이다.
 
 == 다이얼렉트와 리졸버
 
-다른 생성자는 설정된 ``TemplateEngine``을 받으며, 파일 시스템 리졸버, 메시지 소스, 다이얼렉트는 여기에 들어간다:
+파일 시스템 리졸버, 메시지 소스, 다이얼렉트가 필요하면 설정을 마친 ``TemplateEngine``을 받는 다른 생성자를 쓴다:
 
 [source,java]
 ----
@@ -74,10 +71,10 @@ engine.setTemplateResolver(resolver);
 app.templates(new ThymeleafTemplates(engine));
 ----
 
-위처럼 리졸버의 접미사를 비워 두지 않으면, ``ThymeleafTemplates``가 이미 덧붙인 접미사 위에 ``.html``을 또 덧붙인다.
+``ThymeleafTemplates``가 이름에 이미 접미사를 붙이므로, 리졸버의 접미사는 위처럼 비워 둔다.
 
 == 리플렉션
 
-Thymeleaf는 ``${deck.name}``을 리플렉션을 쓰는 OGNL로 평가한다.
-이는 코어가 아니라 모듈의 리플렉션이다.
+Thymeleaf는 ``${deck.name}``을 OGNL로 평가하며, OGNL은 리플렉션을 쓴다.
+이 리플렉션은 코어가 아니라 모듈에서 일어난다.
 규칙이 적용되는 범위는 xref:reflection-scope.adoc["리플렉션 없음"의 범위]를 참고한다.

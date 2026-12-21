@@ -1,11 +1,11 @@
 = Tomcat
 :navtitle: Tomcat
 
-`spider-silk-tomcat` runs the same app on an embedded Tomcat instead of the Jetty bundled with core.
-It is a separate module because a tie to one server belongs in the artifact's name rather than inside core.
-Core needs nothing server-specific either way: `AppServlet` is a plain servlet, and `WebServer` is four methods.
+`spider-silk-tomcat` runs the same application on an embedded Tomcat instead of the Jetty bundled with core.
+It is a separate module, so that core does not depend on Tomcat and the artifact's name says which server the application uses.
+Core needs no Tomcat-specific code, because `AppServlet` is a plain servlet and a server is only an implementation of the four-method `WebServer` interface.
 
-For how the three servers compare and which to pick, see xref:server.adoc#choosing[Choosing a server].
+xref:server.adoc#choosing[Choosing a server] compares the three servers and says when to pick each.
 
 == Installation
 
@@ -19,11 +19,11 @@ dependencies {
 ----
 
 The module depends on `tomcat-embed-core` 11.0.x, the Servlet 6.1 line.
-Servlet 6.1 is one version above core's servlet API, Jetty's `ee10`, and Undertow 2.3.x, which are all Servlet 6.0.
+That is one version above the Servlet 6.0 of core's servlet API, Jetty's `ee10`, and Undertow 2.3.x.
 Core calls nothing that Servlet 6.1 added, so the same application runs on all three servers.
 
 Excluding Jetty is optional.
-It only keeps an unused server off the classpath.
+It only takes an unused server off the classpath.
 
 == Running
 
@@ -35,7 +35,7 @@ new App()
         .start(8080);
 ----
 
-The `TomcatServer` surface mirrors `JettyServer` method for method, so switching is one line at the factory:
+`TomcatServer` has the same methods as `JettyServer` except where the servers differ: `executor(...)` takes the place of `threadPool(...)`, `baseDir(...)` is added, there is no `sessions(...)`, and the customizers receive Tomcat's objects:
 
 [source,java]
 ----
@@ -53,41 +53,38 @@ new TomcatServer(app, 8443)
         .start();
 ----
 
-Everything core provides works unchanged: routing, filters, status pages, JSON, templates, static files, SSE, multipart uploads, sessions, and `WebTest`.
-`WebTest` starts the app with `app.start(0)`, so the test suite runs on Tomcat once the app names it, and its tests do not change.
+Everything core provides works unchanged on Tomcat, including SSE, multipart uploads, and sessions.
+`WebTest` starts the application on the server it names, so an existing test suite runs on Tomcat without changes.
 
 == What is Tomcat's own
 
-Graceful shutdown is hand-rolled here, because Tomcat has no `stopTimeout` of its own.
-A valve on the engine counts the requests in flight, and once `stop()` begins it answers every new request 503 with `Connection: close`.
-`stop()` then waits within the timeout for the count to reach zero, which is how Undertow's `GracefulShutdownHandler` drains.
-The drain counts requests rather than threads, so it works on any executor, the virtual-thread one included.
-An executor passed to `executor(...)` belongs to the application, and `stop()` leaves it running for a restart or for the other work on it.
-The connector is not paused for the drain.
-A paused connector closes a keep-alive connection that sends a new request without answering it, and a client retries such a request only when it is idempotent.
+The module implements graceful shutdown itself, because Tomcat has no counterpart to Jetty's `stopTimeout`.
+A valve on the engine counts the requests in flight, and once `stop()` is called it answers every new request 503 with `Connection: close`.
+`stop()` waits until that count reaches zero or the timeout expires, as Undertow's `GracefulShutdownHandler` does.
+It counts requests rather than threads, so it works on any executor, including the virtual-thread one.
+An executor passed to `executor(...)` belongs to the application, so `stop()` does not shut it down.
+The module does not pause Tomcat's connector instead, because a paused connector closes a keep-alive connection that sends a new request without answering it.
+A client retries such a request only when it is idempotent, so a POST would be lost.
 
-The shutdown hook is hand-rolled too.
-Jetty's `setStopAtShutdown` deregisters itself.
-This module's hook does the same by hand: it is registered on start and removed again on stop, so a suite that starts a server per test accumulates no hooks.
+The shutdown hook is the module's own as well.
+It is registered on start and removed on stop, as Jetty's `setStopAtShutdown` does, so a test suite that starts a server per test accumulates no hooks.
 
-Tomcat requires a `catalina.base` directory on disk.
-The default is a temporary directory created on start and deleted on stop, so Tomcat writes nothing into the directory the process runs in.
-`baseDir(...)` replaces that default with a directory of your own, which is left alone on stop.
+Tomcat needs a `catalina.base` directory on disk to write to.
+The default is a temporary directory that is created on start and deleted on stop, so nothing is written to the process's working directory.
+`baseDir(...)` sets a directory of your own, which is kept on stop.
 
-There is no `sessions(boolean)`: Tomcat's `StandardContext` installs a session manager on start and offers no way to turn it off.
-A method that silently did nothing would be worse than no method.
+There is no `sessions(boolean)`, because Tomcat's `StandardContext` installs a session manager on start and offers no way to turn it off.
 The session cookie is `HttpOnly` and `SameSite=Lax`, as on Jetty and Undertow.
-Tomcat on its own sends it without `SameSite`, so the module sets the attribute in an initializer while the context starts.
-xref:sessions-and-flash.adoc#session-cookie-samesite[The session cookie's SameSite] shows how an application states another value.
+Tomcat by default sends it without `SameSite`, so the module sets the attribute while the context starts.
+xref:sessions-and-flash.adoc#session-cookie-samesite[The session cookie's SameSite] shows how to set another value.
 
-A multipart upload is held to the server's multipart configuration, 10MB a file and a request by default, as on Jetty and Undertow.
-A form-encoded body is held to Tomcat's own `maxPostSize`, 2MB.
+A multipart upload is limited by the server's multipart configuration, by default to 10MB for a file and for a whole request, as on Jetty and Undertow.
+A form-encoded body is limited by Tomcat's own `maxPostSize`, which is 2MB by default.
 
-Logging goes through JULI, so routing it into an application's own logging means `jul-to-slf4j` and a bridge handler.
-xref:logging.adoc#tomcat[Logging] has the dependency and the two lines that install the bridge.
+Tomcat logs through JULI, so sending its log lines to an application's slf4j backend takes `jul-to-slf4j` and a bridge handler.
+xref:logging.adoc#tomcat[Logging] shows the dependency and the two lines that install the bridge.
 
 == Deploying to a Tomcat you did not start
 
-Nothing on this page applies to a WAR dropped into a standalone Tomcat.
-A WAR deployment needs no module at all.
+A WAR deployed to a standalone Tomcat does not use this module.
 Map `AppServlet` yourself and exclude the embedded server, as xref:deployment.adoc[Deployment] describes.

@@ -1,7 +1,7 @@
 = Server-Sent Events
 :navtitle: Server-Sent Events
 
-`WebResponse.sse(...)` answers with a `text/event-stream` instead of a body, one flushed event per `send` call:
+`WebResponse.sse(...)` answers with a `text/event-stream`, to which each `send` call writes and flushes one event:
 
 [source,java]
 ----
@@ -25,60 +25,58 @@ event: due
 data: {"count":12}
 ----
 
-`send(data)` sends one event, `retry(...)` sets the reconnection delay, and `comment(text)` sends a heartbeat no listener sees.
-`event(name)` and `id(...)` label the event that the next `send` writes, and no later one.
+`send(data)` sends one event, `retry(...)` sets the reconnection delay, and `comment(text)` sends a comment line, which the browser does not deliver to any listener.
+`event(name)` and `id(...)` set the name and the id of the next event only.
 A named event arrives at the listener registered for that name, and an unnamed one at `EventSource.onmessage`.
-The id lets the browser resume with `Last-Event-ID`.
-Data spanning several lines becomes one `data:` line each, which the client joins back together.
-An id or an event name has no such form, so a line break in either throws `IllegalArgumentException`, and so does a NUL in an id.
+Data that spans several lines is sent as one `data:` line each, and the client joins them back together.
+An id or an event name has to fit on one line, so a line break in either throws `IllegalArgumentException`, as does a NUL in an id, because a browser ignores such an id.
 
 == Reconnection
 
-`retry(Duration)` sets the delay the browser waits before it comes back after the stream drops, written as one `retry:` line in milliseconds.
+`retry(Duration)` sets how long the browser waits before it reconnects after the stream drops.
 
 [source,java]
 ----
 stream.retry(Duration.ofSeconds(2));
 ----
 
-A stream that sends no `retry:` line leaves the browser on its own default, since the HTML standard names no figure.
-WebKit's default, for one, is 3 seconds.
-The application is the one to set the delay, because only a server that closes every stream on deploy knows how soon it wants the browser back.
+Without it, the browser waits for its own default, which the HTML standard leaves to each browser.
+WebKit's default, for example, is 3 seconds.
+A deployment closes every open stream, so set a delay that fits how long the application takes to come back.
 
-The `retry:` line goes out when `retry(...)` is called rather than with the next event, because the delay belongs to the stream and not to one event.
-The delay holds for the rest of the stream and for the connections that follow, until another `retry(...)` replaces it.
-A negative delay throws `IllegalArgumentException`, since the protocol gives a negative value no meaning and a browser silently ignores it.
+The delay is sent as a `retry:` line in milliseconds as soon as `retry(...)` is called, not with the next event, because it belongs to the stream and not to one event.
+It holds for the rest of the stream and for the connections that follow, until another `retry(...)` replaces it.
+A negative delay throws `IllegalArgumentException`, since a browser would silently ignore it.
 
-Resuming a stream also takes `id(...)`: the browser sends the last id it saw back as `Last-Event-ID`, and the handler reads it with `req.header("Last-Event-ID")`.
+To resume where the stream dropped, set an `id(...)` on each event: the browser sends the last id it saw as `Last-Event-ID` when it reconnects, and the handler reads it with `req.header("Last-Event-ID")`.
 
 [#why-websocket-is-not-in-core]
 == Why SSE is in core and WebSocket is not
 
-SSE is an ordinary `get` route answering in a different shape, not a registration of its own.
-`app.routes()` therefore lists it, filters cover it, and the request logger reports it when the stream ends.
-A WebSocket upgrade leaves servlet dispatch, so none of those three would apply to it.
-That difference is the whole reason SSE is in core and WebSocket is not.
-Where a socket is what the application actually needs, xref:websocket.adoc[`spider-silk-jetty-websocket`] maps one, on Jetty only, as its name says.
-Because SSE needs nothing beyond `AppServlet`, a deployment on a plain servlet container gets SSE too.
+SSE is an ordinary `get` route whose response happens to be a stream.
+`app.routes()` therefore lists it, filters apply to it, and the request logger reports it when the stream ends.
+A WebSocket upgrade leaves servlet dispatch, so none of the three would apply to it.
+That is why SSE is in core and WebSocket is not.
+An application that needs a WebSocket adds xref:websocket.adoc[`spider-silk-jetty-websocket`], which works on Jetty only.
+SSE needs nothing beyond `AppServlet`, so it also works when the application is deployed to an external servlet container.
 
 == Threads and lifetime
 
-The request holds its thread for as long as the stream lasts.
-Holding a thread is the cost of staying on the servlet's synchronous request handling.
-On the xref:server.adoc#virtual-threads[virtual-thread executor], each stream holds a virtual thread instead of a platform thread, which makes many concurrent streams cheap.
+A stream occupies its request thread until it ends, because the servlet handles the request synchronously.
+On the xref:server.adoc#virtual-threads[virtual-thread executor], that is a virtual thread instead of a platform thread, so many concurrent streams cost little.
 
 A stream ends in one of three ways, and none of them is an error:
 
 * the handler returns,
-* the client disconnects: the write that discovers it throws `SseStream.Closed`, which ends the handler where it stands,
-* `app.stop()` closes every stream still open, before Jetty is asked to drain, because a stream is a request in flight that would otherwise never finish.
-  A JVM shutdown on Ctrl-C or SIGTERM closes them as well, beside the server's own shutdown hook.
-  A stream whose client has stopped reading is blocked in a write, which nothing can close from outside; it is marked closed without waiting for that write, and the server's stop timeout ends it.
+* the client disconnects: the next write throws `SseStream.Closed`, which ends the handler unless it catches the exception,
+* `app.stop()` closes every open stream before it stops the server, because the graceful shutdown would otherwise wait for a request that never finishes.
+  A JVM shutdown on Ctrl-C or SIGTERM closes them as well, through a shutdown hook of the application's own.
+  When a client has stopped reading, the stream may be blocked in a write that cannot be interrupted from outside, so the stream is only marked closed, and the server's stop timeout ends the write.
 
-A stream that sends nothing for longer than Jetty's 30-second connector idle timeout is closed by the server.
-Sending `stream.comment("ping")` on a timer keeps the stream alive, and a proxy in front of the server usually needs the same heartbeat.
+Jetty closes a stream that sends nothing for longer than its 30-second connector idle timeout.
+Call `stream.comment("ping")` at a shorter interval to keep the stream open, which also keeps a proxy in front of the server from closing it.
 
-The whole lifetime is one request, from the handler returning `WebResponse.sse(...)` to the stream closing:
+The figure shows the whole lifetime, which is a single request from the handler returning `WebResponse.sse(...)` to the stream closing:
 
 .The lifetime of an SSE stream
 image::sse.svg[The handler returns WebResponse.sse; AppServlet commits the headers, registers the stream with the app, and runs the writer, which sends events, heartbeats, and the retry delay until the handler returns, the browser goes away, or app.stop closes it; the stream is then closed, removed, and logged, and the browser reconnects with Last-Event-ID,link=self]

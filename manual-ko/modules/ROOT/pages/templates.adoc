@@ -2,7 +2,7 @@
 :navtitle: 템플릿
 
 ``WebResponse.template(name, model)``은 렌더링된 페이지로 응답한다.
-이름에는 확장자가 없다: 엔진이 자기 확장자를 덧붙인다.
+이름에는 확장자를 쓰지 않으며, 렌더러가 자신의 확장자를 덧붙인다.
 
 [source,java]
 ----
@@ -10,16 +10,15 @@ app.get("/decks/{deckId}", req ->
         WebResponse.template("deck", Model.of("deck", service.deck(req.pathParamLong("deckId")))));
 ----
 
-이를 위해 설정할 것은 없다.
+여기에는 아무 설정도 필요 없다.
 ``App``은 https://jte.gg[jte]로 ``classpath:/jte``의 템플릿을 렌더링하며 ``.jte``를 덧붙이므로, 위의 핸들러는 ``classpath:/jte/deck.jte``를 렌더링한다.
 모델의 항목은 이름으로 jte의 파라미터에 전달되고, ``ContentType.Html``이 `${}` 출력을 대신 이스케이프한다.
-``Model``은 불변이므로, 핸들러가 모델을 만든 뒤에는 그 항목을 바꿀 수 없다.
 
 [#model]
 == null 값을 담은 모델
 
 ``Model.of(...)``는 템플릿 모델을 식 하나로 만들며 null 값을 받는다.
-``Map.of``는 null 값에 ``NullPointerException``을 던지는데, 페이지 모델은 null을 흔히 담는다: `req.flashed(...)`, `req.paramOrNull(...)`, ``req.session().get(...)``은 보여줄 것이 없으면 null을 답한다.
+``req.flashed(...)``, ``req.paramOrNull(...)``, ``req.session().get(...)``은 값이 없으면 null을 돌려주므로 페이지 모델에는 null이 자주 들어가는데, ``Map.of``는 null 값에 ``NullPointerException``을 던진다.
 
 [source,java]
 ----
@@ -31,8 +30,8 @@ app.get("/decks/{deckId}", req -> WebResponse.template("deck", Model.of(
 ``Model.of``는 ``Map.of``처럼 키와 값을 열 쌍까지 받으며, 항목이 주어진 순서를 유지한다.
 null 키는 ``NullPointerException``을, 두 번 주어진 키는 ``IllegalArgumentException``을 던지며, 이는 ``Map.of``가 던지는 것과 같은 예외이다.
 
-``Model``은 맵이 아니라 불변 값이다.
-조건에 따라 항목이 늘어나는 모델은 새 모델을 답하는 ``with(key, value)``로 항목을 더한다:
+``Model``은 불변이다.
+조건에 따라 항목을 더하려면 새 모델을 반환하는 ``with(key, value)``를 호출한다:
 
 [source,java]
 ----
@@ -44,7 +43,7 @@ return WebResponse.template("decks", model);
 ----
 
 ``with``는 모델이 이미 가진 키에 ``IllegalArgumentException``을 던진다.
-``asMap()``은 null 값과 순서를 유지한 읽기 전용 맵으로 항목을 답하며, 맵을 받는 엔진에 항목을 넘기는 렌더러가 쓴다.
+``asMap()``은 항목을 null 값과 순서를 유지한 읽기 전용 맵으로 반환하며, 맵을 받는 엔진의 렌더러가 쓴다.
 
 == 직접 정하는 루트나 접미사
 
@@ -54,12 +53,12 @@ app.templates(new JteTemplates("templates") // classpath:/templates
         .suffix(".html")); // .../deck.html
 ----
 
-접미사는 덧붙일 뿐 검사하지 않으므로, 확장자를 아직 달고 있는 이름은 접미사가 두 번 붙은 채로 조회된다.
+접미사는 이름이 이미 그 접미사로 끝나더라도 항상 덧붙인다: 위 설정에서 이름을 ``deck.html``로 쓰면 ``deck.html.html``을 찾는다.
 
 == 다른 엔진
 
-``TemplateRenderer``는 템플릿 이름, ``Model``, 렌더링 결과를 쓸 라이터를 받는 메서드 하나다.
-jte가 아닌 엔진을 쓰려면 이 인터페이스를 구현해 ``templates(renderer)``에 전달하며, 그 구현이 기본 렌더러를 대체한다.
+``TemplateRenderer``는 템플릿 이름, ``Model``, 렌더링 결과를 쓸 ``Writer``를 받는 메서드 하나짜리 인터페이스다.
+jte가 아닌 엔진을 쓰려면 이 인터페이스를 구현해 ``templates(renderer)``에 넘기며, 그러면 기본 렌더러를 대체한다.
 맵을 받는 엔진에는 ``model.asMap()``을 넘긴다.
 
 [source,java]
@@ -67,7 +66,7 @@ jte가 아닌 엔진을 쓰려면 이 인터페이스를 구현해 ``templates(r
 app.templates((template, model, out) -> mustache.compile(template + ".mustache").execute(out, model.asMap()));
 ----
 
-세 엔진은 루트, 접미사, 이스케이프가 이미 정해진 별도 모듈로 제공된다: xref:freemarker.adoc[FreeMarker], xref:handlebars.adoc[Handlebars], xref:thymeleaf.adoc[Thymeleaf]다.
+세 엔진은 루트, 접미사, 이스케이프를 미리 정해 둔 별도 모듈로 제공한다: xref:freemarker.adoc[FreeMarker], xref:handlebars.adoc[Handlebars], xref:thymeleaf.adoc[Thymeleaf].
 
 [source,java]
 ----
@@ -76,14 +75,13 @@ app.templates(new HandlebarsTemplates("hbs")); // classpath:/hbs/deck.hbs
 app.templates(new ThymeleafTemplates("thymeleaf")); // classpath:/thymeleaf/deck.html
 ----
 
-그 밖의 엔진은 위의 Mustache 예처럼 한 줄로 연결한다.
-모듈은 `compile(name).render(model)` 외에 정해 둘 것이 있는 엔진에만 만들며, 위의 세 모듈에서는 루트, 접미사, 이스케이프가 그것이다.
+그 밖의 엔진은 위의 Mustache 예처럼 람다로 연결한다.
 
 [#rendering]
 == 템플릿이 렌더링되는 시점
 
-핸들러는 템플릿의 이름과 모델을 반환하고, ``AppServlet``은 응답을 쓰기 전에, 핸들러의 예외 처리가 아직 적용되는 동안 이를 버퍼에 렌더링한다.
-따라서 예외를 던지는 템플릿은 다른 실패와 마찬가지로 ``app.exception(...)``에 도달하고, 렌더링된 페이지에 대한 ``HEAD``는 ``GET``이 보냈을 길이를 보고한다.
+핸들러는 템플릿의 이름과 모델만 반환하고, ``AppServlet``이 응답을 쓰기 전에 이를 버퍼에 렌더링한다.
+따라서 템플릿에서 난 예외는 핸들러에서 난 예외처럼 ``app.exception(...)``에 전달되고, 렌더링된 페이지에 대한 ``HEAD``는 ``GET``이 보냈을 길이를 알려 준다.
 ``AppServlet``이 ``TemplateRenderer``를 호출하고, 렌더링된 텍스트가 응답의 본문이 된다:
 
 .템플릿 렌더링
@@ -93,10 +91,10 @@ image::template-rendering.svg[핸들러가 WebResponse.template을 반환한다;
 == 개발과 프로덕션
 
 jte는 기본적으로 클래스패스에서 템플릿을 읽어 런타임에 컴파일한다.
-설정할 것은 없지만, 배포 머신에 JDK가 필요하고, 편집한 템플릿은 클래스패스 사본을 다시 빌드하기 전까지 보이지 않는다.
-엔진에는 이 두 단점을 각각 없애는 모드가 있고, ``JteTemplates``에는 각각에 맞는 팩토리가 있다.
+이 모드는 설정이 필요 없지만, 배포 머신에 JDK가 있어야 하고 템플릿을 고쳐도 클래스패스의 사본을 다시 빌드하기 전까지는 반영되지 않는다.
+jte에는 개발용과 프로덕션용 모드가 하나씩 더 있으며, 각각 이 단점을 하나씩 없앤다.
 
-개발 모드는 클래스패스 대신 소스 디렉터리에서 템플릿을 찾는다:
+개발할 때는 ``JteTemplates.directory(path)``로 클래스패스 대신 소스 디렉터리에서 템플릿을 읽는다:
 
 [source,java]
 ----
@@ -104,11 +102,11 @@ app.templates(JteTemplates.directory(Path.of("src/main/resources/jte")));
 ----
 
 렌더링할 때마다 jte는 템플릿 파일과 템플릿이 의존하는 모든 것의 수정 타임스탬프를 확인하고, 바뀐 것을 다시 컴파일한다.
-`.jte` 파일을 저장하고 브라우저를 새로 고치면 바뀐 템플릿이 보인다.
+따라서 `.jte` 파일을 고쳐 저장하고 브라우저를 새로 고치면 바뀐 내용이 보인다.
 상대 경로는 작업 디렉터리를 기준으로 해석된다.
-디렉터리에 없는 템플릿은 jte가 시도한 절대 경로를 담은 ``TemplateNotFoundException``으로 렌더링을 실패시킨다.
+디렉터리에 템플릿이 없으면 렌더링이 ``TemplateNotFoundException``으로 실패하며, 예외 메시지에 jte가 찾은 절대 경로가 나온다.
 
-프로덕션 모드는 https://jte.gg/pre-compiling/[jte Gradle 플러그인]으로 빌드 시점에 모든 템플릿을 사전 컴파일한다:
+프로덕션용으로는 https://jte.gg/pre-compiling/[jte Gradle 플러그인]이 빌드 시점에 모든 템플릿을 미리 컴파일한다:
 
 [source,groovy,subs="attributes+"]
 ----
@@ -123,7 +121,7 @@ jte {
 }
 ----
 
-xref:gradle-plugin.adoc[spider-silk 플러그인]의 ``spiderSilk { jte() }``가 정확히 이 블록을 대신 작성하며, jte의 네이티브 이미지 리소스 확장도 함께 붙인다.
+xref:gradle-plugin.adoc[spider-silk 플러그인]의 ``spiderSilk { jte() }``는 이와 같은 설정을 적용하고, jte의 네이티브 이미지 리소스 확장도 더한다.
 ``generate()``는 각 템플릿을 애플리케이션과 함께 컴파일되는 Java 클래스로 바꾸고, ``JteTemplates.precompiled()``는 그 클래스들을 렌더링한다:
 
 [source,java]
@@ -131,22 +129,22 @@ xref:gradle-plugin.adoc[spider-silk 플러그인]의 ``spiderSilk { jte() }``가
 app.templates(JteTemplates.precompiled());
 ----
 
-그러면 jar는 컴파일된 클래스로 렌더링한다: 런타임 컴파일러도, 머신의 JDK도 필요 없고, 컴파일되지 않는 템플릿은 요청 대신 빌드를 실패시킨다.
+그러면 애플리케이션은 런타임에 컴파일러도 JDK도 필요 없고, 컴파일되지 않는 템플릿은 요청이 아니라 빌드를 실패시킨다.
 ``precompiled()``는 ``generate()``가 기본으로 클래스를 써넣는 패키지인 ``gg.jte.generated.precompiled``에서 클래스를 로드한다.
-다른 패키지를 지정하는 빌드는 jte의 ``TemplateEngine.createPrecompiled``로 만든 엔진을 대신 ``new JteTemplates(engine)``에 건넨다.
-빌드가 사전 컴파일을 하지 않는 애플리케이션은 첫 렌더링에서 실패하며, 이때의 ``TemplateNotFoundException``은 없는 클래스와 그 클래스를 써내는 빌드 단계를 알려 준다.
-접미사는 어느 쪽이든 적용되므로, 핸들러는 바뀌지 않는다.
-예제 프로젝트는 `--dev` 플래그로 두 모드를 전환한다.
-xref:native-image.adoc[네이티브 이미지]에는 런타임 컴파일러가 아예 없으므로, 거기서는 사전 컴파일이 유일한 모드다.
+다른 패키지에 생성하는 빌드라면 jte의 ``TemplateEngine.createPrecompiled``로 엔진을 만들어 ``new JteTemplates(engine)``에 넘긴다.
+빌드에서 템플릿을 미리 컴파일하지 않았다면 첫 렌더링이 ``TemplateNotFoundException``으로 실패하며, 예외 메시지에 없는 클래스와 그 클래스를 생성하는 빌드 단계가 나온다.
+접미사는 어느 모드에서나 덧붙으므로, 모드를 바꿔도 핸들러는 고치지 않는다.
+예제 프로젝트는 ``--dev``를 붙여 시작하면 개발 모드를, 그렇지 않으면 미리 컴파일한 클래스를 쓴다.
+xref:native-image.adoc[네이티브 이미지]에는 컴파일러가 없으므로 미리 컴파일한 템플릿만 렌더링할 수 있다.
 
 [#jte-models]
 == jte-models로 타입을 검사하는 템플릿 호출
 
 jte 확장 https://jte.gg/jte-models/[jte-models]는 템플릿마다 Java 메서드를 생성하므로, 핸들러가 템플릿을 부르는 호출을 컴파일러가 검사한다.
-``Model``은 페이지를 렌더링할 때에야 이름으로 템플릿의 파라미터에 맞춰지므로, 철자가 틀린 키나 타입이 틀린 값은 빌드가 아니라 요청을 실패시킨다.
-생성된 메서드는 대신 템플릿의 `@param` 선언을 파라미터로 받는다.
+``Model``을 쓰면 렌더링 시점에 이름으로 템플릿의 파라미터에 값을 맞추므로, 키의 철자나 값의 타입이 틀리면 빌드가 아니라 요청이 실패한다.
+반면 생성된 메서드는 템플릿의 `@param` 선언을 자신의 파라미터로 받는다.
 
-이 확장은 ``spiderSilk { jte() }`` 곁에 `jteExtension` 한 줄과 의존성 둘을 더하는 것으로 충분하며, ``spiderSilk { jte() }``가 이미 jte 플러그인을 적용하고 ``generate()``를 호출한다:
+``spiderSilk { jte() }``가 이미 jte 플러그인을 적용하고 ``generate()``를 호출하므로, `jteExtension` 한 줄과 의존성 두 개만 더하면 된다:
 
 [source,groovy,subs="attributes+"]
 ----
@@ -162,8 +160,8 @@ dependencies {
 
 그러면 빌드는 템플릿마다 메서드 하나를 가진 인터페이스 ``gg.jte.generated.precompiled.Templates``와, 그 구현 두 개를 생성한다.
 ``StaticTemplates``는 사전 컴파일된 클래스를 렌더링하고, ``DynamicTemplates``는 건네받은 ``TemplateEngine``으로 렌더링한다.
-기본값이 있는 것을 포함해 모든 ``@param``이 메서드의 파라미터다.
-메서드는 ``JteModel``을 답하고, 그 ``render()``가 페이지를 문자열로 답하므로, ``WebResponse.html``이 그것을 보낸다:
+모든 ``@param``은 기본값이 있더라도 메서드의 파라미터가 된다.
+메서드는 ``JteModel``을 반환하며, 그 ``render()``가 반환하는 페이지 문자열을 ``WebResponse.html``로 보낸다:
 
 [source,java]
 ----
@@ -174,15 +172,14 @@ app.get("/decks/{deckId}", req -> WebResponse.html(
         templates.deck(service.deck(req.pathParamLong("deckId")), req.flashed("message")).render()));
 ----
 
-``html``이 이미 렌더링된 문자열을 보내므로, 코어에는 jte-models를 위한 API가 따로 없다.
 이 호출은 ``template()``과 세 가지가 다르다:
 
-* 페이지가 핸들러 안에서 렌더링되므로, 예외를 던지는 템플릿은 핸들러의 다른 예외와 마찬가지로 ``app.exception(...)``에 도달한다.
+* 페이지가 핸들러 안에서 렌더링되므로, 템플릿에서 난 예외는 곧 핸들러의 예외로서 ``app.exception(...)``에 전달된다.
 jte는 ``JteTemplates``가 렌더링할 때와 마찬가지로 실패를 ``TemplateException``으로 감싼다.
 * 페이지가 after-route 필터보다 먼저 렌더링되므로, 필터는 ``Template`` 본문이 아니라 페이지를 담은 ``Text`` 본문을 본다.
-* ``App.templates(...)``를 거치지 않으므로, 거기 설정한 렌더러와 그 접미사는 적용되지 않는다.
+* ``App.templates(...)``로 설정한 렌더러를 쓰지 않으므로, 그 접미사도 적용되지 않는다.
 
-개발 중에는 앞의 개발 모드처럼 소스 디렉터리를 읽는 엔진을 ``DynamicTemplates``에 건넨다:
+개발할 때는 소스 디렉터리를 읽는 엔진을 ``DynamicTemplates``에 넘긴다:
 
 [source,java]
 ----

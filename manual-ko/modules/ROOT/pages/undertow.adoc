@@ -1,10 +1,10 @@
 = Undertow
 :navtitle: Undertow
 
-``spider-silk-undertow``는 같은 앱을 임베디드 Undertow에서 실행한다.
-이 모듈이 따로 있는 이유는 ``spider-silk-tomcat``과 같다: 특정 서버에 대한 종속은 코어의 플래그 뒤가 아니라 아티팩트의 이름에 드러나야 한다.
+``spider-silk-undertow``는 코어에 번들된 Jetty 대신 임베디드 Undertow에서 같은 애플리케이션을 실행한다.
+별도 모듈이므로 코어는 Undertow에 의존하지 않고, 어떤 서버를 쓰는지는 아티팩트의 이름에 드러난다.
 
-세 서버의 비교와 선택 기준은 xref:server.adoc#choosing[서버 고르기]를 참고한다.
+세 서버의 비교와 선택 기준은 xref:server.adoc#choosing[서버 고르기]에서 다룬다.
 
 == 설치
 
@@ -18,9 +18,8 @@ dependencies {
 ----
 
 이 모듈은 Jakarta EE 10 계열인 `undertow-servlet` 2.3.x에 의존한다.
-`undertow-servlet` 2.3.x는 Servlet 6.0으로, 코어의 서블릿 API 및 Jetty의 ``ee10``과 같은 수준이다.
-Tomcat 11.0.x는 한 단계 위인 Servlet 6.1이다.
-``undertow-core``에는 2.4.x가 있지만, 이 모듈에 필요한 절반인 ``undertow-servlet``은 아직 2.4.x를 따라가지 않았다.
+이 계열은 코어의 서블릿 API 및 Jetty의 ``ee10``과 같은 Servlet 6.0을 구현한다.
+``undertow-core``에는 2.4.x가 있지만, 이 모듈에 필요한 ``undertow-servlet``은 아직 2.4.x가 나오지 않았다.
 
 == 실행
 
@@ -32,7 +31,7 @@ new App()
         .start(8080);
 ----
 
-``UndertowServer``의 API는 ``JettyServer``와 ``TomcatServer``를 그대로 따른다:
+``UndertowServer``의 메서드는 ``TomcatServer``와 같으며, ``baseDir(...)``가 없고 커스터마이저가 다르다:
 
 [source,java]
 ----
@@ -48,43 +47,42 @@ new UndertowServer(app, 8443)
         .start();
 ----
 
-커스터마이저가 셋이 아니라 둘인 이유는 Undertow에 접근할 가치가 있는 객체가 둘뿐이기 때문이다: 서블릿 배포를 기술하는 ``DeploymentInfo``와 서버를 기술하는 ``Undertow.Builder``이다.
+커스터마이저는 둘이며, Undertow를 설정하는 두 객체에 하나씩 대응한다: 서블릿 배포를 기술하는 ``DeploymentInfo``와 서버를 기술하는 ``Undertow.Builder``다.
 
 == Undertow만의 것
 
-정상 종료(graceful shutdown)는 Undertow 자체의 ``GracefulShutdownHandler``이고 이 모듈은 그것을 연결하기만 하며, Tomcat 모듈은 같은 일을 위해 밸브를 직접 만들어야 했다.
-``GracefulShutdownHandler``는 자신이 통과시킨 요청을 세므로, ``stopTimeout(...)``은 스레드 풀이 비워지기를 기다리지 않고 그 수가 0이 되기를 기다린다.
-드레인이 요청을 세기 때문에, Tomcat에서와 마찬가지로 ``executor(...)``가 드레인을 방해하지 않는다: 가상 스레드 실행기로 교체해도 드레인은 온전히 동작한다.
-드레인이 끝나면 ``stop()``은 Undertow의 워커에 100밀리초를 주고, 그 뒤에도 워커에서 실행 중인 것을 인터럽트한다.
-Undertow는 그대로 두면 워커를 제한 없이 기다리므로, I/O가 아닌 일에 막힌 핸들러가 실행되는 동안 내내 종료를 붙들었을 것이다.
+정상 종료(graceful shutdown)는 Undertow에 들어 있는 ``GracefulShutdownHandler``가 처리하며, 모듈은 이를 서버에 연결하기만 한다.
+이 핸들러가 진행 중인 요청을 세고, ``stop()``은 그 수가 0이 되거나 ``stopTimeout(...)``이 지날 때까지 기다린다.
+스레드가 아니라 요청을 세므로, 가상 스레드 실행기를 포함해 어떤 실행기에서도 동작한다.
+그 뒤 ``stop()``은 Undertow의 워커 스레드에 100밀리초를 더 주고, 그래도 실행 중인 핸들러는 인터럽트한다.
+Undertow는 기본적으로 워커 스레드를 제한 없이 기다리므로, 그대로 두면 I/O가 아닌 일로 막힌 핸들러가 끝날 때까지 서버가 멈추지 못한다.
 
 읽기는 클라이언트의 다음 바이트를 최대 30초 기다리고, 쓰기는 클라이언트가 바이트를 가져가기를 최대 30초 기다린다.
-30초는 Jetty 커넥터의 유휴 타임아웃과 같은 값이다.
-Undertow는 두 타임아웃 모두 스스로 설정하지 않으므로, 본문 도중에 멈춘 클라이언트가 워커 스레드를 영영 붙들었을 것이다.
-``customizeBuilder(builder -> builder.setSocketOption(Options.READ_TIMEOUT, 60_000))``는 읽기 타임아웃을 바꾸고, ``Options.WRITE_TIMEOUT``은 쓰기 타임아웃을 바꾼다.
+이는 Jetty 커넥터의 유휴 타임아웃과 같은 값이다.
+Undertow는 기본적으로 두 타임아웃을 모두 설정하지 않으므로, 그대로 두면 본문을 보내다 멈춘 클라이언트가 워커 스레드를 끝없이 점유한다.
+읽기 타임아웃은 ``customizeBuilder(builder -> builder.setSocketOption(Options.READ_TIMEOUT, 60_000))``로 바꾸고, 쓰기 타임아웃은 ``Options.WRITE_TIMEOUT``으로 바꾼다.
 
 요청 본문은 모든 서버에서와 같이 코어의 ``bodyLimits(...)``와 멀티파트 설정이 제한한다.
-멀티파트 설정은 기본으로 파일 하나와 요청 하나를 각각 10MB로 제한한다.
-이 모듈은 앱이 실행되기 전에 2MB를 넘는 모든 본문을 거부하던 Undertow 자체의 제한을 해제한다.
-폼 본문은 예외로, Tomcat의 ``maxPostSize``와 같은 값인 2MB로 제한된다.
-Undertow의 폼 파서에는 자체 제한이 없어 그대로 두면 어떤 크기의 폼이든 메모리에 담으므로, 이 모듈은 그보다 큰 폼에 앱이 실행되기 전에 413으로 응답한다.
+멀티파트 설정의 기본값은 파일 하나와 요청 전체에 각각 10MB다.
+Undertow에는 2MB를 넘는 모든 본문을 애플리케이션이 실행되기 전에 거부하는 자체 제한이 있는데, 모듈이 이를 해제한다.
+폼 인코딩 본문은 예외로, Tomcat의 ``maxPostSize``와 같은 값인 2MB를 넘으면 애플리케이션이 실행되기 전에 413으로 응답한다.
+Undertow의 폼 파서에는 자체 제한이 없어, 이 제한이 없으면 어떤 크기의 폼이든 메모리에 담기 때문이다.
 
-Undertow의 워커 스레드는 스스로 JVM을 붙들어 두지 않으므로, ``start()``는 ``stop()``이 풀어 주는 비데몬 스레드를 하나 대기시킨다.
-Tomcat 모듈도 같은 종류의 비데몬 스레드를 시작하며, 두 모듈 모두에서 ``join()``은 그 스레드를 기다린다.
+Undertow의 워커 스레드만으로는 JVM이 유지되지 않으므로, ``start()``는 ``stop()``이 호출될 때까지 대기하는 non-daemon 스레드를 시작한다.
+``join()``은 Tomcat 모듈에서처럼 이 스레드가 끝나기를 기다린다.
 
-``sessions(boolean)``은 없다: Undertow 배포는 항상 세션 매니저를 얻는다.
-조용히 아무것도 하지 않는 메서드는 메서드가 없는 것보다 나쁘다.
+Undertow 배포에는 항상 세션 관리자가 있으므로 ``sessions(boolean)``은 없다.
 세션 쿠키는 HttpOnly이고 ``SameSite=Lax``이며, 세션을 만드는 요청이 보안 요청이면 Jetty와 Tomcat에서와 같이 Secure이다.
-``customizeDeployment(...)``로 다른 ``SameSite``를 정하는 방법은 xref:sessions-and-flash.adoc#session-cookie-samesite[세션 쿠키의 SameSite]가 보여 준다.
-세션은 Jetty에서와 같이 쿠키로만 찾는다.
-URL의 ``;jsessionid=``는 무시되므로, 그것을 담은 링크가 링크를 따라간 사람의 세션을 고정할 수 없다.
+``customizeDeployment(...)``로 다른 ``SameSite`` 값을 설정하는 방법은 xref:sessions-and-flash.adoc#session-cookie-samesite[세션 쿠키의 SameSite]에서 다룬다.
+세션은 Jetty와 Tomcat에서와 같이 쿠키로만 식별한다.
+URL의 ``;jsessionid=``는 무시하므로, 공격자가 이를 담은 링크를 보내 피해자의 세션을 고정할 수 없다.
 
-정적 파일은 클래스패스 루트든 디렉터리든 여전히 코어 자체의 ``StaticFiles``가 제공하므로, Undertow의 리소스 매니저는 의도적으로 비워 둔다.
+정적 파일은 다른 서버에서와 같이 코어의 ``StaticFiles``가 제공하며, Undertow 자체의 리소스 매니저는 비워 둔다.
 
-응답이 커밋된 뒤에 실패한 응답 본문은 연결을 닫는다.
-Undertow는 그대로 두면 본문이 온전한 것처럼 응답을 끝내므로, 이 모듈은 응답이 시작된 뒤라면 연결을 닫는 서블릿 예외 핸들러를 설치한다.
-그러면 클라이언트는 Jetty와 Tomcat에서와 같이 중단된 전송을 받는다.
-``setExceptionHandler(...)``를 호출하는 ``customizeDeployment(...)``는 그 핸들러를 대체한다.
+응답이 커밋된 뒤에 본문을 쓰다 실패하면 연결을 닫는다.
+Undertow는 기본적으로 본문이 온전한 것처럼 응답을 끝내므로, 모듈은 그 대신 연결을 닫는 서블릿 예외 핸들러를 설치한다.
+그러면 클라이언트는 Jetty와 Tomcat에서처럼 전송이 중간에 끊겼음을 알 수 있다.
+``customizeDeployment(...)``에서 ``setExceptionHandler(...)``를 호출하면 이 핸들러를 대체한다.
 
-로깅은 JBoss Logging을 거치며, JBoss Logging은 클래스패스에 slf4j가 있으면 slf4j를 쓴다.
+Undertow는 JBoss Logging으로 로깅하며, JBoss Logging은 클래스패스에 slf4j가 있으면 slf4j를 쓴다.
 따라서 이미 slf4j를 쓰는 애플리케이션은 브리지 없이 Undertow의 로그를 받는다.

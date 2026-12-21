@@ -1,10 +1,10 @@
 = WebSocket
 :navtitle: WebSocket
 
-`spider-silk-jetty-websocket` maps WebSocket endpoints alongside an app's HTTP routes.
-It is Jetty-only by construction, which is why it is a module named after Jetty rather than a method on `App`.
-A WebSocket is a protocol upgrade, and an upgrade leaves servlet dispatch; see xref:sse.adoc#why-websocket-is-not-in-core[why SSE is in core and WebSocket is not].
-The module needs no change to core, because it plugs into ``JettyServer``'s existing `customizeServer` hook.
+`spider-silk-jetty-websocket` maps WebSocket endpoints beside an application's HTTP routes.
+It works on Jetty only, so it is a module named after Jetty rather than a method of `App`.
+xref:sse.adoc#why-websocket-is-not-in-core[Why SSE is in core and WebSocket is not] explains why core leaves it out.
+It plugs into the `customizeServer` hook of `JettyServer`, so using it changes nothing else in the application.
 
 == Installation
 
@@ -15,9 +15,8 @@ dependencies {
 }
 ----
 
-It brings `jetty-websocket-jetty-server`, Jetty's server-side WebSocket at the `Handler` level, pinned to the same Jetty version core uses.
-Choosing it over the `ee10` artifact of the same name is deliberate.
-The `ee10` one is the servlet-container integration, and it arrives with annotation scanning, ASM, CDI, and JNDI in tow, none of which this framework uses.
+The module brings in `jetty-websocket-jetty-server`, Jetty's server-side WebSocket at the `Handler` level, in the same Jetty version as core.
+It does not use the `ee10` counterpart of that artifact, which integrates with the servlet container and brings annotation scanning, ASM, CDI, and JNDI with it.
 
 == Mapping a path
 
@@ -31,11 +30,11 @@ new App()
         .start(8080);
 ----
 
-The upgrade handler is inserted ahead of the servlet, so a request whose path matches a mapping is upgraded and everything else falls through to the app unchanged.
-Paths are relative to the server's context path, the same as a route is.
+The upgrade handler runs ahead of the servlet: it upgrades a request whose path matches a mapping, and passes every other request on to the application.
+Paths are relative to the server's context path, as route paths are.
 
-`WebSockets` is a `Consumer<Server>`, which is exactly what xref:server.adoc[`customizeServer`] takes.
-The hook is `customizeServer` rather than `customizeContext` because Jetty's WebSocket container is built from the ``Server``'s buffer pool and executor, and the context is not linked to a server until after the context customizers have run.
+`WebSockets` is a `Consumer<Server>`, the type xref:server.adoc[`customizeServer`] takes.
+It cannot be passed to `customizeContext`, because Jetty builds its WebSocket container from the ``Server``'s buffer pool and executor, and the context is linked to the server only after the context customizers have run.
 The diagram shows where the upgrade handler lands in Jetty's handler chain, and which requests reach the servlet behind it:
 
 .Where the upgrade handler sits
@@ -43,9 +42,9 @@ image::websocket-wiring.svg[JettyServer.start builds the Server, the ServletCont
 
 == The endpoint
 
-`WebSocketHandler` is one connection, from the upgrade to the close.
-The factory builds one per connection, so an implementation may keep per-connection state in fields: the callbacks are never called concurrently for the same connection.
-That holds for the end of a connection too: an idle timeout or a failed write raises `onError` and `onClose` on another Jetty thread, and they wait for a running `onText` or `onBinary` to return.
+A `WebSocketHandler` handles one connection, from the upgrade to the close.
+The factory creates one per connection, and the callbacks of one connection never run concurrently, so an implementation can keep the connection's state in plain fields.
+This includes the end of a connection: Jetty reports an idle timeout or a failed write on another thread, but `onError` and `onClose` still wait for a running `onText` or `onBinary` to return.
 
 [source,java]
 ----
@@ -63,26 +62,26 @@ final class EchoSocket implements WebSocketHandler {
 }
 ----
 
-Every method has a do-nothing default (`onOpen`, `onText`, `onBinary`, `onClose`, and `onError`), so an implementation overrides only the callbacks it handles.
-The `Session` is passed to each one rather than handed out once, so nothing has to be remembered in a field to reply.
+Every method (`onOpen`, `onText`, `onBinary`, `onClose`, and `onError`) has a default that does nothing, so an implementation overrides only the ones it needs.
+Each method receives the `Session`, so a handler can reply without keeping it in a field.
 
-`Session` is Jetty's own and is not wrapped.
-The module is tied to Jetty by name, so wrapping Jetty in a facade would not make it portable to another server.
+`Session` is Jetty's own type, not a wrapper around it.
+The module runs on Jetty only, so a wrapper would not make a handler portable to another server.
 `sendText` and `sendBinary` are asynchronous and take a `Callback`.
-`Callback.NOOP` ignores the outcome of a send, and passing a real callback is how a handler notices a send failure.
-A handler never calls `session.demand()`, because the module's endpoint is auto-demanding: the next message is asked for as soon as the handler's callback method returns.
+`Callback.NOOP` ignores the outcome of a send, so pass a callback of your own to detect a failed one.
+A handler does not call `session.demand()`, because the module requests the next message as soon as the callback returns.
 
-The buffer passed to `onBinary` is Jetty's, and it goes back to the pool as soon as the method returns.
-Copy anything that has to outlive the call.
+The buffer passed to `onBinary` belongs to Jetty, and returns to its pool as soon as the method returns.
+Copy any data that is needed after that.
 
-One connection, from the upgrade request to the close, runs like this:
+The figure shows one connection from the upgrade request to the close:
 
 .One WebSocket connection
 image::websocket-connection.svg[The upgrade handler calls the factory while the upgrade is still an HTTP request; a returned handler is wrapped in a SessionListener and the handshake is answered with 101, and null is answered with 403; each text or binary frame reaches onText or onBinary, and the connection ends through onClose, onError, or app.stop,link=self]
 
 == Refusing an upgrade
 
-The factory runs before the handshake is answered, which is where the upgrade is still an ordinary HTTP request: headers, cookies, and the query string are all readable.
+The factory runs before the handshake is answered, while the upgrade is still an ordinary HTTP request, so it can read the headers, the cookies, and the query string.
 
 [source,java]
 ----
@@ -97,17 +96,15 @@ new WebSockets().at("/chat", (request, response) -> {
 });
 ----
 
-Returning null refuses the upgrade with 403, or with the status the factory set on the response if that is an error status.
-Jetty's own contract leaves a refused upgrade unanswered.
-Jetty expects its `WebSocketCreator` to write the response and complete the callback itself, and a creator that forgets leaves the client waiting on a handshake that never comes.
+Returning null refuses the upgrade with 403, or with the error status the factory has set on the response.
 The module writes that error response itself.
-Beyond mapping a path, the module does three things of its own: it answers a refused upgrade, it asks for the next message when a callback returns, and it runs one connection's callbacks one at a time.
+With Jetty's own `WebSocketCreator`, the application has to write the response and complete the callback, and a client whose refusal is left unanswered waits for a handshake that never comes.
 
 == Paths
 
-A path is Jetty's spec syntax, not core's router syntax: an exact path, `/rooms/*` for a prefix, or `*.ws` for a suffix.
+A path uses Jetty's path-spec syntax, not core's router syntax: an exact path, `/rooms/*` for a prefix, or `*.ws` for a suffix.
 There is no `\{name}` segment.
-A variable path is a prefix mapping with `Request.getPathInContext(request)` read in the factory:
+For a variable path, map a prefix and read `Request.getPathInContext(request)` in the factory:
 
 [source,java]
 ----
@@ -115,7 +112,7 @@ new WebSockets().at("/rooms/*", (request, response) ->
         new ChatSocket(Request.getPathInContext(request).substring("/rooms/".length())));
 ----
 
-A spec Jetty does not recognise fails in `at(...)`, where it was written, rather than at startup.
+A path that Jetty cannot parse throws from the `at(...)` call itself, not when the server starts.
 
 == Tuning
 
@@ -130,28 +127,26 @@ new WebSockets()
 ----
 
 Jetty closes a connection idle for 30 seconds by default.
-A socket that stays open through quiet periods survives that timeout only if the two ends ping each other.
-`customizeContainer` runs against Jetty's `ServerWebSocketContainer` on every start, and reaches the settings that `WebSockets` has no method for: frame size, buffer sizes, and session listeners.
+To keep a quieter connection open, raise `idleTimeout(...)` or send pings more often than the timeout.
+`customizeContainer` runs against Jetty's `ServerWebSocketContainer` on every start, for the settings `WebSockets` has no method for, such as the frame size, the buffer sizes, and session listeners.
 
 == What does not reach a socket
 
-An upgrade leaves servlet dispatch for good, so no part of the framework applies to it:
+An upgraded connection never returns to servlet dispatch, so these features do not apply to it:
 
-* the router does not, and `app.routes()` does not list a socket,
+* `app.routes()` does not list a socket,
 * `beforeRequest`, `beforeRoute`, `afterRoute`, and `responseFilter` filters do not run,
-* `statusPage(status, ...)` does not cover it,
-* the request logger never sees the connection, the upgrade included, because the upgrade handler answers ahead of `AppServlet` and the servlet never runs,
-* `WebTest` cannot test it, since its client speaks plain HTTP and has no way to open a socket.
+* `statusPage(status, ...)` does not fill in the body of a refused upgrade,
+* the request logger does not log the connection or the upgrade request, because the upgrade handler answers before `AppServlet` runs,
+* `WebTest` cannot test a socket, since its client speaks plain HTTP only.
 
-That list is the whole reason WebSocket is not in core: core would be publishing an API its own features silently do not cover.
-The module's own tests run into the same limit.
-They start a real Jetty on a free port and talk to it with the JDK's own `java.net.http.WebSocket` client, because there is no harness that could stand in.
+This is why WebSocket is not in core: core would offer an API that its own features silently do not cover.
+To test a socket, start the application on a free port with `app.start(0)` and connect to it with the JDK's `java.net.http.WebSocket` client.
 
-`app.stop()` closes the sockets still open.
-It does not hold the graceful drain open waiting for them, the way an SSE stream left open would hold it.
+`app.stop()` closes the sockets that are still open, and the graceful shutdown does not wait for them.
 
 == Reflection
 
-Jetty binds an endpoint's callbacks by looking its methods up and taking a `MethodHandle` to each, cached per endpoint class.
-Every connection this module opens is the same class, `SessionListener`, the module's own adapter, so that is the one class Jetty ever looks up.
-A `WebSocketHandler` an application writes is reached through an interface call and is never reflected over, whatever its shape, which is the same confinement xref:reflection-scope.adoc[jte's generated classes] get.
+Jetty looks up an endpoint class's callback methods by reflection, takes a `MethodHandle` to each, and caches them per class.
+Every connection of this module uses the same endpoint class, the module's own `SessionListener`, so that is the only class Jetty looks up.
+`SessionListener` calls the application's `WebSocketHandler` through its interface, so no reflection reaches application code, as with xref:reflection-scope.adoc[jte's generated classes].
