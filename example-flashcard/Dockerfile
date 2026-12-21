@@ -26,6 +26,10 @@ COPY gradlew settings.gradle build.gradle gradle.properties ./
 COPY gradle/ gradle/
 COPY spider-silk-gradle-plugin/ spider-silk-gradle-plugin/
 COPY spider-silk-maven-parent/ spider-silk-maven-parent/
+COPY silk-json/build.gradle silk-json/
+COPY silk-json-processor/build.gradle silk-json-processor/
+COPY silk-json-jsonp/build.gradle silk-json-jsonp/
+COPY silk-json-jsonb/build.gradle silk-json-jsonb/
 COPY spider-silk-core/build.gradle spider-silk-core/
 COPY spider-silk-test/build.gradle spider-silk-test/
 COPY spider-silk-tomcat/build.gradle spider-silk-tomcat/
@@ -34,26 +38,29 @@ COPY spider-silk-freemarker/build.gradle spider-silk-freemarker/
 COPY spider-silk-handlebars/build.gradle spider-silk-handlebars/
 COPY spider-silk-thymeleaf/build.gradle spider-silk-thymeleaf/
 COPY spider-silk-jetty-websocket/build.gradle spider-silk-jetty-websocket/
+COPY spider-silk-jackson/build.gradle spider-silk-jackson/
 COPY spider-silk-openapi/build.gradle spider-silk-openapi/
 COPY spider-silk-opentelemetry-agent/build.gradle spider-silk-opentelemetry-agent/
 COPY example-flashcard/build.gradle example-flashcard/
 RUN ./gradlew --no-daemon :example-flashcard:resolveDependencies
 
 # Sources last; an edit here invalidates the cache only from this point on.
+COPY silk-json/src silk-json/src
+COPY silk-json-processor/src silk-json-processor/src
 COPY spider-silk-core/src spider-silk-core/src
 COPY spider-silk-openapi/src spider-silk-openapi/src
 COPY example-flashcard/src example-flashcard/src
 RUN ./gradlew --no-daemon :example-flashcard:installDist
 
 # Sort the runtime classpath into Jib's tiers: external jars apart from the
-# spider-silk jars (the project dependencies, core and openapi — their own
-# tier, so a framework edit leaves the larger external layer untouched). The application's own jar
+# project jars (silk-json, core, and openapi — their own tier, so a framework
+# edit leaves the larger external layer untouched). The application's own jar
 # is discarded: it ships as the loose classes and resources copied below.
 # An application pulling spider-silk from a repository has no core tier —
 # the framework jars are external there, changing only on a version bump.
 RUN set -e; lib=example-flashcard/build/install/example-flashcard/lib; \
     mkdir -p /layers/dependencies /layers/core; \
-    mv "$lib"/spider-silk-*.jar /layers/core/; \
+    mv "$lib"/silk-json-*.jar "$lib"/spider-silk-*.jar /layers/core/; \
     rm "$lib"/example-flashcard-*.jar; \
     mv "$lib"/*.jar /layers/dependencies/
 
