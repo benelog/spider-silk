@@ -2,8 +2,8 @@
 :navtitle: Jakarta JSON Binding
 
 `silk-json-jsonb` provides the part of Jakarta JSON Binding (JSON-B) that needs no reflection, on xref:json.adoc#silk-json[silk-json].
-`SilkJsonb` is a `Jsonb` over codecs the application names, and `JsonbCodecs` runs the serializers and deserializers a xref:json-codegen.adoc[generated codec] is annotated with.
-It is not a JSON-B implementation: `JsonbBuilder.create()` does not find it, and it does not pass the JSON-B TCK.
+`SilkJsonb` implements `Jsonb` over the codecs the application binds to it, and `JsonbCodecs` runs the serializers and deserializers a xref:json-codegen.adoc[generated codec] is annotated with.
+The module is not a JSON-B implementation: `JsonbBuilder.create()` does not find it, and it does not pass the JSON-B TCK.
 
 [#setup]
 == Setup
@@ -25,15 +25,14 @@ dependencies {
 ----
 
 The module depends on `silk-json-jsonp` and `jakarta.json.bind-api` 3.0, and not on core.
-An application that is not a Spider Silk one takes it alone, as it takes silk-json.
+An application on another framework can use it alone, as it can silk-json.
 Its package is `{silk-json-group}.jsonb`.
-A generated codec needs the module only for a serializer or a deserializer, and every other annotation is read at compile time.
+A generated codec needs the module only for a serializer or a deserializer, since every other annotation is read at compile time.
 
 [#jsonb]
 == The Jsonb
 
-`SilkJsonb` implements `Jsonb` for the types you bind.
-You make it with its builder, and keep it in a constant:
+You make a `SilkJsonb` with its builder, binding each type to its codec, and keep it in a constant:
 
 [source,java]
 ----
@@ -49,17 +48,19 @@ String animal = JSONB.toJson(new Cat(9), Animal.class); // {"@type":"cat","lives
 
 `SilkJsonb` reads and writes only the types bound in its builder.
 Nothing is scanned or created by reflection, and two instances share nothing.
-A type that is not bound is a `JsonbException`, and so is a document the codec refuses.
+A type that is not bound throws `JsonbException`, and so does a document the codec refuses.
 
-`toJson(object)` goes by the object's own class, so a value of a subtype needs the type it is written as, as `toJson(object, Animal.class)` does.
-`bind(Type, codec)` binds a type a `Class` cannot say, such as the `ParameterizedType` of `Page<Deck>`.
+`toJson(object)` finds the codec by the object's own class.
+A value to be written as its supertype therefore needs that type stated, as in `toJson(object, Animal.class)`.
+`bind(Type, codec)` binds a type a `Class` cannot express, such as the `ParameterizedType` of `Page<Deck>`.
 `SilkJsonb` holds each document in memory whole, and reads and writes bytes as UTF-8.
 
 [#serializers]
 == Serializers and deserializers
 
-`@JsonbTypeSerializer` and `@JsonbTypeDeserializer` run a class written against JSON-P's generator and parser inside a generated codec.
-The codec creates the class with `new`, so it needs a public no-argument constructor, and its type argument has to be the property's type, or the annotated type when the annotation is on a type.
+`@JsonbTypeSerializer` and `@JsonbTypeDeserializer` name a class, written against JSON-P's generator or parser, for the generated codec to run.
+The codec creates the class with `new`, so the class needs a public no-argument constructor.
+Its type argument has to be the property's type, or the annotated type when the annotation is on a type.
 The processor checks both, and refuses the annotation when `silk-json-jsonb` is not on the compile classpath.
 
 [source,java]
@@ -87,20 +88,20 @@ public record Route(
 }
 ----
 
-A serializer writes one whole value in place, after the key, and a value left open is a `JsonGenerationException`.
-A deserializer's parser stands at the value's first event, `START_OBJECT` for an object.
-The parser reads a copy of the value's bytes, so the input moves past the value however much of it the deserializer reads.
+A serializer writes exactly one whole value, and leaving an object or an array open throws `JsonGenerationException`.
+A deserializer's parser starts at the value's first event, `START_OBJECT` for an object.
+The parser reads a copy of the value's bytes, so the codec continues after the value however much of it the deserializer reads.
 
 [#contexts]
 == The contexts
 
-The contexts take the values JSON-P has a form for, and no bound type.
+The contexts take only values that JSON-P can represent, and not the types bound to a codec.
 
 `SerializationContext` takes null, a string, a character, a boolean, a number, an enum, and a JSON-P `JsonValue`.
 `DeserializationContext` takes the same types apart from an enum, whose constants it would have to find by reflection.
-Any other type would have to be looked up by its class, which the contexts never do, so it is a `JsonbException`.
-A serializer writes such a value by writing the value's fields itself, or holds the value's generated codec.
-A value of the wrong kind when reading is an error in the document, and a `JsonException`.
+Any other type would need a codec looked up by its class, which the contexts never do, so it throws `JsonbException`.
+A serializer writes such a value field by field itself, or converts it to a `JsonValue` with its generated codec, as in `JsonpCodecs.VALUE.fromJson(DeckJson.CODEC.toJson(deck))`, and writes that.
+When reading, a value of the wrong kind is an error in the document, and throws `JsonException`.
 
 [#left-out]
 == What is left out

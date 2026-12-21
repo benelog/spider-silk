@@ -1,16 +1,15 @@
 = Large JSON and NDJSON
 :navtitle: Large JSON and NDJSON
 
-`WebResponse.jsonArray(...)` and `WebResponse.ndjson(...)` write elements as they are produced, for an answer too large to hold in memory.
+`WebResponse.jsonArray(...)` and `WebResponse.ndjson(...)` write each element as it is produced, for an answer too large to hold in memory.
 
 `WebResponse.json(list, JsonWriter.list(CARD))` writes every element into one buffer, and only then sends a byte.
-A hundred thousand cards are therefore in memory as one document before the client sees the first one.
-That is the right trade for an answer that fits in memory: the call is one line, and the length is known, so the response carries a `Content-Length`.
-It is the wrong one for an answer that does not.
+A hundred thousand cards are therefore all in memory before the client receives the first one.
+For an answer that fits in memory this is the better choice: the call is one line, and since the length is known, the response carries a `Content-Length`.
 
 == A streamed array
 
-`WebResponse.jsonArray(sink -> ...)` answers with an ordinary JSON array, written a value at a time.
+`WebResponse.jsonArray(sink -> ...)` answers with an ordinary JSON array, written one element at a time.
 The media type is `application/json`, and the document is the one `WebResponse.json` would have produced from the same elements:
 
 [source,java]
@@ -22,12 +21,12 @@ app.get("/api/decks/{deckId}/cards", req -> {
 });
 ----
 
-The response writes the brackets and the commas, so the writer supplies only the next element, and the output's buffer goes to the container as it fills, so no element is ever written into a byte array of its own first.
-An array nothing was written to is still an array: `[]`.
+The response writes the brackets and the commas, so the writer supplies only the elements.
+The elements share one buffer, which goes to the container as it fills, so no element is written into a byte array of its own first.
+If nothing is written, the response is an empty array, `[]`.
 
-`sink.write(value, writer)` takes the same `JsonWriter<T>` as everything else, hand-written or generated.
-Streaming changes how the output is framed, not how a value is mapped.
-Writing throws `UncheckedIOException` rather than a checked `IOException`, so `card -> sink.write(card, CARD)` is an ordinary `Consumer` and fits inside a row callback over a database cursor.
+`sink.write(value, writer)` takes the same `JsonWriter<T>` as `WebResponse.json`, hand-written or generated.
+It throws `UncheckedIOException` rather than a checked `IOException`, so `card -> sink.write(card, CARD)` is an ordinary `Consumer` and fits inside a row callback over a database cursor.
 
 == NDJSON
 
@@ -48,12 +47,12 @@ app.get("/api/decks/{deckId}/cards.ndjson", req -> {
 ----
 
 Prefer NDJSON over an array for bulk data, because a client can use a partial answer.
-Each line stands alone, so a consumer acts on record one without waiting for record one hundred thousand, and a transfer that is cut off leaves complete records rather than a document missing its closing bracket.
-A value can never contain a newline of its own: `JsonOutput` escapes one inside a string as `\n` and puts no whitespace between members.
+Each line stands alone, so a consumer can process the first record without waiting for the last, and a transfer that is cut off leaves complete records rather than a document missing its closing bracket.
+A value never spans two lines: `JsonOutput` escapes a newline inside a string as `\n` and puts no whitespace between members.
 
-NDJSON here is bulk transfer, not live events.
-The response ends when the data ends, and nothing flushes between lines beyond what the container's buffer decides.
-A stream that stays open because more will happen later is xref:sse.adoc[Server-Sent Events], which flushes per event and reconnects.
+NDJSON here is for bulk transfer, not for live events.
+Lines are sent when the container's buffer fills rather than one by one, and the response ends when the data ends.
+For a stream that stays open to send later events, use xref:sse.adoc[Server-Sent Events], which flushes each event and whose clients reconnect.
 
 == Reading NDJSON
 
@@ -70,40 +69,38 @@ app.post("/api/decks/{deckId}/cards.ndjson", req -> {
 });
 ----
 
-Blank lines are skipped: an empty line, and one of spaces, tabs, and CRs, the whitespace JSON allows.
-A line of any other whitespace, such as a form feed, is a line that is not valid JSON.
+Blank lines are skipped, which are empty lines and lines of only spaces, tabs, and CRs, the whitespace JSON allows.
+A line of any other whitespace, such as a form feed, is not valid JSON.
 A line that is not valid JSON, or that the reader rejects with `IllegalArgumentException` or `DateTimeException`, answers 400 naming the line.
-That is the other reason to read NDJSON rather than one large array: the report says where the body went wrong, not just that it did.
+The client therefore learns which record to fix, where an error in one large array gives a character position at most.
 A line over 1MB answers 413 naming the line, and is refused as soon as it outgrows the limit.
 The number of lines is not limited, and xref:request.adoc#body-limits[Body size limits] describes how to change the line limit.
 
-Because the stream is lazy, those failures happen where it is consumed.
-Consume it before returning the response.
-Inside a `stream` or `ndjson` writer, handler exception handling has finished and a rejection no longer produces a 400.
+Because the stream is lazy, these failures are thrown where the stream is consumed, so consume it before returning the response.
+Inside a `stream` or `ndjson` writer, handler exception handling has already finished, and a rejected line no longer answers 400.
 
-Reading the whole import inside one transaction keeps a malformed line from leaving partial data: the exception leaves the service, the transaction rolls back, and the client gets a response naming the line rather than a deck half filled.
+Consume the whole stream inside one transaction to keep a malformed line from leaving partial data: the exception leaves the service, the transaction rolls back, and the client gets a response naming the line.
 
 == What the streamed kinds inherit
 
-`jsonArray` and `ndjson` are both a `WebResponse.stream(...)` body underneath.
-There is no new body kind, so the servers, the filters, and the compression needed no change for them.
-Every caveat is a caveat of the `stream` body:
+`jsonArray` and `ndjson` are `WebResponse.stream(...)` bodies underneath, so what holds for a `stream` body holds for them:
 
 * **The writer runs outside handler exception handling.**
   A failure before commitment gets a generic 500.
-  After commitment the status cannot change, so the transfer is aborted instead.
-  The client sees an incomplete response rather than a partial one that looks complete.
+  After commitment the status cannot change, so the transfer is aborted, and the client can tell that the response is incomplete.
   `RequestCompletion.writeFailure()` reports the write failure independently of the status.
-  Anything whose failure the client should see as a status, such as a missing deck or an unauthorized caller, belongs before the response is returned.
-  The xref:example-flashcard.adoc[example application] looks the deck up before it returns its `ndjson` response for exactly this reason.
+  Do anything whose failure the client should see as a status, such as finding the deck or checking the caller's permission, before returning the response.
+  The xref:example-flashcard.adoc[example application] looks the deck up before it returns its `ndjson` response for this reason.
 * **A HEAD runs the writer.**
-  Only producing the body gives its length, and running the writer is also what closes whatever the writer opened.
+  The length of the body is known only by producing it.
+  The writer does not run when the response already carries a `Content-Length`, or when the body would be compressed, in which case the HEAD answers without a length.
 * **gzip covers them.**
   `application/json` and `application/x-ndjson` are both in `Gzip.DEFAULT_TYPES`, and a streamed body is compressed as it goes with the `Content-Length` dropped.
 
 == Reading a single large document
 
 `req.bodyJson(reader)` holds the body as bytes under the 1MB body limit, so a larger document answers 413 unless xref:request.adoc#body-limits[`bodyLimits`] raises the limit.
-A reader written against the `JsonInput`, or generated from the type, reads those bytes one value at a time and builds no tree, while `req.bodyJson()` and `JsonReader.object` build the tree a hand-written reader reads.
-For a single JSON document too large to hold in memory, reach for NDJSON: a body of one value per line never needs a streaming parser, however large it is.
-Where the format is not yours to choose, `req.bodyStream()` hands the unread bytes to a streaming parser from another library, as xref:json-interop.adoc[External JSON Binding] describes.
+A generated reader, or one that calls the methods of `JsonInput` itself, reads those bytes one value at a time and builds no tree.
+`req.bodyJson()` and `JsonReader.object` hold the parsed tree in memory as well.
+When the data is too large for memory and you choose the format, take it as NDJSON, which is parsed one line at a time and needs no streaming parser.
+When the format is not yours to choose, `req.bodyStream()` hands the unread bytes to a streaming parser from another library, as xref:json-interop.adoc[External JSON Binding] describes.

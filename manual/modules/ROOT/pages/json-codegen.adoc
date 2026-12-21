@@ -2,11 +2,11 @@
 :navtitle: Generated JSON Codecs
 
 `silk-json-processor` generates a `JsonCodec` for every type annotated `@JsonBound`, at compile time, from the type's own declaration.
-The codec is a constant beside the type, `<Type>Json.CODEC`, and a handler names it the way it names a hand-written writer.
+The codec is the constant `<Type>Json.CODEC` in a class generated beside the type, and a handler uses it as it uses a hand-written writer.
 A nested type's codec name starts with the names of the types it is nested in, so `Outer.Inner` generates `OuterInnerJson`.
 A generic type has no constant, and xref:#generics[builds its codec] from a codec for each type argument.
 Two types whose codecs would share a name, such as `Outer.Inner` and a top-level `OuterInner` in one package, are a compile error.
-Nothing is reflected over, nothing registers itself, and a native image needs no reflection entry for the type.
+The codec uses no reflection and registers itself nowhere, so a native image needs no reflection entry for the type.
 
 [source,java]
 ----
@@ -26,7 +26,8 @@ app.post("/api/decks", req -> {
 ----
 
 The generated class calls the record's accessors when writing and its canonical constructor when reading, with each key encoded once as a `JsonKey`.
-It is Java source under the build directory, readable like any other, and it depends on nothing beyond xref:json.adoc#silk-json[silk-json].
+It is Java source under the build directory, readable like any other.
+At run time it needs only xref:json.adoc#silk-json[silk-json], plus xref:jsonb.adoc#serializers[`silk-json-jsonb`] for a type that uses a JSON-B serializer or deserializer.
 
 [#setup]
 == Setting it up
@@ -46,15 +47,16 @@ Neither jar is needed at run time: the annotations are read when the codec is ge
 
 An application on the module path adds `requires static java.compiler;` and `requires static org.jspecify;` to its `module-info.java`.
 The generated code carries `@Generated` from `java.compiler` and `@Nullable` from jspecify, and neither is needed at run time.
-The processor claims no annotation, so javac's `processing` lint warns that nothing claimed `@JsonBound`.
-A claimed `@JsonBound` would keep a processor that supports `*` from running in a round where it is the only annotation.
+
+The processor claims no annotation, because a claimed `@JsonBound` would keep a processor that supports `*` from running in a round where it is the only annotation.
+javac's `processing` lint therefore warns that nothing claimed `@JsonBound`.
 Claiming it would not quiet the lint either: whenever a processor runs, the lint warns about every declaration annotation that no processor claims, such as the `@Generated` on each codec or JUnit's `@Test`.
 A build that compiles with `-Werror` turns that lint off with `-Xlint:all,-processing`.
 
 == The annotations
 
 The annotations the processor reads are Jakarta JSON Binding's, so a type annotated for another JSON-B implementation keeps its annotations.
-`@JsonBound` is the one annotation of silk-json's own, and it only marks the type as one to generate a codec for.
+`@JsonBound` is silk-json's only annotation of its own, and marks a type to generate a codec for.
 
 [cols="2,4",options="header"]
 |===
@@ -66,7 +68,7 @@ Without it, the name is the component's, the field's, or the property's.
 
 | `@JsonbTransient`
 | Leaves the property out in both directions.
-A record component so marked is handed null by the codec, so it cannot be a primitive.
+The codec passes null for a record component marked this way, so the component cannot be a primitive.
 
 | `@JsonbNillable`
 | Writes a null value as `null`, on the package, on the type, or on one property.
@@ -76,28 +78,28 @@ Without it a null property is left out of the document.
 | Writes the named properties first, in that order, and the rest in declaration order.
 
 | `@JsonbCreator`
-| Marks the constructor or static factory method a class is created through, with each parameter a property.
+| Marks the constructor or static factory method that creates the class, with each parameter a property.
 A parameter is matched to its property by its `@JsonbProperty` name, and by its Java name without one.
-The creator is not private, since the codec calls it.
+The creator cannot be private, since the codec calls it.
 
 | `@JsonbDateFormat("pattern", locale = "...")`
 | Formats and parses a `java.time` value with that pattern instead of its ISO-8601 text, on the package, on the type, or on one property.
 The pattern applies to the elements of a collection, the values of a map, and the value of an `Optional` too.
-Without a locale the pattern takes the JVM's default locale, as `DateTimeFormatter.ofPattern` does, so a month or a day name changes with the machine until the annotation names a locale.
+Without a locale the pattern takes the JVM's default locale, as `DateTimeFormatter.ofPattern` does, so the names of months and days change with the machine unless the annotation names a locale.
 An `Instant` is formatted in UTC.
 `JsonbDateFormat.TIME_IN_MILLIS` writes and reads a JSON number of milliseconds since the epoch.
 It takes an `Instant`, a `ZonedDateTime`, an `OffsetDateTime`, a `LocalDateTime`, or a `LocalDate`, and any other type is a compile error.
-A value read this way is in UTC, and a `LocalDateTime` or a `LocalDate` stands in UTC.
-A native image holds a named locale only when its build includes it, and a locale the build leaves out names months and days in `Locale.ROOT`'s words, `Dec` for `Dezember`.
+A value read this way is in UTC, and a `LocalDateTime` or a `LocalDate` is converted as a UTC time.
+A native image holds a named locale only when its build includes it, and for a locale the build leaves out it uses the month and day names of `Locale.ROOT`, `Dec` for `Dezember`.
 
 | `@JsonbNumberFormat("pattern", locale = "...")`
 | Writes and reads a number as a string in that `DecimalFormat` pattern, on the package, on the type, or on one property.
 The pattern applies to the elements of a collection, the values of a map, and the value of an `Optional` too.
 A pattern the JDK refuses is a compile error, and an empty pattern leaves the number plain.
-Without a locale the symbols are `Locale.ROOT`'s, so the wire format does not change with the JVM's default locale.
+Without a locale the symbols are ``Locale.ROOT``'s, so the wire format does not change with the JVM's default locale.
 The string is read whole, and a string that is not the number in the pattern, a fraction for an integer type, or a number out of range is a `JsonException`.
 A native image holds a named locale only when its build includes it, with `-H:IncludeLocales=de-DE` or `-H:+IncludeAllLocales`.
-A locale the build leaves out falls back to `Locale.ROOT`'s symbols with no error, so the image writes `1,234,567.89` where the JVM writes `1.234.567,89`, and refuses the JVM's documents.
+A locale the build leaves out falls back to ``Locale.ROOT``'s symbols with no error, so the image writes `1,234,567.89` where the JVM writes `1.234.567,89`, and refuses the JVM's documents.
 
 | `@JsonbTypeAdapter(MyAdapter.class)`
 | Converts the value through a `JsonbAdapter<Original, Adapted>`, created with `new`, on a property or on the type.
@@ -109,11 +111,11 @@ On a type it converts the whole value wherever the type is used, so an interface
 The class needs a public no-argument constructor, and the build needs xref:jsonb.adoc#serializers[`silk-json-jsonb`], which runs it.
 
 | `@JsonbTypeInfo({...})`
-| Lists a type's subtypes, each with its alias on the wire, as xref:#subtypes[Subtypes] describes.
+| Lists a type's subtypes, each with its alias on the wire: xref:#subtypes[Subtypes].
 |===
 
 `@JsonbVisibility` is not supported, and is a compile error on a type or a package, since a `PropertyVisibilityStrategy` takes a `java.lang.reflect.Field` and a `java.lang.reflect.Method`.
-The default order is declaration order, where JSON-B's own default is lexicographical.
+Properties are written in declaration order by default, where JSON-B's own default is lexicographical order.
 
 == What a type looks like
 
@@ -121,30 +123,40 @@ A record is bound through its components and its canonical constructor.
 A class is bound through its public getters, setters, and public fields, and is created through its `@JsonbCreator` or its public no-argument constructor.
 The members a class inherits are bound too, the superclass's properties first, and a member the class overrides is read with the class's annotations.
 A method whose name starts with `is` is a getter only when it returns `boolean` or `Boolean`.
-A getter and a setter of one property take the same type, and a mismatch is a compile error.
+The getter and the setter of a property must have the same type, and a mismatch is a compile error.
 A property set through a setter or a field keeps the class's own default when the document leaves it out.
-The codec names the type and calls its constructor, so a nested class is static, and neither the type, a type it is nested in, nor the constructor the codec calls is private.
+The codec refers to the type by name and calls its constructor, so a nested class must be static, and the type, the types it is nested in, and the constructor the codec calls cannot be private.
 
-The property types the codec knows are the primitives and their boxes, `String`, `BigDecimal`, `BigInteger`, `UUID`, `URI`, an enum as its name, written and read through its constants' names encoded once, a `java.time` type as its ISO-8601 text, `Optional`, `OptionalInt`, `OptionalLong`, `OptionalDouble`, `List`, `Set`, `Collection`, `Iterable`, `Map<String, V>`, the `JsonValue` tree, any other type annotated `@JsonBound`, and in a generic type its type variables.
-A collection's elements and a map's values are those same types, nested as deep as needed.
-Any other type is a compile error naming the property, with two fixes: annotate the type `@JsonBound`, or adapt it with `@JsonbTypeAdapter`.
+A property can have any of these types:
+
+* a primitive or its box, `String`, `BigDecimal`, `BigInteger`, `UUID`, or `URI`
+* an enum, written and read as the constant's name
+* a `java.time` type, written and read as its ISO-8601 text
+* `Optional`, `OptionalInt`, `OptionalLong`, or `OptionalDouble`
+* `List`, `Set`, `Collection`, `Iterable`, or `Map<String, V>`
+* the `JsonValue` tree
+* another type annotated `@JsonBound`, and in a generic type, one of its type variables
+
+The elements of a collection and the values of a map can be any of these types too, nested to any depth.
+Any other type is a compile error naming the property.
+To fix it, annotate the type `@JsonBound`, or convert it with `@JsonbTypeAdapter`.
 
 == Required and optional
 
-When reading, a record component or a creator parameter is required unless its type marks the value as possibly absent.
-A type annotated `@Nullable`, whichever library the annotation comes from, reads a missing or null member as null.
+When reading, a record component or a creator parameter is required unless its type allows the value to be absent.
+A type annotated `@Nullable`, whichever library the annotation comes from, reads a missing or null member as null, and an `Optional` reads it as empty.
 The annotation counts on the record component, the creator parameter, the field, or the accessor.
-An `Optional` reads one as empty.
-Any other component missing from the document, or present as `null`, is a `JsonException` that `req.bodyJson(codec)` answers with 400, the same contract as `pathParamLong`.
-A member the type does not have is skipped.
+When any other component is missing from the document, or present as `null`, the codec throws `JsonException`, and `req.bodyJson(codec)` answers 400.
+A member of the document that the type does not have is skipped.
 
-This is stricter than JSON-B's own default, which leaves a missing property at its default value, and the strictness is deliberate: a handler receives a value with every required member, or the request answers 400.
+JSON-B's own default leaves a missing property at its default value.
+The codec is stricter on purpose, so a handler never receives a value with a required member missing.
 
 [#generics]
 == Generic types
 
-A generic type's codec takes a codec for each type variable, so it is a class with no `CODEC` constant.
-`PageJson.of(...)` builds it, and you keep the result in a constant:
+A generic type's codec depends on the codecs of its type arguments, so the generated class has no `CODEC` constant.
+`PageJson.of(...)` builds the codec from them, and you keep the result in a constant:
 
 [source,java]
 ----
@@ -155,12 +167,12 @@ public record Page<T>(List<T> items, @Nullable String next) {
 static final JsonCodec<Page<Deck>> DECK_PAGE = PageJson.of(DeckJson.CODEC);
 ----
 
-A property that names the type arguments, such as `Page<Deck> decks`, needs no constant.
+A property of another `@JsonBound` type that names the type arguments, such as `Page<Deck> decks`, needs no such constant.
 Its codec is built where the value is read or written, and an argument can be any type the codec knows, such as `Page<String>` or `Page<List<Deck>>`.
-An argument annotated `@Nullable`, as in `Page<@Nullable String>`, writes and reads null, as a collection's `@Nullable` element does.
 The generated code does not keep it in a constant, since a constant would tie the static initialization of two codecs together, and two threads could deadlock, each waiting on the other's initialization.
+An argument annotated `@Nullable`, as in `Page<@Nullable String>`, writes and reads null, as a collection's `@Nullable` element does.
 A type that refers to itself with its own arguments, such as `Node<T> next` in `Node<T>`, uses the codec it is in.
-The bounds of a type variable are repeated on the codec.
+The codec repeats the bounds of the type variables.
 
 [#subtypes]
 == Subtypes
@@ -189,31 +201,32 @@ public record Cat(int lives) implements Animal {
 `AnimalJson.CODEC` writes a `Cat` as `{"@type":"cat","lives":9}`, the key first and then the subtype's members.
 The key is `@type` unless `key = "..."` names another.
 The codec chooses the subtype with `instanceof`, and tries a subclass before its superclass.
-A value of none of the subtypes is an `IllegalArgumentException`.
+Writing a value of none of the subtypes throws `IllegalArgumentException`.
 
-When reading, the key is found wherever it stands in the object, and the subtype's codec then reads the object.
-An object without the key, or with an alias the type does not list, is a `JsonException`.
+When reading, the codec finds the key wherever it stands in the object, and then the subtype's codec reads the object.
+An object without the key, or with an alias the type does not list, throws `JsonException`.
 
 A subtype's own codec writes no key: `CatJson.CODEC` writes `{"lives":9}`.
 This differs from Yasson, which writes the key for a subtype whether it is written as itself or as its supertype.
-A subtype that lists subtypes of its own takes a key of its own, and the document holds both keys.
+A subtype that lists subtypes of its own must use a different key, and the document holds both keys.
 
 A class that is not abstract can carry `@JsonbTypeInfo` too.
 Its codec then writes a value of the class itself with no key, and reads an object without the key as the class itself.
 
-The processor refuses what would not work, each with a compile error:
+The processor reports each of these as a compile error:
 
-* a subtype that is not annotated `@JsonBound`, that is generic, or that a serializer or an adapter writes whole
+* a subtype that is not annotated `@JsonBound`, that is generic, or whose whole value a serializer or an adapter converts
 * an alias listed twice, or a list with no subtypes
 * a subtype's key that is the same as its parent's
 * a property whose JSON name is the key
-* `@JsonbTypeInfo` on a generic type, or with a conversion of the whole value
+* `@JsonbTypeInfo` on a generic type, or together with an annotation that converts the whole value
 
 [#mixin]
 == Binding a type you do not own
 
-A type that cannot carry the annotations, a domain record or a type from another library, is bound through a mixin: a type annotated `@JsonBound(Other.class)`, whose members of the same names carry the annotations for ``Other``'s properties.
-The codec is generated beside the mixin, in its package, as `OtherJson`.
+A type that cannot carry the annotations, such as a domain record or a type from another library, is bound through a mixin.
+A mixin is a type annotated `@JsonBound(Other.class)`, whose members carry the annotations for the properties of the same names in `Other`.
+The codec is generated in the mixin's package, as `OtherJson`.
 For a record, a mixin's method names the component of the same name, so `isAdmin()` is the component `isAdmin`.
 For a class, a mixin's method names the property its JavaBeans name gives.
 
@@ -233,8 +246,8 @@ The xref:example-flashcard.adoc[example application] binds `DeckSummary` this wa
 == The wire format and renames
 
 A property's name on the wire is its Java name unless `@JsonbProperty` says otherwise, so renaming a component renames the member.
-A hand-written writer, by contrast, changes the wire format only when someone edits it, and xref:reflection-scope.adoc[the no-reflection chapter] states why that property matters.
-A build that wants every name written down passes the processor the option `-Asilkjson.names=explicit`, and a property without a `@JsonbProperty` name is then a compile error:
+A hand-written writer, by contrast, changes the wire format only when someone edits it, and xref:reflection-scope.adoc[the no-reflection chapter] explains why that matters.
+To have every name written down, pass the processor the option `-Asilkjson.names=explicit`, and a property without a `@JsonbProperty` name is then a compile error:
 
 [source,groovy]
 ----

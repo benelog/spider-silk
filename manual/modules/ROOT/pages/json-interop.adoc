@@ -1,9 +1,8 @@
 = External JSON Binding
 :navtitle: External JSON Binding
 
-An application can bind JSON with a library of its own choosing, through a seam of three methods that core already has.
-Core's JSON is hand-written or generated from the type on purpose, but that decision is about core's own JSON handling and is not imposed on the application.
-An application with three hundred DTOs, or one whose wire format is generated from a schema it does not own, has a reason to bind objects with a library.
+An application can bind JSON with a library of its own choice, through three methods of core that this page calls the seam.
+An application with hundreds of DTOs, or one whose wire format is generated from a schema it does not own, has a reason to do so.
 Jackson has a module of its own, <<jackson,`spider-silk-jackson`>>, which binds through the `JsonWriter` and `JsonReader` that core already takes.
 
 == The seam
@@ -18,19 +17,19 @@ public InputStream bodyStream() // the bytes, unparsed
 public BufferedReader bodyReader() // the characters, unparsed
 ----
 
-These three methods are all the integration takes.
-Do not route another library's output through `JsonWriter<T>`: a `JsonWriter` writes values, not text, so the document the library had just finished writing would be parsed only to be written again.
-The library serializes, and `rawJson(String)` sends what it produced.
+Do not pass text another library has already written through a `JsonWriter<T>`: a `JsonWriter` writes values, not text, so the finished document would have to be parsed and written again.
 
-A body is read one way: as the bytes `body()` and `bodyJson()` keep, or unread through `bodyStream()`, `bodyReader()`, or `bodyNdjson()`.
+A request's body is read in one of two ways: as the bytes `body()` and `bodyJson()` keep, or unread through `bodyStream()`, `bodyReader()`, or `bodyNdjson()`.
 `body()` reads the bytes once and keeps them for the rest of the request, so `bodyJson()` and a second `body()` answer the same body, whichever filter or handler asked first.
-A request whose text was read throws `IllegalStateException` from `bodyStream()`, `bodyReader()`, and `bodyNdjson()`, since the reader underneath is already at its end.
-A body handed over unread throws `IllegalStateException` from `body()` and `bodyJson()`, since the framework cannot know how much of it was consumed.
+After that, `bodyStream()`, `bodyReader()`, and `bodyNdjson()` throw `IllegalStateException`, since the body has already been read to its end.
+Once the body is handed over unread, `body()` and `bodyJson()` throw `IllegalStateException`, since the framework cannot know how much of it was consumed.
 The stream and the reader exclude each other as well, which is the servlet API's own rule.
 A `Content-Type` naming a charset this JVM cannot decode, the empty `charset=` among them, answers 415 from `body()`, `bodyJson()`, `bodyReader()`, and `bodyNdjson()`, before a byte of the body is read.
 What a handler reads through `raw()` bypasses these checks.
-A form-encoded POST is also spent by its first `param()` read, because the container parses the form by reading the body to its end.
-`bodyStream()` then answers an empty stream rather than throwing, and a body read as bytes first leaves `formParam()` with no fields.
+
+The first `param()` read of a form-encoded POST also uses up the body, because the container reads the body to its end to parse the form.
+`bodyStream()` then returns an empty stream rather than throwing.
+In the other order, a body read as bytes first leaves `formParam()` with no fields.
 
 [#jackson]
 == Jackson
@@ -60,7 +59,7 @@ app.post("/api/decks", req -> {
 ----
 
 `new JacksonCodecs()` binds with a `JsonMapper` on Jackson's defaults.
-A mapper of your own carries its modules, its naming strategy, and its features into every writer and reader.
+The modules, the naming strategy, and the features of a mapper of your own apply to every writer and reader.
 
 [cols="2,3",options="header"]
 |===
@@ -79,9 +78,8 @@ A mapper of your own carries its modules, its naming strategy, and its features 
 | A `JsonCodec<T>`, both directions for one type
 |===
 
-The writer hands Jackson a generator over the `JsonOutput` that core passes in.
+The writer gives Jackson a generator that writes to the `JsonOutput` core passes in.
 The document is therefore serialized once, straight into the buffer the response goes out from, and its `Content-Length` is counted as for any other writer.
-No text Jackson produced is parsed again.
 
 The reader parses the body's bytes with Jackson.
 Input that Jackson rejects answers 400, as a hand-written reader's rejection does: bad syntax, a value of the wrong type, trailing content, and a creator that throws `IllegalArgumentException`, or `NullPointerException` for a property the body left out.
@@ -91,19 +89,19 @@ A mapping that Jackson cannot build is the program's mistake, not the client's, 
 A writer and a reader from `JacksonCodecs` work wherever core takes a writer or a reader.
 `req.bodyNdjson(NEW_DECK)` reads each line with Jackson, and `sink.write(deck, DECK)` writes each element of a `jsonArray` or `ndjson` response.
 Inside `JsonWriter.list` and `JsonReader.list`, they write and read one element at a time.
-A list reads faster handed to Jackson whole, through `JACKSON.reader(new TypeReference<List<NewDeck>>() { })`.
+A list reads faster when Jackson reads it whole, through `JACKSON.reader(new TypeReference<List<NewDeck>>() { })`.
 An element reader inside `JsonReader.list` starts a Jackson parser for every element, and takes about 1.75 times as long to read a list of 100 records.
 
-A `JsonOutput` holds only checked JSON.
+A `JsonOutput` takes values, not text that nobody has checked as JSON.
 A value marked `@JsonRawValue` is therefore parsed and written as the value it holds, and a raw fragment written through `writeRaw` is refused.
 A `JsonOutput` writes every string as UTF-8, so `new JacksonCodecs(mapper)` refuses a mapper with `JsonWriteFeature.ESCAPE_NON_ASCII` on, with `IllegalArgumentException`, rather than ignore the feature.
 
-Jackson binds by reflection, and an application that adds this module chooses that reflection.
-A xref:native-image.adoc[native image] then needs a reflection entry for every bound type.
+Jackson binds by reflection, so an application that adds this module chooses to use reflection.
+Its xref:native-image.adoc[native image] then needs a reflection entry for every bound type.
 
 === Through the seam
 
-The module carries Jackson 3, whose package is `tools.jackson`.
+The module works with Jackson 3, whose package is `tools.jackson`.
 Jackson 2, whose package is `com.fasterxml.jackson`, goes through the seam instead:
 
 [source,java]
@@ -131,15 +129,15 @@ app.post("/api/decks", req -> {
 });
 ----
 
-Read through `bodyStream()` rather than `body()` on the way in.
-Jackson then parses straight from the request stream, and the body never exists as one String.
-`bodyStream()` and `bodyReader()` are also outside the xref:request.adoc#body-limits[body size limits], which bound only what `body()` and `bodyNdjson()` hold.
+Read the body through `bodyStream()` rather than `body()`, so that Jackson parses the request stream directly and the body is never held as one String.
+The xref:request.adoc#body-limits[body size limits] do not apply to `bodyStream()` and `bodyReader()`, since they bound only what `body()` and `bodyNdjson()` hold.
 
-Move the two `try` blocks into an `exception(JsonProcessingException.class, ...)` handler on the `App` once there is more than one handler.
+Once more than one handler does this, move each `try` block into a helper method.
+One `exception(JsonProcessingException.class, ...)` handler on the `App` cannot replace both blocks, since Jackson 2 throws that type for a malformed body, which is a 400, and for a failed write, which is a 500.
 
 == Gson
 
-Gson reads characters, so it reads the incoming body through `bodyReader()`.
+Gson reads characters, so the body goes to it through `bodyReader()`.
 
 [source,java]
 ----
@@ -158,17 +156,17 @@ app.post("/api/decks", req -> {
 ----
 
 `fromJson` returns null for an empty body and throws `JsonSyntaxException` for a malformed one.
-The application has to handle both itself, since core does not treat this body as JSON.
+The application has to handle both itself, since core neither checks this body nor turns Gson's exception into a 400.
 
 == A binder that generates its code
 
-xref:reflection-scope.adoc[The framework's no-reflection rule] is about core, and it does not cover a library an application adds.
-Jackson and Gson both read and write fields reflectively, which is a real cost under a xref:native-image.adoc[native image]: every bound type needs a reflection entry.
+xref:reflection-scope.adoc[The framework's no-reflection rule] applies to core, and not to a library an application adds.
+Jackson and Gson both read and write fields reflectively, so in a xref:native-image.adoc[native image] every bound type needs a reflection entry.
 
-For a type that should bind without a hand-written mapping, core provides xref:json-codegen.adoc[a generated codec]: `@JsonBound` on the type, and the build writes a `JsonCodec` that a handler names like any other.
-A library that generates its code at compile time binds without reflection too, from outside the framework.
+To bind a type with neither reflection nor a hand-written mapping, core provides xref:json-codegen.adoc[generated codecs]: annotate the type `@JsonBound`, and the build writes a `JsonCodec` that a handler uses like any other.
+A library that generates its code at compile time binds without reflection too.
 
-https://avaje.io/jsonb/[avaje-jsonb] is such a binder, and keeps the runtime free of reflection:
+https://avaje.io/jsonb/[avaje-jsonb] is such a library:
 
 [source,java]
 ----
@@ -188,24 +186,20 @@ app.get("/api/decks/{deckId}", req -> {
 ----
 
 Its annotation processor generates a Java source adapter per type at compile time and registers it through `ServiceLoader`.
-There is no reflective fallback.
-The runtime therefore stays reflection-free, and the native image needs no reflection entry for a bound type, since the adapters are code generated at build time, as jte's templates are.
+There is no reflective fallback, so the native image needs no reflection entry for a bound type.
 
-What it does *not* keep is the stronger property a hand-written mapping also guarantees: the wire format changes only when someone edits the mapping.
-A generated adapter derives its field names from the record's components, so renaming a component renames a JSON field.
-The change happens at compile time, and the build succeeds with no warning.
+It does *not* keep one guarantee of a hand-written mapping: that the wire format changes only when someone edits the mapping.
+A generated adapter derives its field names from the record's components, so renaming a component renames a JSON field, and the build succeeds with no warning.
 Pinning each name with `@Json.Property("...")` restores the guarantee, and costs about as much typing as the hand-written writer it replaced.
-The trade is a mapping nobody writes for a wire format that follows the Java names, and silk-json's generated codec makes it on the same terms, with xref:json-codegen.adoc#names[an option that turns a missing name into a compile error].
-The application decides which side of that trade it takes.
+silk-json's generated codec makes the same trade, with xref:json-codegen.adoc#names[an option that turns a missing name into a compile error].
 
-DSL-JSON's `@CompiledJson` works the same way, with one difference worth knowing.
-It keeps a runtime reflection fallback for types the processor did not see, so "no reflection" there is a configuration to hold rather than a property of the build.
+DSL-JSON's `@CompiledJson` works the same way, except that it falls back to runtime reflection for types the processor did not see.
+Avoiding reflection with DSL-JSON therefore depends on its configuration, and the build does not guarantee it.
 
 == What core still does
 
-Routing, parameter extraction, and everything of the request and the response but the JSON body are unchanged by a JSON library.
-An application can bind one endpoint with a library and hand-write the next.
-`WebResponse.rawJson` takes a `String` from whichever library produced it.
+Routing, parameter extraction, and everything else in the request and the response but the JSON body work the same with any JSON library.
+An application can bind one endpoint with a library and write the mapping of the next by hand.
 
 NOTE: The snippets on this page, apart from those of `spider-silk-jackson`, are illustrations, not part of the build.
 Only `spider-silk-jackson` depends on Jackson, and no module of this project depends on Gson or avaje-jsonb.

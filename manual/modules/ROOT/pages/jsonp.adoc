@@ -3,7 +3,7 @@
 
 `silk-json-jsonp` implements Jakarta JSON Processing (JSON-P) 2.1 on xref:json.adoc#silk-json[silk-json].
 Its parser reads with a `JsonInput`, its generator writes with a `JsonOutput`, and its tree is immutable and built with no reflection.
-It passes the JSON-P TCK, and its `JsonpCodecs` hands a JSON-P tree to whatever takes a silk-json `JsonWriter` or `JsonReader`.
+It passes the JSON-P TCK, and its `JsonpCodecs` lets a JSON-P tree be used wherever silk-json takes a `JsonWriter` or a `JsonReader`.
 
 [#setup]
 == Setup
@@ -25,7 +25,7 @@ dependencies {
 ----
 
 The module depends on silk-json and `jakarta.json-api` 2.1, and not on core.
-An application that is not a Spider Silk one takes it alone, as it takes silk-json.
+An application on another framework can use it alone, as it can silk-json.
 Its package is `{silk-json-group}.jsonp`.
 
 [#provider]
@@ -59,29 +59,28 @@ Every method of the provider is safe to call from many threads, and every `creat
 A document of at most 1 MiB of UTF-8 is read into memory whole and parsed by one `JsonInput`.
 A larger one is parsed as it is read, so its bytes are never all in memory at once.
 
-* A larger document is parsed in runs of at most 64 KiB: the bytes buffered from the place the parser stands go to one `JsonInput`, which reads as many values as they hold.
-  Where a run's bytes end inside a value, the parser enters the objects and arrays the run was inside, reads on from there off the stream, and hands what follows to the next run.
+* A larger document is parsed in runs of at most 64 KiB, and one `JsonInput` reads as many values as the bytes of a run hold.
+  When a run's bytes end inside a value, the parser itself reads on from the stream, inside the objects and arrays still open there, and hands what follows to the next run.
   A string or a number longer than a run is read whole by a `JsonInput` of its own.
-  The bytes in memory at once are a run's, or those of the largest such string or number.
-* Both ways answer the same events, values, failures, and locations.
+  The bytes in memory at once are therefore those of one run, or of the largest such string or number.
+* Both ways produce the same events, values, failures, and locations.
   The build checks this with a second run of the TCK, in which every document is streamed.
 * The system properties `net.benelog.silkjson.jsonp.streamAbove` and `net.benelog.silkjson.jsonp.pieceSize` set the two sizes, in bytes.
 
-A byte stream in UTF-8 goes to the parser as it is read.
+A byte stream in UTF-8 goes to the parser without being decoded first.
 A `Reader`, and a byte stream in UTF-16 or UTF-32, is decoded and encoded again as UTF-8, a buffer at a time.
-A byte stream's encoding is told from its first four bytes, as RFC 4627 has it.
-A UTF-8 byte order mark is passed over.
+The encoding of a byte stream is detected from its first four bytes, as RFC 4627 describes.
+A UTF-8 byte order mark is skipped.
 
-A parser reads the start of its stream when it is made, so an I/O error there is a `JsonException` from `createParser`.
-A reader reads its stream in `read()`, and an I/O error is a `JsonException` from there.
+A parser reads the start of its stream when it is made, so an I/O error there is thrown from `createParser` as a `JsonException`.
+A reader reads its stream in `read()`, and throws the `JsonException` for an I/O error from there.
 
 The syntax is RFC 8259's with no extension, as silk-json reads it.
 Objects and arrays nest at most 256 levels.
 A surrogate without its pair in the text of a `Reader` is refused.
 
-A document is one value.
-Text after it is a `JsonParsingException`, from the parser's `hasNext()` and from the reader's `read()`.
-`getLocation()` of the exception answers the line and the column from 1 and the offset from 0, counted in characters.
+A document is one value, and text after it throws `JsonParsingException`, from the parser's `hasNext()` or from the reader's `read()`.
+`getLocation()` of the exception returns the line and the column from 1 and the offset from 0, counted in characters.
 
 A key that repeats in an object keeps its first position, and takes the value `JsonConfig.KEY_STRATEGY` selects:
 
@@ -99,24 +98,24 @@ A key that repeats in an object keeps its first position, and takes the value `J
 | Nothing: the repeated key is a `JsonParsingException` from a reader or a parser, and a `JsonException` from a builder
 |===
 
-A reader factory, a parser factory, and a builder factory take the property, as a `KeyStrategy` or its name.
-The parser's own events report every key, and its `getObject()` keeps them by the strategy.
+Set the property on a reader factory, a parser factory, or a builder factory, as a `KeyStrategy` or its name.
+The parser's own events report every key, and its `getObject()` applies the strategy.
 
 [#writing]
 == Writing
 
-The generator and the writer write through a `JsonOutput`, so a document goes out as silk-json writes one.
+The generator and the writer write through a `JsonOutput`, so a document has the form silk-json writes.
 
 * A string is UTF-8, escaped as silk-json escapes it.
 * A `double` is written as `Double.toString` writes it, `1.0E10`, which is also what Parsson writes.
-  JSON-P's javadoc names `BigDecimal.valueOf(value).toString()`, `1.0E+10`, and both texts read as the same double.
-* A `JsonNumber` is written as its `toString()`, which JSON-P makes the text of its `BigDecimal`.
+  JSON-P's javadoc specifies `BigDecimal.valueOf(value).toString()`, which is `1.0E+10`, and both texts read as the same double.
+* A `JsonNumber` is written as its `toString()`, which JSON-P defines as the text of its `BigDecimal`.
 
-A call out of place, such as `write(value)` inside an object without a key, is a `JsonGenerationException` before anything is written.
-`close()` on an unfinished document is one too, and leaves the stream open.
+A call out of place, such as `write(value)` inside an object without a key, throws `JsonGenerationException` before anything is written.
+So does `close()` on an unfinished document, which leaves the stream open.
 
 A generator factory and a writer factory take `JsonGenerator.PRETTY_PRINTING`, which is on for any value but `false`.
-The layout is Parsson's: a member or an element to a line, four spaces a level, and a space after each colon.
+The layout is the same as Parsson's: a member or an element to a line, four spaces a level, and a space after each colon.
 
 [source,json]
 ----
@@ -129,7 +128,7 @@ The layout is Parsson's: a member or an element to a line, four spaces a level, 
 }
 ----
 
-A `Writer`, and a byte stream in an encoding other than UTF-8, takes the UTF-8 bytes of the `JsonOutput` decoded into characters as they are sent.
+For a `Writer`, or a byte stream in an encoding other than UTF-8, the UTF-8 bytes of the `JsonOutput` are decoded into characters as they are sent.
 
 [#tree]
 == The tree
@@ -137,36 +136,36 @@ A `Writer`, and a byte stream in an encoding other than UTF-8, takes the UTF-8 b
 An object is an immutable `Map` in the order its members were put or parsed, and an array is an immutable `List`.
 Every change throws `UnsupportedOperationException`.
 
-* An accessor throws what JSON-P names: `NullPointerException` for a missing key, `ClassCastException` for a value of another kind, and `IndexOutOfBoundsException` for an index past the array.
+* An accessor throws the exceptions JSON-P specifies: `NullPointerException` for a missing key, `ClassCastException` for a value of another kind, and `IndexOutOfBoundsException` for an index past the array.
   The message names the key or the index, and the kind found.
-* Two numbers are equal when their `BigDecimal` values are, as JSON-P has it, so `1` and `1.0` are two numbers.
+* Two numbers are equal when their `BigDecimal` values are, as JSON-P specifies, so `1` and `1.0` are not equal.
   A whole number a `long` holds is kept as a `long` until a decimal is asked for.
-* `getValue(pointer)` resolves with this module's pointer.
-  The interface's default looks a provider up for every call.
+* `getValue(pointer)` uses this module's pointer directly, where the interface's default implementation looks a provider up on every call.
 
-`createObjectBuilder(map)` and `createArrayBuilder(collection)` take a Java value by its type, told apart with `instanceof`.
-Null, a JSON-P value or builder, a string, a boolean, a number, and a collection, a map, or an array of these are taken.
+`createObjectBuilder(map)` and `createArrayBuilder(collection)` take Java values, and tell their types apart with `instanceof`.
+A value can be null, a JSON-P value or builder, a string, a boolean, a number, or a collection, a map, or an array of these.
 An empty `Optional` leaves its entry out, and a present one stands for its value.
-Any other type is an `IllegalArgumentException`.
+Any other type throws `IllegalArgumentException`.
 
 [#pointer]
 == JSON Pointer, JSON Patch, and JSON Merge Patch
 
-A pointer, a patch, and a merge patch work on any provider's tree, and answer a new tree that shares every value off the changed path with the target.
+A pointer, a patch, and a merge patch work on any provider's tree.
+Each change returns a new tree, which shares every value off the changed path with the original.
 
-* A JSON Pointer is RFC 6901's.
+* A JSON Pointer follows RFC 6901.
   An array index has no leading zero, and `-` names the place after the last element, which only `add` takes.
   A tilde followed by anything but `0` or `1` stands for itself, which the RFC leaves to the application.
-* A JSON Patch is RFC 6902's.
+* A JSON Patch follows RFC 6902.
   `createDiff` compares two arrays through their longest common subsequence, the longest list of elements both hold in the same order.
-  Two arrays whose lengths multiply past four million are replaced whole.
-* A JSON Merge Patch is RFC 7396's.
+  When the product of the two lengths exceeds four million, the patch replaces the whole array instead.
+* A JSON Merge Patch follows RFC 7396.
 
 [#codecs]
 == In a Spider Silk application
 
-`JsonpCodecs` puts the JSON-P tree where core takes a `JsonWriter` or a `JsonReader`.
-A PATCH endpoint with a merge patch reads:
+`JsonpCodecs` provides a writer and readers for the JSON-P tree, for the places where core takes a `JsonWriter` or a `JsonReader`.
+This PATCH endpoint applies a merge patch:
 
 [source,java]
 ----
@@ -185,13 +184,13 @@ app.patch("/api/decks/{deckId}", req -> {
 | Member | What it is
 
 | `WRITER`
-| A `JsonWriter<JsonValue>` that walks any provider's tree into the `JsonOutput`, straight into the buffer the response goes out from
+| A `JsonWriter<JsonValue>` that writes any provider's tree straight into the response buffer
 
 | `OBJECT`, `ARRAY`, `VALUE`
-| A `JsonReader` that builds the tree off the `JsonInput`, with no events in between
+| A `JsonReader` that builds the tree straight from the `JsonInput`, without parser events in between
 
 | `object(fromObject)`
-| A `JsonReader<T>` of an object, built from a function of its `JsonObject`, the shape of silk-json's `JsonReader.object`
+| A `JsonReader<T>` that passes an object's `JsonObject` to the function, as silk-json's `JsonReader.object` does with its own
 |===
 
 A body these readers cannot read answers 400, as a hand-written reader's rejection does.
@@ -209,25 +208,23 @@ static final JsonReader<NewDeck> NEW_DECK = JsonpCodecs.object(object -> new New
 The 400 carries the tree's own message, which names the key and never quotes the body.
 An exception the tree did not throw, such as the one from dereferencing the null of `getJsonObject` for a missing key, answers 400 with a general message, so the exception's own message does not go back to the client.
 
-Core's own API stays silk-json's.
-`req.bodyJson()` answers silk-json's tree, and an application takes the JSON-P one endpoint by endpoint.
+Core's own methods keep returning silk-json's tree, as `req.bodyJson()` does, so an application chooses the JSON-P tree endpoint by endpoint.
 
 [#tck]
 == Conformance
 
 The build runs the JSON-P TCK 2.1.1 against the provider as part of `check`, and all of its 178 tests pass.
-It runs the TCK twice: once as the provider runs by default, and once with every document streamed in runs of at most 16 bytes.
+It runs the TCK twice: once with the provider's defaults, and once with every document streamed in runs of at most 16 bytes.
 
 [source,bash]
 ----
 ./gradlew :silk-json-jsonp:tck :silk-json-jsonp:tckStreamed
 ----
 
-The TCK's signature test is left out.
-It compares the API jar with the one the TCK was cut from, which is the API's concern rather than a provider's.
+The TCK's signature test is left out, since it checks the API jar rather than a provider.
 
-Nothing in the module is reflection.
-The one lookup is the `ServiceLoader` inside `jakarta.json.Json`, which a provider made with its constructor never goes through.
+The module uses no reflection.
+Its one lookup by name is the `ServiceLoader` inside `jakarta.json.Json`, which a provider made with its constructor never goes through.
 A xref:native-image.adoc[native image] runs the module with no configuration, `jakarta.json.Json` included, since GraalVM registers the provider its services file names.
 UTF-32 is decoded by the module itself, since a native image carries no UTF-32 charset unless it is built with every charset.
 xref:reflection-scope.adoc[The Scope of "No Reflection"] lists the module among those that use no reflection.

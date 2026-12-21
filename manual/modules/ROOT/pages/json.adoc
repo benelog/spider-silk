@@ -1,13 +1,14 @@
 = JSON
 :navtitle: JSON
 
-Core builds and parses JSON with <<silk-json,silk-json>>, the project's own JSON library, and the mapping between a document and a Java type is code you write or code the build generates from the type.
+Core builds and parses JSON with <<silk-json,silk-json>>, the project's own JSON library.
+You write the mapping between a document and a Java type by hand, or have the build generate it from the type.
 
 == Writers and readers
 
 `JsonWriter<T>` and `JsonReader<T>` name a mapping so that it can be reused.
 Both interfaces have a single method, so each can be written as a lambda.
-A writer puts each member straight into the `JsonOutput` it is handed, and a reader takes what it needs out of a `JsonInput`:
+A writer puts each member straight into the `JsonOutput` it is handed, and a reader takes the values it needs out of a `JsonInput`:
 
 [source,java]
 ----
@@ -34,17 +35,17 @@ app.post("/api/decks", req -> {
 });
 ----
 
-Writers and readers involve no reflection.
+Writers and readers use no reflection.
 The mapping is code you wrote, so renaming a Java field changes the wire format only if you also edit the mapping.
-xref:json-codegen.adoc[Generated JSON Codecs] is the other way to a mapping: an annotation processor writes the same kind of codec from the type's declaration at compile time, and a handler names it the same way.
+An annotation processor can write the mapping instead: xref:json-codegen.adoc[Generated JSON Codecs] are built from the type's declaration at compile time, and a handler uses one as it uses a hand-written writer or reader.
 
 == Writing
 
-`JsonOutput` is where a writer writes: UTF-8 bytes, straight into a buffer, with no tree in between.
-`object()` and `array()` open a container as the next value, `end()` closes the innermost one, and the output writes the commas.
-Inside an object a member is `put(key, value)`, or `name(key)` followed by a value.
-Inside an array each element is `value(...)`, and `values(strings)` adds every string of an iterable.
-`put` and `value` take a string, a long, a double, a float, a boolean, a `BigDecimal`, a `BigInteger`, a `JsonValue`, or another value with its own writer, so writers compose:
+A writer writes to a `JsonOutput`, which puts each value into a buffer as UTF-8 bytes and builds no tree.
+`object()` and `array()` open a container as the next value, `end()` closes the innermost open one, and the `JsonOutput` adds the commas.
+Inside an object you write a member with `put(key, value)`, or with `name(key)` followed by a value.
+Inside an array you write each element with `value(...)`, and `values(strings)` writes every string of an iterable.
+`put` and `value` take a string, a long, a double, a float, a boolean, a `BigDecimal`, a `BigInteger`, a `JsonValue`, or any other value together with its writer, so one writer can use another:
 
 [source,java]
 ----
@@ -56,19 +57,19 @@ static final JsonWriter<Card> CARD = (card, out) -> out.object()
         .end();
 ----
 
-A string that is null is written as JSON `null`, and so is a null value handed over with its writer.
-A `double` goes out as the shortest decimal that reads back as the same `double`, the text `Double.toString` answers, and a `float` as the text `Float.toString` answers.
-`0.1f` is written as `0.1`, not as the `0.10000000149011612` of the `double` it widens to.
+A null string is written as JSON `null`, and so is a null value passed with its writer.
+A `double` is written as the text `Double.toString` returns, the shortest decimal that reads back as the same `double`, and a `float` as the text `Float.toString` returns.
+`0.1f` is therefore written as `0.1`, not as `0.10000000149011612`, the text of the `double` it widens to.
 A `double` or a `float` that is NaN or an infinity throws `JsonException`, since JSON has no syntax for either.
 A call out of place, such as `put` outside an object or `end()` with nothing open, throws `IllegalStateException`.
 
-`writer.toJson(value)` answers the document as a `String` and `writer.toJsonBytes(value)` as UTF-8 bytes, for a test, an SSE event, or a log line.
-`WebResponse.json(value, writer)` writes it into the bytes the response carries, and a key the document repeats, the keys of a list of records, is encoded once.
-A writer that would rather build a tree with `Json.object()` and `Json.array()` is `JsonWriter.tree(value -> ...)`, and the tree is written through the same output.
+`writer.toJson(value)` returns the document as a `String` and `writer.toJsonBytes(value)` as UTF-8 bytes, for use in a test, an SSE event, or a log line.
+`WebResponse.json(value, writer)` writes the document into the response's buffer, and encodes a key that repeats in it, such as the keys of a list of records, only once.
+To build a tree with `Json.object()` and `Json.array()` instead, use `JsonWriter.tree(value -> ...)`, which writes the tree to the same output.
 
 == Reading
 
-`JsonInput` is where a reader reads: the document's UTF-8 bytes, one value at a time, with no string of the document made first.
+A reader reads from a `JsonInput`, which takes the document's UTF-8 bytes one value at a time and never turns the whole document into a string.
 `JsonReader.object(fromObject)` is the usual reader of an object.
 It parses the whole object as a tree before it calls the function, so the function reads each field straight off the `JsonObject`:
 
@@ -81,12 +82,13 @@ static final JsonReader<CardDraft> CARD_DRAFT = JsonReader.object(object -> new 
 ----
 
 A body that is not an object throws `JsonException`, which `req.bodyJson(reader)` answers with 400.
-`JsonReader.list(element)` builds a reader for a JSON array out of the reader for one element, as `JsonWriter.list` does for writers, and reads the elements one at a time.
-`JsonReader.tree(fromTree)` reads any other shape through the whole value as a tree.
+`JsonReader.list(element)` turns the reader of one element into a reader of a JSON array, and reads the elements one at a time.
+`JsonReader.tree(fromTree)` parses a value of any other shape as a tree and passes the tree to the function.
 
-A reader written against the input itself never builds a tree, and a generated codec is such a reader.
-`object()` enters an object, `nextKey()` steps to each member and leaves the object when it answers false, and `keyIs(key)` matches the member's name against a `JsonKey` without making a string of it.
-`readString()`, `readLong()`, `readDouble()`, `readBoolean()`, and the other typed `read` methods take one scalar value, `readValue()` takes one whole as a tree, `readValueBytes()` takes one whole as the bytes it is written in, and `skipValue()` passes one over:
+A reader that calls the methods of `JsonInput` itself builds no tree, and this is how a generated codec reads.
+`object()` enters an object, `nextKey()` moves to the next member or, when there is none left, leaves the object and returns false, and `keyIs(key)` compares the member's name with a `JsonKey` without making a string of it.
+`readString()`, `readLong()`, `readDouble()`, `readBoolean()`, and the other typed `read` methods read one scalar value.
+`readValue()` reads a whole value as a tree, `readValueBytes()` returns a whole value's bytes as they stand in the document, and `skipValue()` skips a value:
 
 [source,java]
 ----
@@ -110,29 +112,29 @@ static final JsonReader<Deck> DECK_IN = in -> {
 };
 ----
 
-`nextKeyIs(key)` moves to the next member only when its key is that one, written as `JsonOutput` writes it, with no whitespace between the key and its colon.
-It compares the bytes where the key starts with the key's own, colon included, and scans nothing.
-Whitespace before the key or after its comma, as a pretty printer or Python's `json.dumps` writes it, is passed over first.
-For any other member it answers false and moves nowhere.
-`nextKey()` then reads that member.
-A generated codec tries the key it declares next this way, so a document written from the same declaration is read with none of its keys scanned.
+`nextKeyIs(key)` moves to the next member only when the member has that key, written as `JsonOutput` writes it, with no whitespace between the key and its colon.
+It compares the bytes in place, colon included, without scanning for the end of the key.
+Whitespace before the key or after its comma, as a pretty printer or Python's `json.dumps` writes it, is skipped first.
+For any other member it returns false and does not move, so `nextKey()` can still read that member.
+A generated codec first tries the key that comes next in declaration order this way, so it reads a document written from the same declaration without scanning any key.
 
-`keyHead()` answers the four bytes where the next member stands, as an `int` whose low byte is the first, and moves nowhere.
+`keyHead()` returns the four bytes at the place where the next member starts, as an `int` whose low byte is the first, and does not move.
 A generated codec switches on it to pick the keys worth trying with `nextKeyIs`.
-A document that lists its keys in another order then has them found in place too, as long as it is written with no whitespace around them.
+It therefore also finds the keys without a scan when a document lists them in another order, as long as no whitespace surrounds them.
 
-A string from a fixed set, such as an enum constant's name, is held as a `JsonKey` too.
-`JsonKey.names(Level.values())` encodes each constant's name once, in the order of the ordinals.
-`out.put(key, names[level.ordinal()])` and `out.value(names[level.ordinal()])` copy the quoted name, and `in.readOneOf(names)` answers the index of the name that comes next, compared in place with no string made.
-A value that is none of them is refused with `JsonException`.
-A generated codec writes and reads an enum this way, wherever it stands: a property, an `Optional`, a collection element, or a map value.
+A `JsonKey` can also hold a string value from a fixed set, such as the name of an enum constant.
+`JsonKey.names(Level.values())` encodes each constant's name once and returns the names as an array in ordinal order.
+`out.put(key, names[level.ordinal()])` and `out.value(names[level.ordinal()])` copy the encoded name.
+`in.readOneOf(names)` compares the next string with the names in place, without making a string of it, and returns the index of the one that matches.
+A value that matches none of them throws `JsonException`.
+A generated codec writes and reads every enum this way, whether it is a property, an `Optional`, a collection element, or a map value.
 
-`reader.fromJson(text)` and `reader.fromJsonBytes(utf8)` read a document that holds that one value and nothing after it.
+`reader.fromJson(text)` and `reader.fromJsonBytes(utf8)` read a document that is that one value, and refuse anything after it.
 A failure's message gives the character index the input had reached, as in `Near character 12: Not a JSON string: a number`.
 
-`readDouble()` answers the `double` that `Double.parseDouble` answers for the number's text, and `readFloat()` the `float` that `Float.parseFloat` answers.
-Both convert the digits where they stand, with no string made, and round once.
-`(float) readDouble()` rounds twice, and is one bit off for a number just short of halfway between two floats, such as `1.00000017881393432617187499`.
+`readDouble()` returns the same `double` as `Double.parseDouble` does for the number's text, and `readFloat()` the same `float` as `Float.parseFloat`.
+Both convert the digits in place, without making a string, and round once.
+`(float) readDouble()` rounds twice, so it is one bit off for a number just short of halfway between two floats, such as `1.00000017881393432617187499`.
 A number past the largest `double` or `float` is refused as `Number out of range`, and one closer to zero than the smallest reads as zero with its sign: `-0` reads as `-0.0`.
 
 == Reading values
@@ -149,16 +151,18 @@ A `JsonException` that handler code throws directly is not wrapped, so an except
 The parser accepts the syntax of RFC 8259 with no extension, and `bodyJson` answers 400 for anything else.
 A body in a charset this JVM cannot decode answers 415 instead, since its bytes never reach the parser.
 A number such as `01`, `+1`, `.5`, or `1.` is invalid syntax, and so is a control character written into a string without an escape.
-A malformed UTF-8 sequence inside a string is invalid syntax too, rather than a replacement character in the value.
-`asLong` and `getLong` reject a number with a fractional part rather than truncating it: `1.5` is not a long, while `2.0` and `1e3` are whole and read as one.
+A malformed UTF-8 sequence inside a string is invalid syntax too, and is not turned into a replacement character.
+
+`asLong` and `getLong` reject a number with a fractional part rather than truncating it: `1.5` is rejected, while `2.0` and `1e3` are whole numbers and are accepted.
 The conversion reads the number's own digits rather than the nearest `double`, so `9007199254740993.0` reads as exactly that long and `1.0000000000000001` is rejected as a fraction.
 A parsed number is written back as the same digits, so a tree passed through unchanged, as in `WebResponse.json(req.bodyJson())`, sends the numbers it received.
-`asDouble` and `getDouble` answer the nearest `double`, which is approximate by nature.
-An integer outside the range of a long, such as `12345678901234567890`, parses as a number that `asDouble` reads and `asLong` rejects.
-For a key that is allowed to be absent, `getString(key, defaultValue)`, `getLong`, `getDouble`, and `getBoolean` with a default answer the default instead, for a missing key and for an explicit JSON `null` alike.
-`getObjectOrNull` and `getArrayOrNull` answer `null` on the same terms, and throw when the key is present with a value of another type.
-The names follow the rule `WebRequest` follows: the plain name requires the value, a default as the last argument makes it optional, and `OrNull` answers null.
-`isString()`, `isNumber()`, and `isBoolean()` report what a primitive holds, beside `isNull()`, so a value that may be a string or a number is told apart before it is read.
+`asDouble` and `getDouble` return the nearest `double`.
+An integer outside the range of a long, such as `12345678901234567890`, still parses: `asDouble` reads it, and `asLong` rejects it.
+
+For a key that may be absent, `getString(key, defaultValue)`, and `getLong`, `getDouble`, and `getBoolean` with a default, return the default when the key is missing or its value is JSON `null`.
+`getObjectOrNull` and `getArrayOrNull` return `null` in the same two cases, and throw when the value is of another type.
+The names follow the same rule as in `WebRequest`: the plain name requires the value, a default as the last argument makes it optional, and `OrNull` returns null.
+`isString()`, `isNumber()`, `isBoolean()`, and `isNull()` report what a primitive holds, so a value that may be a string or a number can be checked before it is read.
 A parsed array reads with for-each: `for (JsonValue v : json.asArray())`.
 
 == Keys not known in advance
@@ -178,25 +182,25 @@ The key list is a copy and the members handed to the loop are read-only, so writ
 
 == `JsonCodec<T>`
 
-`JsonCodec<T>` is a writer and a reader at once, for a type that travels both ways.
+`JsonCodec<T>` is a writer and a reader at once, for a type that is both sent and received.
 `JsonCodec.of(writer, reader)` builds one, and `JsonCodec.list(codec)` gives the list form.
-The writer and the reader are separate interfaces because most types only go out, and a single interface would leave those types with a `read` they cannot implement.
+The writer and the reader are separate interfaces because most types are only sent, and a single interface would make each of those types implement a `read` nobody calls.
 A generated codec is a `JsonCodec`, so it can be passed wherever a writer or a reader is accepted.
 
 == Where this stops being enough
 
 `WebResponse.json(value, writer)` writes the whole document into memory before sending any of it, so an answer of a hundred thousand rows is held in memory whole.
-xref:large-json.adoc[Large JSON and NDJSON] writes one value at a time instead, and reads a body the same way.
+xref:large-json.adoc[Large JSON and NDJSON] covers writing one value at a time instead, and reading a body the same way.
 
-Writing the mapping by hand or generating it from the type is a decision about core's own JSON handling, and it is not imposed on the application.
-An application with a wire format it does not own can bind objects with a library such as Jackson or Gson instead, through `WebResponse.rawJson(String)` going out and `req.bodyStream()` or `req.bodyReader()` coming in: xref:json-interop.adoc[External JSON Binding].
+An application is not tied to core's JSON handling.
+When the wire format is defined elsewhere, for instance, it can bind objects with a library such as Jackson or Gson, sending the result with `WebResponse.rawJson(String)` and reading the body through `req.bodyStream()` or `req.bodyReader()`: xref:json-interop.adoc[External JSON Binding].
 
 [#silk-json]
 == silk-json on its own
 
-Everything on this page but the JDK's types, the methods of `WebRequest` and `WebResponse`, `HttpStatus`, and `HttpException` is `silk-json`, a JSON library that core is built on and that needs nothing but the JDK at run time.
-Its types are in the package `net.benelog.silkjson`, and an application that has core has them too.
-An application that is not a Spider Silk one takes the library alone:
+The JSON types on this page, such as `JsonWriter`, `JsonReader`, `JsonCodec`, and the tree, belong to `silk-json`, the library core is built on, which needs nothing but the JDK at run time.
+Its types are in the package `net.benelog.silkjson`, and an application that depends on core has them already.
+An application on another framework depends on the library alone:
 
 [source,groovy,subs="attributes+"]
 ----
@@ -214,7 +218,10 @@ dependencies {
 </dependency>
 ----
 
-xref:json-codegen.adoc#setup[Generated JSON Codecs] adds its processor, `silk-json-processor`, the same way.
-xref:jsonp.adoc[Jakarta JSON Processing] adds `silk-json-jsonp`, the JSON-P API on silk-json, the same way.
-xref:jsonb.adoc[Jakarta JSON Binding] adds `silk-json-jsonb`, the part of JSON-B that needs no reflection, the same way.
-The library is released with the framework, at the framework's version, under a group and an artifact name of its own, `{silk-json-group}:silk-json`, so that an application can take it without the framework.
+Three more artifacts of the same group build on it:
+
+* `silk-json-processor` generates codecs at compile time, and goes on the annotation processor path: xref:json-codegen.adoc#setup[Generated JSON Codecs].
+* `silk-json-jsonp` implements the JSON-P API on silk-json: xref:jsonp.adoc[Jakarta JSON Processing].
+* `silk-json-jsonb` provides the part of JSON-B that needs no reflection: xref:jsonb.adoc[Jakarta JSON Binding].
+
+The library is released together with the framework, at the same version.

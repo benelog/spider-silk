@@ -1,10 +1,9 @@
 = 외부 JSON 바인딩
 :navtitle: 외부 JSON 바인딩
 
-애플리케이션은 코어에 이미 있는 세 메서드로 이루어진 이음새(seam)를 통해 스스로 고른 라이브러리로 JSON을 바인딩할 수 있다.
-코어의 JSON은 의도적으로 손으로 작성하거나 타입에서 생성한 것이지만, 그 결정은 코어 자신의 JSON 처리에 대한 것이며 애플리케이션에 강제하지 않는다.
-DTO가 삼백 개인 애플리케이션이나, 소유하지 않은 스키마에서 와이어 포맷이 생성되는 애플리케이션은 라이브러리로 객체를 바인딩할 이유가 있다.
-Jackson에는 전용 모듈 <<jackson,`spider-silk-jackson`>>이 있으며, 이 모듈은 코어가 이미 받는 ``JsonWriter``와 ``JsonReader``를 통해 바인딩한다.
+애플리케이션은 코어의 세 메서드를 통해 원하는 라이브러리로 JSON을 바인딩할 수 있으며, 이 페이지에서는 이 세 메서드를 이음새(seam)라고 부른다.
+DTO가 수백 개이거나, 직접 관리하지 않는 스키마에서 와이어 포맷이 생성되는 애플리케이션이 그런 경우다.
+Jackson에는 전용 모듈 <<jackson,`spider-silk-jackson`>>이 있으며, 이 모듈은 코어가 원래 받는 ``JsonWriter``와 ``JsonReader``를 통해 바인딩한다.
 
 == 이음새
 
@@ -18,19 +17,19 @@ public InputStream bodyStream() // the bytes, unparsed
 public BufferedReader bodyReader() // the characters, unparsed
 ----
 
-통합에 필요한 것은 이 세 메서드뿐이다.
-다른 라이브러리의 출력을 ``JsonWriter<T>``로 흘려보내지 않는다: ``JsonWriter``는 텍스트가 아니라 값을 쓰므로, 라이브러리가 방금 다 쓴 문서를 파싱했다가 다시 쓰게 된다.
-라이브러리가 직렬화하고, ``rawJson(String)``이 그 결과를 보낸다.
+다른 라이브러리가 이미 만든 텍스트를 ``JsonWriter<T>``로 보내지 않는다: ``JsonWriter``는 텍스트가 아니라 값을 쓰므로, 완성된 문서를 파싱해 다시 써야 한다.
 
-본문은 한 가지 방식으로만 읽는다: ``body()``와 ``bodyJson()``이 보관하는 바이트로 읽거나, `bodyStream()`, `bodyReader()`, ``bodyNdjson()``을 통해 읽지 않은 채로 넘겨받는다.
-``body()``는 바이트를 한 번 읽어 요청이 끝날 때까지 보관하므로, 어느 필터나 핸들러가 먼저 요청했든 ``bodyJson()``과 두 번째 ``body()``는 같은 본문을 답한다.
-텍스트를 읽은 요청은 `bodyStream()`, `bodyReader()`, ``bodyNdjson()``에서 ``IllegalStateException``을 던지는데, 그 아래의 리더가 이미 끝에 도달했기 때문이다.
-읽지 않은 채로 넘겨준 본문은 ``body()``와 ``bodyJson()``에서 ``IllegalStateException``을 던지는데, 얼마나 소비되었는지 프레임워크가 알 수 없기 때문이다.
-스트림과 리더도 서로 배타적인데, 이는 서블릿 API 자체의 규칙이다.
-이 JVM이 디코딩하지 못하는 charset을 지정한 ``Content-Type``에는, 빈 ``charset=``도 포함해, `body()`, `bodyJson()`, `bodyReader()`, ``bodyNdjson()``이 본문을 한 바이트도 읽기 전에 415로 답한다.
-핸들러가 ``raw()``를 통해 읽는 것은 이 검사를 거치지 않는다.
-폼 인코딩된 POST도 첫 `param()` 읽기로 소진되는데, 컨테이너가 본문을 끝까지 읽어 폼을 파싱하기 때문이다.
-그 뒤 ``bodyStream()``은 예외를 던지는 대신 빈 스트림을 답하고, 바이트로 먼저 읽은 본문은 ``formParam()``에 아무 필드도 남기지 않는다.
+요청 본문은 두 가지 방식 중 하나로만 읽는다: ``body()``와 ``bodyJson()``처럼 바이트로 읽어 보관하거나, `bodyStream()`, `bodyReader()`, ``bodyNdjson()``으로 읽지 않은 채 넘겨받는다.
+``body()``는 바이트를 한 번 읽어 요청이 끝날 때까지 보관하므로, 어느 필터나 핸들러가 먼저 불렀든 이후의 ``bodyJson()``과 ``body()``는 같은 본문을 돌려준다.
+그 뒤에 `bodyStream()`, `bodyReader()`, ``bodyNdjson()``을 부르면 ``IllegalStateException``을 던지는데, 본문을 이미 끝까지 읽었기 때문이다.
+반대로 본문을 읽지 않은 채 넘긴 뒤에는 ``body()``와 ``bodyJson()``이 ``IllegalStateException``을 던지는데, 본문이 얼마나 소비되었는지 프레임워크가 알 수 없기 때문이다.
+스트림과 리더도 함께 쓸 수 없으며, 이는 서블릿 API의 규칙이다.
+이 JVM이 디코딩하지 못하는 charset이나 빈 ``charset=``을 지정한 ``Content-Type``에는 `body()`, `bodyJson()`, `bodyReader()`, ``bodyNdjson()``이 본문을 한 바이트도 읽지 않고 415로 답한다.
+핸들러가 ``raw()``를 통해 읽을 때는 이 검사를 거치지 않는다.
+
+폼 인코딩된 POST에서 ``param()``을 처음 부를 때도 본문이 소진되는데, 컨테이너가 폼을 파싱하려고 본문을 끝까지 읽기 때문이다.
+그 뒤에 부른 ``bodyStream()``은 예외를 던지지 않고 빈 스트림을 반환한다.
+반대로 본문을 바이트로 먼저 읽으면 ``formParam()``에는 필드가 하나도 없다.
 
 [#jackson]
 == Jackson
@@ -44,8 +43,8 @@ dependencies {
 }
 ----
 
-``JacksonCodecs``는 ``ObjectMapper``를 생성자에서 한 번 받는다.
-그것이 만드는 모든 라이터와 리더가 그 매퍼로 바인딩하므로, 핸들러는 타입만 지정하고 매퍼는 지정하지 않는다.
+``JacksonCodecs``는 생성자에서 ``ObjectMapper``를 한 번 받는다.
+``JacksonCodecs``가 만드는 모든 라이터와 리더는 이 매퍼로 바인딩하므로, 핸들러는 타입만 지정하면 된다.
 
 [source,java]
 ----
@@ -59,8 +58,8 @@ app.post("/api/decks", req -> {
 });
 ----
 
-``new JacksonCodecs()``는 Jackson 기본값의 ``JsonMapper``로 바인딩한다.
-직접 만든 매퍼의 모듈, 이름 전략, 기능은 모든 라이터와 리더에 적용된다.
+``new JacksonCodecs()``는 Jackson의 기본 설정을 쓰는 ``JsonMapper``로 바인딩한다.
+직접 만든 매퍼를 넘기면 그 매퍼의 모듈, 이름 전략, 기능이 모든 라이터와 리더에 적용된다.
 
 [cols="2,3",options="header"]
 |===
@@ -79,32 +78,31 @@ app.post("/api/decks", req -> {
 | 한 타입의 양방향인 `JsonCodec<T>`
 |===
 
-라이터는 코어가 넘기는 ``JsonOutput`` 위의 생성기를 Jackson에 건넨다.
-따라서 문서는 응답이 나가는 버퍼에 곧바로 한 번 직렬화되고, ``Content-Length``는 다른 라이터처럼 계산된다.
-Jackson이 만든 텍스트를 다시 파싱하는 일은 없다.
+라이터는 코어가 넘겨준 ``JsonOutput``에 쓰는 생성기를 Jackson에 건넨다.
+따라서 문서는 응답 버퍼에 곧바로 한 번만 직렬화되고, ``Content-Length``는 다른 라이터를 쓸 때처럼 계산된다.
 
 리더는 본문의 바이트를 Jackson으로 파싱한다.
-Jackson이 거부하는 입력은 손으로 작성한 리더가 거부할 때처럼 400으로 답한다: 잘못된 문법, 타입이 틀린 값, 뒤따르는 내용, ``IllegalArgumentException``을 던지거나 본문에 빠진 속성 때문에 ``NullPointerException``을 던지는 생성자가 그렇다.
-JSON null인 본문도 400으로 답하므로, 핸들러는 값 대신 null을 받는 일이 없다.
-Jackson이 만들 수 없는 매핑은 클라이언트가 아니라 프로그램의 실수이며, 500으로 답한다.
+Jackson이 거부한 입력은 직접 작성한 리더가 거부할 때처럼 400으로 답한다: 잘못된 문법, 타입이 틀린 값, 문서 뒤에 더 있는 내용, 그리고 생성자가 ``IllegalArgumentException``을 던지거나 본문에 없는 프로퍼티 때문에 ``NullPointerException``을 던지는 경우다.
+본문이 JSON null일 때도 400으로 답하므로, 핸들러가 값 대신 null을 받는 일은 없다.
+Jackson이 매핑을 만들지 못하는 것은 클라이언트가 아니라 프로그램의 잘못이므로 500으로 답한다.
 
 ``JacksonCodecs``가 만든 라이터와 리더는 코어가 라이터나 리더를 받는 곳이면 어디서나 동작한다.
 ``req.bodyNdjson(NEW_DECK)``은 각 줄을 Jackson으로 읽고, ``sink.write(deck, DECK)``는 ``jsonArray``나 `ndjson` 응답의 각 요소를 쓴다.
 ``JsonWriter.list``와 `JsonReader.list` 안에서는 요소를 하나씩 쓰고 읽는다.
-리스트는 ``JACKSON.reader(new TypeReference<List<NewDeck>>() { })``로 Jackson에 통째로 맡기는 편이 빠르다.
-`JsonReader.list` 안의 요소 리더는 요소마다 Jackson 파서를 새로 시작하며, 레코드 100개의 리스트를 읽는 데 약 1.75배의 시간이 든다.
+리스트는 ``JACKSON.reader(new TypeReference<List<NewDeck>>() { })``로 Jackson이 통째로 읽게 하는 편이 빠르다.
+`JsonReader.list` 안의 요소 리더는 요소마다 Jackson 파서를 새로 시작하므로, 레코드 100개의 리스트를 읽는 데 약 1.75배의 시간이 걸린다.
 
-``JsonOutput``은 검사한 JSON만 담는다.
-그래서 ``@JsonRawValue``가 붙은 값은 파싱해 그 안의 값으로 쓰고, ``writeRaw``로 쓰는 원시 조각은 거부한다.
-``JsonOutput``은 모든 문자열을 UTF-8로 쓰므로, ``new JacksonCodecs(mapper)``는 ``JsonWriteFeature.ESCAPE_NON_ASCII``가 켜진 mapper를 그 기능을 무시하는 대신 ``IllegalArgumentException``으로 거부한다.
+``JsonOutput``은 값을 받을 뿐, JSON인지 검사하지 않은 텍스트는 받지 않는다.
+그래서 ``@JsonRawValue``가 붙은 값은 파싱해서 그 안의 값으로 쓰고, ``writeRaw``로 쓰는 원시 조각은 거부한다.
+``JsonOutput``은 모든 문자열을 UTF-8로 쓰므로, ``new JacksonCodecs(mapper)``는 ``JsonWriteFeature.ESCAPE_NON_ASCII``가 켜진 매퍼를 받으면 이 기능을 무시하지 않고 ``IllegalArgumentException``을 던진다.
 
-Jackson은 리플렉션으로 바인딩하며, 이 모듈을 추가하는 애플리케이션은 그 리플렉션을 택하는 것이다.
-그러면 xref:native-image.adoc[네이티브 이미지]에는 바인딩되는 모든 타입에 리플렉션 항목이 필요하다.
+Jackson은 리플렉션으로 바인딩하므로, 이 모듈을 추가하는 것은 리플렉션을 쓰기로 하는 것이다.
+이때 xref:native-image.adoc[네이티브 이미지]에는 바인딩하는 모든 타입의 리플렉션 항목이 필요하다.
 
 === 이음새를 통해
 
-이 모듈은 패키지가 ``tools.jackson``인 Jackson 3를 담는다.
-패키지가 ``com.fasterxml.jackson``인 Jackson 2는 대신 이음새를 거친다:
+이 모듈은 패키지가 ``tools.jackson``인 Jackson 3용이다.
+패키지가 ``com.fasterxml.jackson``인 Jackson 2는 이음새를 통해 쓴다:
 
 [source,java]
 ----
@@ -131,15 +129,15 @@ app.post("/api/decks", req -> {
 });
 ----
 
-들어오는 쪽에서는 ``body()``가 아니라 ``bodyStream()``을 통해 읽는다.
-그러면 Jackson이 요청 스트림을 곧바로 파싱하고, 본문이 하나의 String으로 존재하는 일은 없다.
-``bodyStream()``과 ``bodyReader()``는 xref:request.adoc#body-limits[본문 크기 한도]도 적용받지 않으며, 이 한도는 ``body()``와 ``bodyNdjson()``이 담는 것만 제한한다.
+본문은 ``body()``가 아니라 ``bodyStream()``으로 읽어야 Jackson이 요청 스트림을 곧바로 파싱하며, 본문 전체를 String 하나로 만들지 않는다.
+xref:request.adoc#body-limits[본문 크기 한도]는 ``body()``와 ``bodyNdjson()``이 메모리에 담는 양만 제한하므로, ``bodyStream()``과 ``bodyReader()``에는 적용되지 않는다.
 
-핸들러가 둘 이상이 되면 두 `try` 블록을 ``App``의 `exception(JsonProcessingException.class, ...)` 핸들러로 옮긴다.
+이렇게 하는 핸들러가 둘 이상이면 두 `try` 블록을 각각 헬퍼 메서드로 옮긴다.
+``App``에 `exception(JsonProcessingException.class, ...)` 핸들러 하나를 등록해 두 블록을 대신할 수는 없는데, Jackson 2는 400으로 답할 잘못된 본문과 500으로 답할 쓰기 실패에 모두 이 타입을 던지기 때문이다.
 
 == Gson
 
-Gson은 문자를 읽으므로, 들어오는 쪽에서는 ``bodyReader()``로 읽는다.
+Gson은 문자를 읽으므로, 본문을 ``bodyReader()``로 넘긴다.
 
 [source,java]
 ----
@@ -158,17 +156,17 @@ app.post("/api/decks", req -> {
 ----
 
 ``fromJson``은 빈 본문에는 null을 반환하고 잘못된 형식의 본문에는 ``JsonSyntaxException``을 던진다.
-둘 다 애플리케이션이 직접 처리해야 하는데, 코어는 이 본문을 JSON으로 다루지 않기 때문이다.
+코어는 이 본문을 검사하지 않고 Gson의 예외를 400으로 바꾸지도 않으므로, 두 경우 모두 애플리케이션이 직접 처리해야 한다.
 
 == 코드를 생성하는 바인더
 
-xref:reflection-scope.adoc[프레임워크의 리플렉션 없음 규칙]은 코어에 관한 것이고, 애플리케이션이 추가한 라이브러리에는 적용되지 않는다.
-Jackson과 Gson은 둘 다 필드를 리플렉션으로 읽고 쓰는데, 이는 xref:native-image.adoc[네이티브 이미지]에서 실제 비용이 된다: 바인딩되는 모든 타입에 리플렉션 항목이 필요하다.
+xref:reflection-scope.adoc[프레임워크의 리플렉션 없음 규칙]은 코어에 적용되며, 애플리케이션이 추가한 라이브러리에는 적용되지 않는다.
+Jackson과 Gson은 둘 다 필드를 리플렉션으로 읽고 쓰므로, xref:native-image.adoc[네이티브 이미지]에서는 바인딩하는 모든 타입에 리플렉션 항목이 필요하다.
 
-매핑을 손으로 쓰지 않고 바인딩할 타입에 코어가 제공하는 방법은 xref:json-codegen.adoc[생성되는 코덱]이다: 타입에 ``@JsonBound``를 붙이면 빌드가 ``JsonCodec``을 써내고, 핸들러는 그것을 다른 코덱처럼 참조한다.
-컴파일 시점에 코드를 생성하는 라이브러리도 프레임워크 바깥에서 리플렉션 없이 바인딩한다.
+리플렉션도 쓰지 않고 매핑도 직접 작성하지 않으려면 코어가 제공하는 xref:json-codegen.adoc[생성되는 코덱]을 쓴다: 타입에 ``@JsonBound``를 붙이면 빌드가 ``JsonCodec``을 생성하고, 핸들러에서는 다른 코덱과 똑같이 쓴다.
+컴파일 시점에 코드를 생성하는 외부 라이브러리도 리플렉션 없이 바인딩한다.
 
-https://avaje.io/jsonb/[avaje-jsonb]는 그런 바인더이며, 런타임에 리플렉션을 쓰지 않는다:
+https://avaje.io/jsonb/[avaje-jsonb]가 그런 라이브러리다:
 
 [source,java]
 ----
@@ -188,24 +186,20 @@ app.get("/api/decks/{deckId}", req -> {
 ----
 
 avaje-jsonb의 애너테이션 프로세서는 컴파일 시점에 타입마다 Java 소스 어댑터를 생성하고 ``ServiceLoader``를 통해 등록한다.
-리플렉션 폴백은 없다.
-따라서 런타임은 리플렉션 없이 유지되고, 네이티브 이미지에는 바인딩되는 타입의 리플렉션 항목이 필요 없는데, jte의 템플릿처럼 어댑터가 빌드 시점에 생성된 코드이기 때문이다.
+리플렉션 폴백이 없으므로, 네이티브 이미지에 바인딩하는 타입의 리플렉션 항목을 둘 필요가 없다.
 
-지켜지지 *않는* 것은 손으로 작성한 매핑이 함께 보장하던 더 강한 성질이다: 와이어 포맷은 누군가 매핑을 편집할 때만 바뀐다.
-생성된 어댑터는 레코드의 컴포넌트에서 필드 이름을 끌어내므로, 컴포넌트 이름을 바꾸면 JSON 필드 이름도 바뀐다.
-이 변경은 컴파일 시점에 일어나며, 빌드는 아무 경고 없이 성공한다.
-각 이름을 ``@Json.Property("...")``로 고정하면 그 보장이 돌아오는데, 타이핑 양은 대체한 손으로 작성한 라이터와 비슷하다.
-트레이드오프는 매핑을 직접 쓰지 않는 대신 와이어 포맷이 Java 이름을 따라 바뀐다는 것이며, silk-json의 생성되는 코덱도 같은 조건으로 이를 택하되, xref:json-codegen.adoc#names[이름이 없으면 컴파일 에러로 만드는 옵션]을 둔다.
-어느 쪽을 택할지는 애플리케이션이 정한다.
+다만 와이어 포맷은 누군가 매핑을 고칠 때만 바뀐다는, 직접 작성한 매핑의 보장은 유지되지 *않는다*.
+생성된 어댑터는 레코드의 컴포넌트에서 필드 이름을 가져오므로, 컴포넌트 이름을 바꾸면 JSON 필드 이름도 바뀌고 빌드는 아무 경고 없이 성공한다.
+각 이름을 ``@Json.Property("...")``로 고정하면 이 보장을 되찾지만, 작성할 코드의 양은 직접 작성한 라이터와 비슷해진다.
+silk-json의 생성되는 코덱도 마찬가지이며, xref:json-codegen.adoc#names[이름을 지정하지 않으면 컴파일 에러를 내는 옵션]이 있다.
 
-DSL-JSON의 ``@CompiledJson``도 같은 방식으로 동작하는데, 알아둘 만한 차이가 하나 있다.
-프로세서가 보지 못한 타입에 대해 런타임 리플렉션 폴백을 유지하므로, 거기서 "리플렉션 없음"은 빌드의 속성이 아니라 지켜야 할 설정이다.
+DSL-JSON의 ``@CompiledJson``도 같은 방식으로 동작하지만, 프로세서가 보지 못한 타입에는 런타임 리플렉션을 쓴다.
+따라서 DSL-JSON에서 리플렉션을 쓰지 않는 것은 설정에 달려 있으며, 빌드가 보장해 주지 않는다.
 
 == 코어가 여전히 하는 일
 
-라우팅, 파라미터 추출, 그리고 요청과 응답에서 JSON 본문을 뺀 나머지는 JSON 라이브러리와 무관하게 그대로다.
-애플리케이션은 한 엔드포인트를 라이브러리로 바인딩하고 다음 엔드포인트를 손으로 작성할 수 있다.
-``WebResponse.rawJson``은 어느 라이브러리가 만든 ``String``이든 받는다.
+라우팅, 파라미터 추출을 비롯해 요청과 응답에서 JSON 본문을 뺀 나머지는 어떤 JSON 라이브러리를 쓰든 똑같이 동작한다.
+한 엔드포인트는 라이브러리로 바인딩하고 다른 엔드포인트의 매핑은 직접 작성해도 된다.
 
-NOTE: 이 페이지의 스니펫은 ``spider-silk-jackson``의 것을 빼면 예시이며 빌드의 일부가 아니다.
-Jackson에는 ``spider-silk-jackson``만 의존하고, 이 프로젝트의 어느 모듈도 Gson이나 avaje-jsonb에 의존하지 않는다.
+NOTE: 이 페이지의 스니펫은 ``spider-silk-jackson``의 것을 빼면 예시이며 빌드에 포함되지 않는다.
+이 프로젝트에서 Jackson에 의존하는 모듈은 ``spider-silk-jackson``뿐이고, Gson이나 avaje-jsonb에 의존하는 모듈은 없다.
